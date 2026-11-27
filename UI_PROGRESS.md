@@ -610,3 +610,9 @@ Do not implement it until approved; a style or branding request does not authori
 - Snapping and smooth scrolling pause for open dialogs and focused input/select/textarea fields. Both are enabled only for screen users without reduced-motion preferences; login, modal content scrolling and printed reports are not snap containers.
 - CSS-only change; no business data, page dimensions or scrolling event handlers changed. Compiler validation passed with no warnings; touch/physical-device scroll feel remains to be reviewed.
 - Web and final Android builds passed. Both outputs include the same smooth scrolling, proximity snap and top-bar target rules; packaged APK assets match native sources. Local server restarted successfully on port 5174.
+
+
+## Android immersive fullscreen — 27 November 2026
+
+- Hidden system bars configured at Capacitor startup. MainActivity applies immersive mode on creation, resume and regained focus, with transient bars available by edge swipe. Native app-lock/configuration windows also request fullscreen, preserving existing secure-window and inset handling.
+- Android APK build and native security unit tests passed. Installed on the isolated emulator and visually confirmed hidden status/navigation bars on login after returning from the home screen. The emulator initially showed a System UI startup timeout; choosing Wait allowed it to recover and the app rendered normally. No real account or farm data was changed.

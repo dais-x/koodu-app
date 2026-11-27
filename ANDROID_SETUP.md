@@ -57,6 +57,9 @@ offline npm setting does not make a first native build entirely offline.
   resources. Native XML controls its padding and forest green/pink branding is retained.
 - Android system bar icons and their native background follow the app's light/dark
   preference. Native insets and safe-area CSS keep navigation clear of system bars.
+- Android uses immersive fullscreen: status/navigation bars are hidden while the app is active.
+  Edge swipes temporarily reveal Android controls. Fullscreen is reapplied on resume/focus
+  and used for app-lock windows; cutout and keyboard insets remain handled.
 - Android Back dismisses the open dialog first, then navigates history, or
   minimises the app at the root screen.
 - Employee report printing uses the Android print service through the local

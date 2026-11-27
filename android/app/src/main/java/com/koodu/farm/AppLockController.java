@@ -271,6 +271,7 @@ final class AppLockController {
         dialog.setOnDismissListener(d -> { for (EditText input : inputs) input.setText(""); });
         dialog.show();
         Window window = dialog.getWindow();
+        MainActivity.applyFullscreen(window);
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         window.setLayout(-1, -1); window.setBackgroundDrawable(background(surface(), false));
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE | WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
@@ -420,7 +421,8 @@ final class AppLockController {
         button.setBackground(background(filled ? Color.parseColor("#345C48") : surface(), !filled)); return button;
     }
     private void styleDialog(AlertDialog dialog) {
-        Window window = dialog.getWindow(); if (window != null) { window.addFlags(WindowManager.LayoutParams.FLAG_SECURE); window.setBackgroundDrawable(background(surface(), false)); }
+        Window window = dialog.getWindow();
+        MainActivity.applyFullscreen(window); if (window != null) { window.addFlags(WindowManager.LayoutParams.FLAG_SECURE); window.setBackgroundDrawable(background(surface(), false)); }
         for (int which : new int[] { AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE }) {
             Button button = dialog.getButton(which); if (button != null) { button.setAllCaps(false); button.setTextColor(which == AlertDialog.BUTTON_POSITIVE ? primary() : muted()); }
         }
