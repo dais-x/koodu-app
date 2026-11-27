@@ -1,0 +1,47 @@
+<script>
+  import { onMount } from 'svelte';
+  import { page } from '$app/state';
+  import '$lib/styles/admin.css';
+  import Toast from '$lib/components/ui/Toast.svelte';
+  import MasterDataPanel from '$lib/components/modules/admin/MasterDataPanel.svelte';
+  import FleetPanel from '$lib/components/modules/admin/FleetPanel.svelte';
+  import EmployeePanel from '$lib/components/modules/admin/EmployeePanel.svelte';
+  import SegmentedControl from '$lib/components/ui/SegmentedControl.svelte';
+  import { masterSections } from '$lib/mock/admin.js';
+  let selected = $state('tasks');
+  let notice = $state('');
+  let noticeTone = $state('success');
+  let section = $derived(masterSections.find(item => item.id === selected));
+  const sectionOptions = masterSections.map(item => ({ value: item.id, label: item.label, icon: item.icon }));
+  onMount(() => {
+    const sectionId = page.url.searchParams.get('section');
+    if (masterSections.some(item => item.id === sectionId)) selected = sectionId;
+  });
+
+  let notificationSequence = $state(0);
+  function notify(message, tone = 'success') { notificationSequence += 1; notice = message; noticeTone = tone; }
+</script>
+
+<svelte:head><title>Farm setup · Koodu</title><meta name="description" content="Manage employees, task types, payment modes, vehicles, drivers and expense categories in Koodu." /></svelte:head>
+
+<div class="admin-heading"><div><h1>Farm setup</h1><p class="muted">Manage your team, vehicles and the everyday lists for your farm.</p></div></div>
+
+
+<div class="section-selector"><SegmentedControl bind:value={selected} options={sectionOptions} label="Choose farm setup section" mobileColumns={2} /></div>
+
+{#key selected}
+  {#if selected === 'employees'}<EmployeePanel onnotify={notify} />{:else if selected === 'fleet'}<FleetPanel onnotify={notify} />{:else}<MasterDataPanel {section} onnotify={notify} />{/if}
+{/key}
+
+<Toast sequence={notificationSequence} message={notice} tone={noticeTone} ondismiss={() => notice = ''} />
+
+<style>
+  .admin-heading { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 28px; }
+  .admin-heading .muted { font-size: 13px; margin-top: 10px; }
+  .section-selector { margin-bottom: 22px; }
+  @media (min-width: 761px) and (max-width: 1250px) { .section-selector :global(.segmented) { display: grid; width: 100%; grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 1150px) { .admin-heading { flex-wrap: wrap; } }
+  @media (max-width: 600px) {
+    .admin-heading { align-items: flex-start; flex-direction: column; gap: 18px; }
+  }
+</style>

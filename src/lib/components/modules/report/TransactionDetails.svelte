@@ -1,0 +1,40 @@
+<script>
+  import { tick } from 'svelte';
+  import Modal from '$lib/components/ui/Modal.svelte';
+  import Button from '$lib/components/ui/Button.svelte';
+  import Badge from '$lib/components/ui/Badge.svelte';
+  import { getFarmDemo } from '$lib/stores/context.js';
+  import { buildLedger, sourceName } from '$lib/utils/report.js';
+  import { formatDate, formatPaise } from '$lib/utils/format.js';
+  let { onadvance = () => {} } = $props();
+  const demo = getFarmDemo(); let open = $state(false); let id = $state('');
+  let ledger = $derived(buildLedger(demo)); let row = $derived(ledger.transactions.find(item => item.id === id));
+  let matches = $derived(ledger.assessment.matches.filter(match => match.transactionId === id && match.appliedPaise > 0));
+  let mode = $derived(row?.source === 'advance-expenses' ? 'From advance balance' : demo.masters.payments.find(item => item.id === row?.paymentModeId)?.name ?? (row?.paymentModeId ? 'Unknown mode' : 'Not recorded'));
+  let directAdvance = $derived(row?.source === 'advance-expenses' ? demo.cashAdvances.find(item => item.id === row.advanceId) : null);
+  export function show(transactionId) { id = transactionId; open = true; }
+  async function advance(advanceId) { open = false; await tick(); onadvance(advanceId); }
+</script>
+
+<Modal busy={Boolean(demo.saving)} bind:open title={row?.reference ?? 'Transaction details'} description={row ? `${sourceName(row.source)} · ${formatDate(row.date)}` : 'Source transaction'}>
+  {#if row}
+    <Badge tone={row.kind === 'income' ? 'success' : 'neutral'}>{row.kind === 'income' ? 'Income' : 'Expense'}</Badge>
+    <h3 class="title">{row.title}</h3>
+    <dl class="report-breakdown"><div><dt>Person / business</dt><dd>{row.party}</dd></div><div><dt>Category</dt><dd>{row.categoryName}</dd></div><div><dt>Payment mode</dt><dd>{mode}</dd></div><div><dt>Recorded amount</dt><dd class="report-money">{formatPaise(row.amountPaise)}</dd></div>
+      {#if row.fundedPaise > 0}<div><dt>Funded from advances</dt><dd>{formatPaise(row.fundedPaise)}</dd></div>{/if}
+      <div><dt>{row.direction === 'in' ? 'Money in on this date' : 'Additional money out on this date'}</dt><dd class="report-money">{formatPaise(row.direction === 'in' ? row.cashInPaise : row.cashOutPaise)}</dd></div>
+    </dl>
+    {#if matches.length}<section class="report-detail-section"><h3>Advance funding</h3>{#each matches as match (match.id)}<div class="funding"><button class="report-text-link" onclick={() => advance(match.advanceId)}>{match.advance.code} · {formatDate(match.advance.date)}</button><span>{formatPaise(match.appliedPaise)}</span></div>{/each}<p class="report-hint">The advance is counted on its own date. This expense adds only the amount paid separately.</p></section>{/if}
+    {#if directAdvance}<section class="report-detail-section"><h3>Paid from advance</h3><button class="report-text-link" onclick={() => advance(directAdvance.id)}>{directAdvance.code} · {directAdvance.partyName}</button><p class="report-hint">This spending reduces the advance balance. The money was already counted when the advance was given.</p></section>{/if}
+    {#if row.notes}<section class="report-detail-section"><h3>Notes</h3><p class="report-notes">{row.notes}</p></section>{/if}
+    <p class="report-hint source-note">Review or change this record in its source module.{#if row.source === 'fleet'} Trip payment modes were not captured in Fleet.{/if}</p>
+  {:else}<p class="report-hint">This source transaction is no longer available.</p>{/if}
+  {#snippet footer()}<Button disabled={Boolean(demo.saving)} variant="outline" onclick={() => open = false}>Close</Button>{#if directAdvance}<Button onclick={() => advance(directAdvance.id)}>View advance</Button>{:else if row}<a class="source-link" href={row.href}>Open {row.source === 'sales' ? 'Sales' : row.source === 'purchases' ? 'Purchases' : 'Fleet'}</a>{/if}{/snippet}
+</Modal>
+
+<style>
+  .title { margin: 16px 0 20px; font-size: 14px; overflow-wrap: anywhere; }
+  .funding { display: flex; justify-content: space-between; align-items: center; gap: 16px; font-size: 12px; }
+  .source-note { margin-top: 20px; }
+  .source-link { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 10px 16px; border-radius: 6px; background: var(--primary); color: var(--primary-foreground); font-size: 12px; }
+</style>

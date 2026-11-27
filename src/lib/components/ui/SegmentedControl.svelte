@@ -1,0 +1,35 @@
+<script>
+  import { selectionMotion } from '$lib/utils/motion.js';
+  import Icon from './Icon.svelte';
+  let { value = $bindable(''), options = [], label, mobileColumns } = $props();
+
+  function navigate(event, index) {
+    const movement = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+    let target;
+    if (event.key === 'Home') target = 0;
+    else if (event.key === 'End') target = options.length - 1;
+    else if (movement[event.key]) target = (index + movement[event.key] + options.length) % options.length;
+    else return;
+    event.preventDefault();
+    value = options[target].value;
+    event.currentTarget.parentElement.querySelectorAll('button')[target]?.focus();
+  }
+</script>
+
+<div {@attach selectionMotion} class="segmented" role="group" aria-label={label} style:--segments={options.length} style:--mobile-segments={mobileColumns ?? options.length}>
+  {#each options as option, index (option.value)}
+    <button type="button" aria-pressed={value === option.value} tabindex={value === option.value ? 0 : -1} onclick={() => value = option.value} onkeydown={event => navigate(event, index)}>
+      {#if option.icon}<Icon name={option.icon} size={15} />{/if}<span>{option.label}</span>{#if option.meta !== undefined}<span class="count">{option.meta}</span>{/if}
+    </button>
+  {/each}
+</div>
+
+<style>
+  .segmented { display: inline-grid; grid-template-columns: repeat(var(--segments), minmax(0, 1fr)); max-width: 100%; gap: 3px; padding: 4px; border: 1px solid var(--border); border-radius: 8px; background: var(--muted-surface); }
+  button { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 9px 13px; background: transparent; border: 1px solid transparent; border-radius: 5px; color: var(--muted-foreground); font-size: 12px; font-weight: 500; transition: background 160ms, box-shadow 160ms, color 160ms; }
+  button:hover { color: var(--foreground); }
+  button[aria-pressed='true'] { background: var(--surface); color: var(--foreground); border-color: var(--segment-border); box-shadow: var(--segment-shadow); }
+  button span { white-space: nowrap; }
+  .count { min-width: 17px; font-size: 10px; padding: 0 4px; border-radius: 3px; color: var(--muted-foreground); background: var(--muted-surface); }
+  @media (max-width: 760px) { .segmented { display: grid; width: 100%; grid-template-columns: repeat(var(--mobile-segments), minmax(0, 1fr)); } button { padding: 9px 6px; gap: 6px; font-size: 11px; } }
+</style>

@@ -1,0 +1,41 @@
+<script>
+  import Input from '$lib/components/ui/Input.svelte';
+  import Select from '$lib/components/ui/Select.svelte';
+  import Badge from '$lib/components/ui/Badge.svelte';
+  import Button from '$lib/components/ui/Button.svelte';
+  import ResponsiveTable from '$lib/components/ui/ResponsiveTable.svelte';
+  import { getFarmDemo } from '$lib/stores/context.js';
+  import { assessAdvanceMatches } from '$lib/utils/report.js';
+  import { formatDate, formatPaise } from '$lib/utils/format.js';
+  let { ondetails = () => {}, onexpense = () => {} } = $props();
+  const demo = getFarmDemo(); let query = $state(''); let status = $state('all'); let filtersOpen = $state(false);
+  const statuses = [{ value: 'all', label: 'All advances' }, { value: 'unmatched', label: 'Has balance remaining' }, { value: 'used', label: 'Used in full' }, { value: 'review', label: 'Needs review' }, { value: 'in', label: 'Received' }];
+  const columns = [{ key: 'advance', label: 'Advance / purpose' }, { key: 'person', label: 'Given to / received from' }, { key: 'amount', label: 'Amount' }, { key: 'balance', label: 'Balance' }, { key: 'actions', label: 'Actions' }];
+  export function reset() { query = ''; status = 'all'; filtersOpen = false; }
+  let assessment = $derived(assessAdvanceMatches(demo));
+  let rows = $derived(demo.cashAdvances.map(record => ({ ...record, fundedPaise: assessment.usedAdvance.get(record.id) ?? 0, review: assessment.issues.some(match => match.advanceId === record.id) }))
+    .filter(record => `${record.code} ${record.partyName} ${record.purpose} ${record.notes}`.toLowerCase().includes(query.trim().toLowerCase())
+      && (status === 'all' || (status === 'in' && record.direction === 'in') || (status === 'review' && record.review) || (status === 'used' && record.direction === 'out' && record.amountPaise === record.fundedPaise) || (status === 'unmatched' && record.direction === 'out' && record.amountPaise > record.fundedPaise)))
+    .sort((a, b) => b.date.localeCompare(a.date) || b.code.localeCompare(a.code)));
+</script>
+
+<section class="panel" aria-labelledby="advance-history-heading">
+  <div class="panel-heading"><div><h2 id="advance-history-heading">Advances</h2><p>All dates · Available balances at a glance.</p></div></div>
+  <details class="advance-filters" bind:open={filtersOpen}><summary>Search & filter advances{#if query || status !== 'all'} · active{/if}</summary><div class="filters"><Input label="Search advances" type="search" bind:value={query} placeholder="Person, purpose or reference…" /><Select label="Advance status" bind:value={status} options={statuses} /></div></details>
+  <ResponsiveTable {rows} {columns} cardsOnTablet caption="Advances across all dates" emptyTitle={demo.cashAdvances.length ? 'No matching advances' : 'No advances yet'} emptyDescription={demo.cashAdvances.length ? 'Try another name or reset the filters.' : 'Record money given to a person or supplier. Add the expenses later.'}>
+    {#snippet cellContent(record, column)}
+      {#if column.key === 'advance'}<button class="report-link" onclick={() => ondetails(record.id)} aria-label={`View ${record.code}, ${record.purpose}`}><span>{record.code} · {formatDate(record.date)}</span><strong>{record.purpose}</strong></button>
+      {:else if column.key === 'person'}{record.partyName}
+      {:else if column.key === 'amount'}<strong class="report-money">{formatPaise(record.amountPaise)}</strong><span class="report-secondary">{record.direction === 'out' ? 'Given · Money out' : 'Received · Money in'}</span>
+      {:else if column.key === 'balance'}{#if record.direction === 'in'}<span class="report-secondary">Money received</span>{:else}<strong class="report-money">{formatPaise(record.amountPaise - record.fundedPaise)}</strong><span class="report-secondary"><Badge tone={record.review ? 'warning' : record.fundedPaise === record.amountPaise ? 'success' : 'neutral'}>{record.review ? 'Needs review' : record.fundedPaise === record.amountPaise ? 'Used in full' : 'Available to spend'}</Badge></span>{/if}
+      {:else if record.direction === 'out' && record.amountPaise > record.fundedPaise}<Button variant="outline" disabled={demo.canWrite === false} onclick={() => onexpense(record.id)} aria-label={`Record expense from ${record.code}`}>Record expense</Button>{:else}<button class="report-text-link" onclick={() => ondetails(record.id)}>View details</button>{/if}
+    {/snippet}
+  </ResponsiveTable>
+  <div class="report-footer"><span role="status">Showing {rows.length} of {demo.cashAdvances.length} advances · All dates</span>{#if query || status !== 'all'}<button onclick={() => { query = ''; status = 'all'; }}>Reset filters</button>{/if}</div>
+</section>
+
+<style>
+  .filters { display: grid; grid-template-columns: minmax(0, 1fr) 180px; gap: 12px; padding: 20px 24px; }
+  .advance-filters > summary { min-height: 44px; padding: 14px 24px; color: var(--muted); font-size: 12px; cursor: pointer; }
+  @media (max-width: 600px) { .filters { grid-template-columns: 1fr; padding: 18px; } }
+</style>

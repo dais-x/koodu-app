@@ -1,0 +1,83 @@
+<script>
+  import { tick } from 'svelte';
+  import Modal from '$lib/components/ui/Modal.svelte';
+  import Button from '$lib/components/ui/Button.svelte';
+  import Icon from '$lib/components/ui/Icon.svelte';
+  import EmptyState from '$lib/components/ui/EmptyState.svelte';
+  import PaymentStatus from './PaymentStatus.svelte';
+  import { getFarmDemo } from '$lib/stores/context.js';
+  import { saleBalance } from '$lib/utils/sales.js';
+  import { formatPaise, formatDate, formatWeight } from '$lib/utils/format.js';
+  let { onedit = () => {}, oncollect = () => {}, onnotify = () => {} } = $props();
+  const demo = getFarmDemo();
+  let open = $state(false);
+  let saleId = $state('');
+  let confirmOpen = $state(false);
+  let pendingPaymentId = $state('');
+  let removeError = $state('');
+  let sale = $derived(demo.sales.find(item => item.id === saleId));
+  let customer = $derived(demo.customers.find(item => item.id === sale?.customerId));
+  let balance = $derived(sale ? saleBalance(sale, demo.salePayments) : null);
+  let payments = $derived(demo.salePayments.filter(payment => payment.saleId === saleId).sort((a, b) => a.date.localeCompare(b.date)));
+  let pendingPayment = $derived(demo.salePayments.find(payment => payment.id === pendingPaymentId));
+  const modeName = id => demo.masters.payments.find(mode => mode.id === id)?.name ?? 'Unknown mode';
+
+  let completed = $state(false);
+  let completionMessage = '';
+  function done() { open = false; if (completed) { completed = false; onnotify(completionMessage || 'Entry recorded successfully.'); completionMessage = ''; } }
+  export function show(id, saved = false, message = '') { saleId = id; completed = saved; completionMessage = message; open = true; }
+  async function edit() { const id = saleId; open = false; await tick(); onedit(id); }
+  async function collect() { const id = saleId; open = false; await tick(); oncollect(id); }
+  async function requestRemove(id) { removeError = ''; pendingPaymentId = id; open = false; await tick(); confirmOpen = true; }
+  function restoreDetails() { pendingPaymentId = ''; if (sale) open = true; }
+  async function removeCollection() {
+    const removed = await demo.removeSalePayment(pendingPaymentId);
+    if (removed?.ok === false) { removeError = removed.error; return; }
+    confirmOpen = false;
+    onnotify(removed ? 'Collection removed. Balance and status updated.' : 'This collection is no longer available.', removed ? 'success' : 'error');
+  }
+</script>
+
+<Modal busy={Boolean(demo.saving)} bind:open title={sale ? `${sale.code} · Sale details` : 'Sale details'} description={customer?.name ?? 'Customer sale record'}>
+  {#if sale && balance}
+    <div class="detail-status"><PaymentStatus status={balance.status} pigIcon /><span>{formatDate(sale.date)}</span></div>
+    {#if customer?.contact}<p class="customer-contact">{customer.contact}</p>{/if}
+    <dl class="weight-details"><div><dt>Total weight</dt><dd>{formatWeight(sale.weightKg)}</dd></div><div><dt>Price per kg</dt><dd>{formatPaise(sale.ratePaise)}</dd></div></dl>
+    <div class="sales-calculation"><div><span>Sale total</span><strong>{formatPaise(sale.totalPaise)}</strong></div><div><span>Amount received</span><strong>{formatPaise(balance.receivedPaise)}</strong></div><div class="balance"><span>Outstanding balance</span><strong>{formatPaise(balance.duePaise)}</strong></div></div>
+    {#if sale.notes}<div class="sale-note"><h3>Sale note</h3><p>{sale.notes}</p></div>{/if}
+    <section class="collections" aria-labelledby="sale-collections-heading"><h3 id="sale-collections-heading">Collections <span>({payments.length})</span></h3>
+      {#if payments.length}<ul>{#each payments as payment (payment.id)}<li><div><strong>{formatDate(payment.date)}</strong><span>{modeName(payment.paymentModeId)}</span></div><strong class="sales-money">{formatPaise(payment.amountPaise)}</strong><button class="icon-button remove-collection" aria-label={`Remove collection of ${formatPaise(payment.amountPaise)} on ${formatDate(payment.date)}`} onclick={() => requestRemove(payment.id)}><Icon name="X" size={14} /></button>{#if payment.notes}<p>{payment.notes}</p>{/if}</li>{/each}</ul>{:else}<EmptyState title="Payment pending" description="No collections have been recorded for this sale." />{/if}
+    </section>
+    <p class="sales-hint">Only recorded collections count as received. Outstanding amounts remain due.</p>
+  {:else}<p class="sales-hint">This sale is no longer available.</p>{/if}
+  {#snippet footer()}{#if sale}<Button variant="outline" onclick={edit}>Edit entry</Button>{#if !completed && balance?.duePaise > 0}<Button variant="outline" onclick={collect}>Record collection</Button>{/if}{/if}<Button disabled={Boolean(demo.saving)} onclick={done}>Done</Button>{/snippet}
+</Modal>
+
+<Modal busy={Boolean(demo.saving)} bind:open={confirmOpen} onclose={restoreDetails} title="Remove this collection?" description={pendingPayment ? `${formatPaise(pendingPayment.amountPaise)} · ${formatDate(pendingPayment.date)} · ${modeName(pendingPayment.paymentModeId)}` : 'Confirm collection removal'}>
+  <p class="sales-hint">This removes the collection record and recalculates the sale’s balance and payment status.</p>
+  {#if removeError}<p class="request-error" role="alert">{removeError}</p>{/if}
+  {#snippet footer()}<Button disabled={Boolean(demo.saving)} variant="outline" onclick={() => confirmOpen = false}>Keep collection</Button><Button loading={Boolean(demo.saving)} disabled={demo.canWrite === false} variant="danger" onclick={removeCollection}>Remove collection</Button>{/snippet}
+</Modal>
+
+<style>
+  .detail-status { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
+  .detail-status > span { font-size: 12px; color: var(--muted); }
+  .customer-contact { color: var(--muted); font-size: 12px; margin-bottom: 18px; overflow-wrap: anywhere; }
+  .weight-details { display: flex; flex-wrap: wrap; gap: 14px 32px; margin: 0 0 18px; font-size: 12px; }
+  .weight-details dt { color: var(--muted); }
+  .weight-details dd { margin: 4px 0 0; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .sale-note { margin-top: 18px; }
+  .sale-note h3 { font-size: 12px; }
+  .sale-note p { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 6px; color: var(--muted); font-size: 12px; }
+  .collections { margin-top: 22px; border-top: 1px solid var(--border); padding-top: 18px; }
+  .collections h3 { font-size: 13px; }
+  .collections h3 span { color: var(--muted); font-weight: 400; }
+  ul { list-style: none; padding: 0; margin: 8px 0 16px; }
+  li { display: grid; grid-template-columns: minmax(0, 1fr) auto 44px; align-items: center; gap: 6px 10px; padding: 12px 0; border-bottom: 1px solid var(--border); font-size: 12px; }
+  li:last-child { border-bottom: 0; }
+  li > div strong { display: block; font-weight: 500; }
+  li > div span { display: block; font-size: 11px; color: var(--muted); margin-top: 3px; }
+  li > p { grid-column: 1 / -1; font-size: 11px; color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .remove-collection { border: 0; box-shadow: none; color: var(--muted); }
+  .remove-collection:hover { color: var(--danger); background: var(--danger-surface); }
+</style>

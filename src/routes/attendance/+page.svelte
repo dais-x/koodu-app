@@ -1,0 +1,77 @@
+<script>
+  import { onMount } from 'svelte';
+  import '$lib/styles/attendance.css';
+  import Icon from '$lib/components/ui/Icon.svelte';
+  import Input from '$lib/components/ui/Input.svelte';
+  import Button from '$lib/components/ui/Button.svelte';
+  import Loading from '$lib/components/ui/Loading.svelte';
+  import SegmentedControl from '$lib/components/ui/SegmentedControl.svelte';
+  import Toast from '$lib/components/ui/Toast.svelte';
+  import DailyRoster from '$lib/components/modules/attendance/DailyRoster.svelte';
+  import AttendanceHistory from '$lib/components/modules/attendance/AttendanceHistory.svelte';
+  import EmployeeWorkReport from '$lib/components/modules/attendance/EmployeeWorkReport.svelte';
+  import AttendanceEditor from '$lib/components/modules/attendance/AttendanceEditor.svelte';
+  import AttendanceDetails from '$lib/components/modules/attendance/AttendanceDetails.svelte';
+  import { getFarmDemo } from '$lib/stores/context.js';
+  import { localDateKey, isDateKey } from '$lib/utils/attendance.js';
+  const demo = getFarmDemo();
+  const views = [{ value: 'daily', label: 'Daily attendance' }, { value: 'history', label: 'History' }, { value: 'employee', label: 'Employee report' }];
+  let view = $state('daily');
+  let selectedDate = $state('');
+  let ready = $state(false);
+  let message = $state('');
+  let tone = $state('success');
+  let editor;
+  let details;
+  let employees = $derived(demo.employees.filter(employee => employee.active));
+  let present = $derived(demo.attendance.filter(record => record.date === selectedDate && employees.some(employee => employee.id === record.employeeId)).length);
+  let remaining = $derived(employees.length - present);
+
+  onMount(() => {
+    const today = localDateKey();
+    selectedDate = today;
+    demo.initializeAttendance(today);
+    ready = true;
+  });
+
+  let notificationSequence = $state(0);
+  function notify(text, status = 'success') { notificationSequence += 1; message = text; tone = status; }
+  function checkIn(employeeId = '') { editor.show({ date: selectedDate, employeeId }); }
+  function editRecord(recordId) { editor.show({ recordId }); }
+  function viewRecord(recordId) { details.show(recordId); }
+  function selectToday() { selectedDate = localDateKey(); }
+</script>
+
+<svelte:head><title>Employee attendance · Koodu</title><meta name="description" content="Daily employee check-in, required primary task selection, activity notes and attendance history in Koodu." /></svelte:head>
+
+<div class="attendance-heading"><div><h1>Employee attendance</h1><p>Check in your team and record the day’s work.</p></div>{#if view === 'daily'}<Button onclick={() => checkIn()} disabled={!ready || demo.canWrite === false || !isDateKey(selectedDate) || remaining === 0}><Icon name="Plus" size={16} />Check in employee</Button>{:else}<Button variant="outline" onclick={() => view = 'daily'}>Back to daily attendance</Button>{/if}</div>
+<div class="view-selector"><SegmentedControl bind:value={view} options={views} label="Attendance view" /></div>
+
+{#if !ready}<div class="panel loading-panel"><Loading label="Loading attendance…" /></div>
+{:else if view === 'daily'}
+  <div class="date-toolbar"><div class="date-field"><Input label="Attendance date" type="date" bind:value={selectedDate} lang="en-GB" error={!isDateKey(selectedDate) ? 'Choose a valid date to view attendance.' : ''} /></div><Button variant="outline" onclick={selectToday}>Today</Button>{#if isDateKey(selectedDate)}<p class="daily-summary" role="status"><strong>{present}</strong> checked in<span>·</span><strong>{remaining}</strong> to check in<span>·</span>{employees.length} employees</p>{/if}</div>
+  {#if isDateKey(selectedDate)}<DailyRoster date={selectedDate} oncheckin={checkIn} ondetails={viewRecord} onedit={editRecord} />{/if}
+{:else if view === 'history'}<AttendanceHistory ondetails={viewRecord} onedit={editRecord} />
+{:else}<EmployeeWorkReport ondetails={viewRecord} onedit={editRecord} onnotify={notify} />{/if}
+
+<AttendanceEditor bind:this={editor} onnotify={notify} />
+<AttendanceDetails bind:this={details} onedit={editRecord} onnotify={notify} />
+<Toast sequence={notificationSequence} {message} {tone} ondismiss={() => message = ''} />
+
+<style>
+  .attendance-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px; margin-bottom: 24px; }
+  .attendance-heading p { color: var(--muted); font-size: 13px; margin-top: 8px; }
+  .view-selector { margin-bottom: 22px; }
+  .date-toolbar { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 12px; margin-bottom: 22px; }
+  .date-field { width: 190px; }
+  .daily-summary { margin: 0 0 12px auto; font-size: 12px; color: var(--muted); }
+  .daily-summary strong { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .daily-summary span { margin: 0 8px; }
+  .loading-panel { padding: 0 24px; }
+  @media (max-width: 600px) {
+    .attendance-heading { align-items: stretch; }
+    .attendance-heading > :global(button) { width: 100%; }
+    .date-field { flex: 1; min-width: 0; width: auto; }
+    .daily-summary { flex-basis: 100%; margin: 2px 0 0; font-size: 11px; }
+  }
+</style>
