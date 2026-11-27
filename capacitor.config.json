@@ -1,0 +1,17 @@
+{
+  "appId": "com.koodu.farm",
+  "appName": "Koodu",
+  "webDir": "build-native",
+  "backgroundColor": "#F8F9F6",
+  "loggingBehavior": "none",
+  "android": {
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "native",
+      "initialViewportFitValueHint": "cover",
+      "style": "LIGHT"
+    }
+  }
+}

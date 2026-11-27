@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="colorPrimary">#345C48</color>
+    <color name="colorPrimaryDark">#284837</color>
+    <color name="colorAccent">#E8A5AF</color>
+    <color name="koodu_surface">#F8F9F6</color>
+</resources>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/koodu_surface" />
+    <item android:drawable="@drawable/koodu_launcher_foreground" />
+</layer-list>

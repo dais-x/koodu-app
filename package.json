@@ -1,0 +1,39 @@
+{
+  "name": "koodu-farm-ui",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite dev --configLoader native --host 127.0.0.1",
+    "build": "vite build --configLoader native",
+    "preview": "vite preview --configLoader native --host 127.0.0.1",
+    "check": "svelte-kit sync && node scripts/check-ui.mjs",
+    "test:demo": "node tests/demo-state.test.mjs",
+    "test:database": "node tests/database.test.mjs",
+    "test:cloud": "node tests/cloud-farm.test.mjs && node tests/account.test.mjs && node tests/registration.test.mjs",
+    "build:native": "node scripts/build-native.mjs",
+    "android:sync": "npm run build:native && cap sync android",
+    "android:open": "cap open android",
+    "android:test": "node scripts/android-build.mjs --test",
+    "android:apk": "npm run android:sync && node scripts/android-build.mjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.5.2",
+    "@capacitor/app": "8.1.1",
+    "@capacitor/core": "8.5.2",
+    "@supabase/supabase-js": "2.119.2",
+    "gsap": "^3.14.2"
+  },
+  "overrides": {
+    "vite": "8.4.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.6.3",
+    "@electric-sql/pglite": "0.6.0",
+    "@sveltejs/adapter-static": "3.0.11",
+    "@sveltejs/kit": "2.70.4",
+    "@sveltejs/vite-plugin-svelte": "7.3.2",
+    "svelte": "5.59.2",
+    "vite": "8.4.0"
+  }
+}
