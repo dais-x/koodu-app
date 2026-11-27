@@ -12,13 +12,13 @@
 
 <style>
   .field { display: grid; gap: 7px; min-width: 0; }
-  label { font-size: 12px; font-weight: 500; }
+  label { font-size: var(--phone-label, 12px); font-weight: 500; }
   label span { color: var(--danger); }
   input { width: 100%; padding: 10px 12px; border: 1px solid var(--input); border-radius: 6px; background: var(--surface); color: var(--foreground); box-shadow: var(--shadow-xs); transition: border-color 160ms, box-shadow 160ms; }
   input:focus-visible { border-color: var(--primary); box-shadow: 0 0 0 3px var(--focus-shadow); }
   input::placeholder { color: var(--placeholder); }
   input[aria-invalid='true'] { border-color: var(--danger); background: var(--invalid-input); }
   input[aria-invalid='true']:focus-visible { outline-color: var(--danger); }
-  .help { font-size: 12px; color: var(--muted); }
+  .help { font-size: var(--phone-label, 12px); color: var(--muted); }
   .error { color: var(--danger); }
 </style>

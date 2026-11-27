@@ -1,6 +1,7 @@
 <script>
   import { onMount } from 'svelte';
   import '$lib/styles/global.css';
+  import '$lib/styles/mobile.css';
   import AppShell from '$lib/components/layout/AppShell.svelte';
   import { page } from '$app/state';
   import { FarmDemo } from '$lib/stores/farm-demo.svelte.js';
@@ -70,5 +71,5 @@
 
 <style>
   .native-startup { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: 32px; }
-  .native-startup p { color: var(--muted); font-size: 13px; text-align: center; }
+  .native-startup p { color: var(--muted); font-size: var(--phone-body, 13px); text-align: center; }
 </style>

@@ -53,12 +53,12 @@
 
 <style>
   h1 { font-size: 24px; letter-spacing: -.6px; }
-  .subtitle { color: var(--muted); margin-top: 8px; margin-bottom: 26px; font-size: 13px; }
+  .subtitle { color: var(--muted); margin-top: 8px; margin-bottom: 26px; font-size: var(--phone-body, 13px); }
   form { display: grid; gap: 18px; }
   form > :global(button) { width: 100%; }
-  .error { color: var(--danger); font-size: 12px; background: var(--danger-surface); border-radius: 6px; padding: 12px; }
-  .notice { color: var(--forest); font-size: 12px; background: var(--muted-surface); border-radius: 6px; padding: 12px; }
+  .error { color: var(--danger); font-size: var(--phone-label, 12px); background: var(--danger-surface); border-radius: 6px; padding: 12px; }
+  .notice { color: var(--forest); font-size: var(--phone-label, 12px); background: var(--muted-surface); border-radius: 6px; padding: 12px; }
   .account-links { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-  .account-links button { border: 0; background: transparent; color: var(--forest); min-height: 44px; font-size: 12px; padding: 6px 0; }
+  .account-links button { border: 0; background: transparent; color: var(--forest); min-height: 44px; font-size: var(--phone-label, 12px); padding: 6px 0; }
   .account-links button:hover { text-decoration: underline; }
 </style>

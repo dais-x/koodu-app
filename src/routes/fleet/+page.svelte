@@ -57,14 +57,14 @@
 
 <style>
   .fleet-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 18px; margin-bottom: 24px; }
-  .fleet-heading p { color: var(--muted); font-size: 13px; margin-top: 8px; }
+  .fleet-heading p { color: var(--muted); font-size: var(--phone-body, 13px); margin-top: 8px; }
   .fleet-overview { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--border); border-radius: 9px; background: var(--surface); }
   .fleet-overview > div { padding: 18px; min-width: 0; border-right: 1px solid var(--border); }
   .fleet-overview > div:last-child { border-right: 0; }
-  .fleet-overview span { display: block; font-size: 11px; color: var(--muted); margin-bottom: 7px; }
+  .fleet-overview span { display: block; font-size: var(--phone-caption, 11px); color: var(--muted); margin-bottom: 7px; }
   .fleet-overview strong { display: block; font-size: clamp(17px, 1.6vw, 22px); font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; letter-spacing: -.4px; }
-  .fleet-overview small { display: block; color: var(--warning); font-size: 10px; margin-top: 5px; }
-  .overview-note { font-size: 10px; color: var(--muted); margin: 10px 0 24px; }
+  .fleet-overview small { display: block; color: var(--warning); font-size: var(--phone-caption, 10px); margin-top: 5px; }
+  .overview-note { font-size: var(--phone-caption, 10px); color: var(--muted); margin: 10px 0 24px; }
   .fleet-views { margin-bottom: 22px; }
   .loading-panel { padding: 0 24px; }
   @media (max-width: 600px) {

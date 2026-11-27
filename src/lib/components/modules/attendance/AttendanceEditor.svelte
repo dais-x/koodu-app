@@ -64,7 +64,7 @@
 
 <style>
   .attendance-form { display: grid; gap: 18px; }
-  .form-hint { color: var(--muted); font-size: 11px; }
-  .form-message { color: var(--danger); font-size: 12px; }
+  .form-hint { color: var(--muted); font-size: var(--phone-caption, 11px); }
+  .form-message { color: var(--danger); font-size: var(--phone-label, 12px); }
   .form-message a { text-decoration: underline; }
 </style>

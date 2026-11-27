@@ -6,13 +6,13 @@
   import { purchaseTypeName } from '$lib/utils/purchases.js';
   import { formatDate, formatPaise } from '$lib/utils/format.js';
   let { rows = [], rangeError = '', ondetails = () => {}, onpay = () => {} } = $props();
-  const columns = [{ key: 'item', label: 'Item / expense' }, { key: 'vendor', label: 'Vendor' }, { key: 'amount', label: 'Amount / paid' }, { key: 'due', label: 'Outstanding' }, { key: 'actions', label: 'Payment status' }];
+  const columns = [{ key: 'item', label: 'Item / expense' }, { key: 'vendor', label: 'Vendor' }, { key: 'amount', label: 'Amount / paid', align: 'right' }, { key: 'due', label: 'Outstanding', align: 'right' }, { key: 'actions', label: 'Payment status' }];
 </script>
 
 <ResponsiveTable {rows} {columns} cardsOnTablet caption="Purchase and operational expense history" emptyTitle={rangeError ? 'Adjust the date range' : 'No entries found'} emptyDescription={rangeError || 'Try another search, reset filters, or log a purchase or expense.'}>
   {#snippet cellContent(record, column)}
-    {#if column.key === 'item'}<button class="purchase-link" onclick={() => ondetails(record.id)} aria-label={`View ${record.code}, ${record.item}`}><span>{record.code} · {formatDate(record.date)}</span><strong>{record.item}</strong></button><span class="purchase-secondary">{purchaseTypeName(record.kind)}</span>{#if record.recurring}<Badge>Recurring</Badge>{/if}
-    {:else if column.key === 'vendor'}{record.vendor?.name ?? 'Unknown vendor'}
+    {#if column.key === 'item'}<button class="purchase-link" onclick={() => ondetails(record.id)} aria-label={`View ${record.code}, ${record.item}`}><strong>{record.item}</strong><span>{record.code} · {formatDate(record.date)}</span></button><span class="purchase-secondary">{purchaseTypeName(record.kind)}</span>{#if record.recurring}<Badge>Recurring</Badge>{/if}
+    {:else if column.key === 'vendor'}<span>{record.vendor?.name ?? 'Unknown vendor'}</span>
     {:else if column.key === 'amount'}<strong class="purchase-money">{formatPaise(record.amountPaise)}</strong><span class="purchase-secondary">Paid {formatPaise(record.paidPaise)}</span>
     {:else if column.key === 'due'}<strong class={['purchase-money', { 'purchase-warning': record.duePaise > 0 }]}>{formatPaise(record.duePaise)}</strong>
     {:else}<div class="purchase-actions"><PaymentStatus status={record.status} pigIcon />{#if record.duePaise > 0}<Button variant="outline" onclick={() => onpay(record.id)} aria-label={`Record vendor payment for ${record.code}`}>Record payment</Button>{/if}</div>{/if}

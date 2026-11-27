@@ -61,7 +61,7 @@
 </Modal>
 
 <style>
-  .collection-balance { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px; border: 1px solid var(--border); border-radius: 7px; background: var(--muted-surface); font-size: 12px; }
+  .collection-balance { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px; border: 1px solid var(--border); border-radius: 7px; background: var(--muted-surface); font-size: var(--phone-label, 12px); }
   .collection-balance strong { font-size: 17px; color: var(--forest); font-variant-numeric: tabular-nums; }
-  .full-balance { border: 0; background: transparent; padding: 8px 0; color: var(--forest); font-size: 12px; text-decoration: underline; }
+  .full-balance { border: 0; background: transparent; padding: 8px 0; color: var(--forest); font-size: var(--phone-label, 12px); text-decoration: underline; }
 </style>

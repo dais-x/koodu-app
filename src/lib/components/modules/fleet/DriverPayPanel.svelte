@@ -9,7 +9,7 @@
   import { formatPaise } from '$lib/utils/format.js';
   let { ondetails = () => {}, onpay = () => {} } = $props();
   const demo = getFarmDemo();
-  const columns = [{ key: 'driver', label: 'Driver' }, { key: 'work', label: 'Logged work' }, { key: 'pay', label: 'Agreed / paid / payable' }, { key: 'actions', label: 'Status & actions' }];
+  const columns = [{ key: 'driver', label: 'Driver' }, { key: 'work', label: 'Logged work', align: 'right' }, { key: 'pay', label: 'Agreed / paid / payable', align: 'right' }, { key: 'actions', label: 'Status & actions' }];
   const statuses = [{ value: 'all', label: 'All drivers' }, { value: 'payable', label: 'Salary payable' }, { value: 'unset', label: 'Pay not set' }, { value: 'settled', label: 'Settled' }];
   let query = $state('');
   let status = $state('all');

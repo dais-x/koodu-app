@@ -30,7 +30,7 @@
 <section class="panel" aria-labelledby="attendance-history-heading">
   <div class="panel-heading history-heading"><div><h2 id="attendance-history-heading">Attendance history</h2><p>Review check-ins, primary tasks and accomplishment notes.</p></div><SegmentedControl bind:value={view} options={views} label="History display" /></div>
   {#if view === 'calendar'}<AttendanceCalendar bind:selectedDate records={demo.attendance} /><div class="selected-day" aria-live="polite"><h3>{isDateKey(selectedDate) ? `Present on ${formatDate(selectedDate)}` : 'Select a calendar date'}</h3><p>{present} {present === 1 ? 'employee' : 'employees'} present{#if query || taskId !== 'all'} · Filters apply to the records below{/if}</p></div>{/if}
-  <div class={['attendance-toolbar', 'history-toolbar', { 'calendar-filters': view === 'calendar' }]}>{#if view === 'list'}<Input label="From date" type="date" bind:value={from} lang="en-GB" /><Input label="To date" type="date" bind:value={to} lang="en-GB" />{/if}<Input label="Search records" type="search" bind:value={query} placeholder="Employee, task or notes…" /><Select label="Primary task" bind:value={taskId} options={taskOptions} /></div>
+  <div class={['attendance-toolbar', 'history-toolbar', { 'calendar-filters': view === 'calendar' }]}>{#if view === 'list'}<Input label="From date" type="date" bind:value={from} lang="en-GB" /><Input label="To date" type="date" bind:value={to} lang="en-GB" />{/if}<Input label="Search records" type="search" bind:value={query} placeholder="Employee, task or notes…" /><Select label="Primary task" bind:value={taskId} options={taskOptions} /><Button variant="ghost" onclick={reset}>Reset filters</Button></div>
   {#if rangeError}<p class="attendance-range-error" role="alert">{rangeError}</p>{/if}
   <ResponsiveTable {rows} columns={view === 'calendar' ? columns.filter(column => column.key !== 'date') : columns} caption={view === 'calendar' ? `Employees present on ${formatDate(selectedDate)}` : 'Employee attendance history'} emptyTitle={rangeError ? 'Adjust the date range' : 'No attendance records found'} emptyDescription={rangeError ? 'Use a start date on or before the end date.' : view === 'calendar' ? (query || taskId !== 'all' ? 'No records match these filters for the selected date. Try another search or reset the filters.' : 'No check-ins are recorded for this date. Select another day on the calendar.') : 'Try a wider date range, another search, or reset the filters.'}>
     {#snippet cellContent(record, column)}
@@ -41,7 +41,6 @@
       {:else}<div class="attendance-row-actions"><Button variant="outline" onclick={() => ondetails(record.id)} aria-label={`View ${record.employeeName} on ${formatDate(record.date)}`}>View</Button><Button variant="ghost" onclick={() => onedit(record.id)} aria-label={`Edit ${record.employeeName} on ${formatDate(record.date)}`}>Edit</Button></div>{/if}
     {/snippet}
   </ResponsiveTable>
-  <div class="attendance-footer"><span role="status">{#if view === 'calendar'}Showing {rows.length} of {present} present on this date{:else}{rows.length} matching {rows.length === 1 ? 'record' : 'records'} · {demo.attendance.length} total{/if}</span><button onclick={reset}>Reset filters</button></div>
 </section>
 
 <style>
@@ -49,8 +48,8 @@
   .history-heading { flex-wrap: wrap; gap: 16px; }
   .history-toolbar.calendar-filters { grid-template-columns: minmax(0, 1fr) 180px; }
   .selected-day { padding: 22px 24px 0; }
-  .selected-day h3 { font-size: 13px; }
-  .selected-day p { color: var(--muted); font-size: 11px; margin-top: 6px; }
+  .selected-day h3 { font-size: var(--phone-body, 13px); }
+  .selected-day p { color: var(--muted); font-size: var(--phone-caption, 11px); margin-top: 6px; }
   @media (max-width: 1100px) { .history-toolbar { grid-template-columns: 1fr 1fr; } }
   @media (max-width: 600px) { .history-toolbar, .history-toolbar.calendar-filters { grid-template-columns: 1fr; } .selected-day { padding: 20px 18px 0; } }
 </style>

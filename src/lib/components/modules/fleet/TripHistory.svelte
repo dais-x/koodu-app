@@ -9,7 +9,7 @@
   import { formatDate, formatPaise } from '$lib/utils/format.js';
   let { vehicleId = $bindable('all'), ondetails = () => {} } = $props();
   const demo = getFarmDemo();
-  const columns = [{ key: 'trip', label: 'Trip / destination' }, { key: 'assignment', label: 'Vehicle & driver' }, { key: 'expenses', label: 'Trip expenses' }, { key: 'salary', label: 'Agreed driver pay' }];
+  const columns = [{ key: 'trip', label: 'Trip / destination' }, { key: 'assignment', label: 'Vehicle & driver' }, { key: 'expenses', label: 'Trip expenses', align: 'right' }, { key: 'salary', label: 'Agreed driver pay', align: 'right' }];
   let from = $state(''); let to = $state(''); let query = $state(''); let driverId = $state('all');
   let vehicles = $derived([{ value: 'all', label: 'All vehicles' }, ...demo.masters.vehicles.map(vehicle => ({ value: vehicle.id, label: vehicle.registration }))]);
   let drivers = $derived([{ value: 'all', label: 'All drivers' }, ...demo.masters.drivers.map(driver => ({ value: driver.id, label: driver.name }))]);

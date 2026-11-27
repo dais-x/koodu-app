@@ -37,7 +37,7 @@
 
 <style>
   .admin-heading { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 28px; }
-  .admin-heading .muted { font-size: 13px; margin-top: 10px; }
+  .admin-heading .muted { font-size: var(--phone-body, 13px); margin-top: 10px; }
   .section-selector { margin-bottom: 22px; }
   @media (min-width: 761px) and (max-width: 1250px) { .section-selector :global(.segmented) { display: grid; width: 100%; grid-template-columns: repeat(3, minmax(0, 1fr)); } }
   @media (max-width: 1150px) { .admin-heading { flex-wrap: wrap; } }

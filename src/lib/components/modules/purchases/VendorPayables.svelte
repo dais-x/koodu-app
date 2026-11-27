@@ -9,7 +9,7 @@
   import { formatPaise } from '$lib/utils/format.js';
   let { onrecords = () => {} } = $props();
   const demo = getFarmDemo();
-  const columns = [{ key: 'vendor', label: 'Vendor / payee' }, { key: 'records', label: 'Entries' }, { key: 'paid', label: 'Amount paid' }, { key: 'due', label: 'Outstanding payable' }, { key: 'actions', label: 'Actions' }];
+  const columns = [{ key: 'vendor', label: 'Vendor / payee' }, { key: 'records', label: 'Entries', align: 'right' }, { key: 'paid', label: 'Amount paid', align: 'right' }, { key: 'due', label: 'Outstanding payable', align: 'right' }, { key: 'actions', label: 'Actions' }];
   const statuses = [{ value: 'all', label: 'All vendors' }, { value: 'due', label: 'With outstanding dues' }, { value: 'settled', label: 'Settled' }];
   let query = $state(''); let status = $state('all');
   let rows = $derived(vendorPayables({ purchases: demo.purchases, payments: demo.vendorPayments, vendors: demo.vendors }).filter(vendor => `${vendor.name} ${vendor.contact}`.toLowerCase().includes(query.toLowerCase().trim()) && (status === 'all' || (status === 'due' ? vendor.duePaise > 0 : vendor.count > 0 && vendor.duePaise === 0))));

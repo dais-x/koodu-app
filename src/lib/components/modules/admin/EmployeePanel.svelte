@@ -44,5 +44,5 @@
 
 <style>
   .admin-table-footer a { display: inline-flex; align-items: center; min-height: 44px; color: var(--forest); text-decoration: underline; }
-  .employee-error { color: var(--danger); font-size: 12px; }
+  .employee-error { color: var(--danger); font-size: var(--phone-label, 12px); }
 </style>

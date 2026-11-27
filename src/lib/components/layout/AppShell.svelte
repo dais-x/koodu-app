@@ -45,17 +45,17 @@
   .sidebar-brand { padding: 2px 13px 29px; }
   .collapsed .sidebar-brand { padding: 2px 2px 29px; }
   .sidebar-bottom { margin-top: auto; padding-top: 48px; }
-  .collapse-button { background: transparent; border: 0; display: flex; align-items: center; gap: 12px; padding: 12px; width: 100%; color: var(--muted); font-size: 11px; border-radius: 7px; }
+  .collapse-button { background: transparent; border: 0; display: flex; align-items: center; gap: 12px; padding: 12px; width: 100%; color: var(--muted); font-size: var(--phone-caption, 11px); border-radius: 7px; }
   .collapse-button:hover { background: var(--sage); }
   .workspace { margin-left: var(--sidebar-width); min-width: 0; min-height: 100dvh; display: flex; flex-direction: column; }
   .topbar { height: calc(72px + env(safe-area-inset-top)); min-height: calc(72px + env(safe-area-inset-top)); display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: env(safe-area-inset-top) max(36px, env(safe-area-inset-right)) 0 max(36px, env(safe-area-inset-left)); background: var(--surface); border-bottom: 1px solid var(--border); }
-  .breadcrumb { display: flex; align-items: center; gap: 13px; font-size: 12px; }
+  .breadcrumb { display: flex; align-items: center; gap: 13px; font-size: var(--phone-label, 12px); }
   .desktop-crumb { color: var(--muted); display: inline-flex; align-items: center; gap: 13px; }
   .mobile-brand { display: none; }
   .mobile-menu { display: none; }
   main { padding: 34px 36px max(28px, env(safe-area-inset-bottom)); width: 100%; max-width: 1536px; margin: 0 auto; flex: 1; }
   main:focus { outline: none; }
-  .workspace-message { padding: 12px 20px; color: var(--foreground); background: var(--muted-surface); border-bottom: 1px solid var(--border); font-size: 12px; }
+  .workspace-message { padding: 12px 20px; color: var(--foreground); background: var(--muted-surface); border-bottom: 1px solid var(--border); font-size: var(--phone-label, 12px); }
   .navigation-drawer { position: fixed; inset: 0 auto 0 0; margin: 0; width: min(310px, calc(100% - 32px)); height: 100dvh; max-height: 100dvh; border: 0; border-right: 1px solid var(--border); padding: max(24px, env(safe-area-inset-top)) 18px max(24px, env(safe-area-inset-bottom)); background: var(--drawer); }
   .drawer-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 30px; }
   @media (max-width: 1100px) { .app-shell { --sidebar-width: 220px; } main { padding: 28px 24px max(28px, env(safe-area-inset-bottom)); } .topbar { padding: env(safe-area-inset-top) max(24px, env(safe-area-inset-right)) 0 max(24px, env(safe-area-inset-left)); } }

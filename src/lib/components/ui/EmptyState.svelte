@@ -8,5 +8,5 @@
 <style>
   .empty { display: grid; justify-items: center; text-align: center; padding: 32px 18px; gap: 10px; }
   .icon { display: grid; place-items: center; width: 46px; height: 46px; background: var(--sage); color: var(--forest); border-radius: 12px; margin-bottom: 2px; }
-  p { color: var(--muted); max-width: 290px; font-size: 12px; }
+  p { color: var(--muted); max-width: 290px; font-size: var(--phone-label, 12px); }
 </style>

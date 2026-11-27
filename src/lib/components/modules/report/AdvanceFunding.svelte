@@ -26,7 +26,7 @@
 
 <style>
   .funding-choice { display: grid; gap: 10px; }
-  .funding-summary { display: grid; gap: 5px; padding: 12px; background: var(--sage); border: 1px solid var(--border); border-radius: 7px; font-size: 12px; }
-  .funding-summary strong { font-weight: 500; } .funding-summary span, p { color: var(--muted); font-size: 11px; line-height: 1.7; }
-  summary { cursor: pointer; color: var(--muted); font-size: 11px; min-height: 44px; padding: 12px 0; }
+  .funding-summary { display: grid; gap: 5px; padding: 12px; background: var(--sage); border: 1px solid var(--border); border-radius: 7px; font-size: var(--phone-label, 12px); }
+  .funding-summary strong { font-weight: 500; } .funding-summary span, p { color: var(--muted); font-size: var(--phone-caption, 11px); line-height: 1.7; }
+  summary { cursor: pointer; color: var(--muted); font-size: var(--phone-caption, 11px); min-height: 44px; padding: 12px 0; }
 </style>

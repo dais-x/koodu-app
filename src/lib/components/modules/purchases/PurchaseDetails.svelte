@@ -56,22 +56,22 @@
 
 <style>
   .detail-status { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin-bottom: 16px; }
-  .detail-status > span { color: var(--muted); font-size: 12px; }
+  .detail-status > span { color: var(--muted); font-size: var(--phone-label, 12px); }
   .item-name { font-size: 14px; margin-bottom: 5px; overflow-wrap: anywhere; }
   .contact { margin: 8px 0 18px; }
   .recurring { margin: 16px 0; }
   .recurring p { margin-top: 8px; }
   .reference { margin-bottom: 16px; }
   .detail-section { border-top: 1px solid var(--border); padding-top: 18px; margin-top: 20px; }
-  .detail-section h3 { font-size: 13px; margin-bottom: 12px; }
-  .entry-notes { color: var(--muted); font-size: 12px; line-height: 1.8; overflow-wrap: anywhere; white-space: pre-wrap; }
+  .detail-section h3 { font-size: var(--phone-body, 13px); margin-bottom: 12px; }
+  .entry-notes { color: var(--muted); font-size: var(--phone-label, 12px); line-height: 1.8; overflow-wrap: anywhere; white-space: pre-wrap; }
   ul { list-style: none; padding: 0; margin: 0; }
-  li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px; align-items: center; gap: 6px 10px; padding: 12px 0; border-bottom: 1px solid var(--border); font-size: 12px; }
+  li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px; align-items: center; gap: 6px 10px; padding: 12px 0; border-bottom: 1px solid var(--border); font-size: var(--phone-label, 12px); }
   li:last-child { border: 0; }
   li > div strong, li > div span { display: block; }
   li > div strong { font-weight: 500; }
-  li > div span { color: var(--muted); font-size: 11px; margin-top: 3px; }
-  li > p { grid-column: 1 / -1; color: var(--muted); font-size: 11px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  li > div span { color: var(--muted); font-size: var(--phone-caption, 11px); margin-top: 3px; }
+  li > p { grid-column: 1 / -1; color: var(--muted); font-size: var(--phone-caption, 11px); white-space: pre-wrap; overflow-wrap: anywhere; }
   .remove-payment { border: 0; box-shadow: none; color: var(--muted); }
   .remove-payment:hover { color: var(--danger); }
 </style>

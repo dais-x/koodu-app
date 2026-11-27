@@ -71,17 +71,17 @@
 
 <style>
   .purchases-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 18px; margin-bottom: 24px; }
-  .purchases-heading p { color: var(--muted); font-size: 13px; margin-top: 8px; }
+  .purchases-heading p { color: var(--muted); font-size: var(--phone-body, 13px); margin-top: 8px; }
   .purchases-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--border); border-radius: 9px; background: var(--surface); }
   .purchases-summary > div { padding: 18px; min-width: 0; border-right: 1px solid var(--border); }
   .purchases-summary > div:last-child { border-right: 0; }
-  .purchases-summary span { display: block; font-size: 11px; color: var(--muted); margin-bottom: 7px; }
+  .purchases-summary span { display: block; font-size: var(--phone-caption, 11px); color: var(--muted); margin-bottom: 7px; }
   .purchases-summary strong { display: block; font-size: clamp(17px, 1.6vw, 22px); font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.4px; overflow-wrap: anywhere; }
-  .summary-note { font-size: 10px; color: var(--muted); margin: 10px 0 24px; }
+  .summary-note { font-size: var(--phone-caption, 10px); color: var(--muted); margin: 10px 0 24px; }
   .purchase-views { margin-bottom: 22px; }
   .main-filters { display: grid; grid-template-columns: minmax(0, 1fr) 180px; gap: 12px; padding: 20px 24px 0; }
   .extra-filters { padding: 0 24px 16px; }
-  .extra-filters summary { display: list-item; cursor: pointer; min-height: 44px; padding: 12px 0; font-size: 12px; color: var(--muted); }
+  .extra-filters summary { display: list-item; cursor: pointer; min-height: 44px; padding: 12px 0; font-size: var(--phone-label, 12px); color: var(--muted); }
   .extra-filters > div { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 4px; }
   .range-error { margin: 0 24px 16px; }
   .loading-panel { padding: 0 24px; }

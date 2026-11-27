@@ -42,14 +42,14 @@
 
 <style>
   .settings-heading { margin-bottom: 24px; }
-  .settings-heading p { margin-top: 8px; color: var(--muted); font-size: 13px; }
+  .settings-heading p { margin-top: 8px; color: var(--muted); font-size: var(--phone-body, 13px); }
   .appearance-panel { max-width: 760px; }
   .appearance-row { display: flex; align-items: center; gap: 16px; padding: 24px; }
   .appearance-row + .appearance-row { border-top: 1px solid var(--border); }
   .appearance-icon { display: grid; place-items: center; flex-shrink: 0; width: 42px; height: 42px; border: 1px solid var(--border); border-radius: 9px; background: var(--muted-surface); color: var(--forest); }
   .appearance-copy { flex: 1; min-width: 0; }
-  .appearance-copy h3 { font-size: 13px; }
-  .appearance-copy p { margin-top: 5px; color: var(--muted); font-size: 12px; }
-  .appearance-footer { padding: 14px 24px; border-top: 1px solid var(--border); color: var(--muted); font-size: 11px; }
+  .appearance-copy h3 { font-size: var(--phone-body, 13px); }
+  .appearance-copy p { margin-top: 5px; color: var(--muted); font-size: var(--phone-label, 12px); }
+  .appearance-footer { padding: 14px 24px; border-top: 1px solid var(--border); color: var(--muted); font-size: var(--phone-caption, 11px); }
   @media (max-width: 600px) { .appearance-row { padding: 20px 18px; gap: 12px; } .appearance-icon { width: 34px; height: 34px; } .appearance-footer { padding: 14px 18px; } }
 </style>

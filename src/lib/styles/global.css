@@ -1,4 +1,4 @@
-.request-error { color: var(--danger); font-size: 12px; line-height: 1.7; margin-top: 12px; }
+.request-error { color: var(--danger); font-size: var(--phone-label, 12px); line-height: 1.7; margin-top: 12px; }
 
 :root {
   font-family: 'Segoe UI', system-ui, sans-serif;
@@ -159,12 +159,12 @@ h2 { font-size: 17px; font-weight: 600; letter-spacing: -.35px; }
 h3 { font-size: 14px; font-weight: 600; }
 .muted { color: var(--muted); }
 .brand-name { font-family: var(--font-brand); font-weight: 600; font-synthesis: none; letter-spacing: normal; }
-.eyebrow { font-size: 11px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); }
+.eyebrow { font-size: var(--phone-caption, 11px); font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); }
 .panel { border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); box-shadow: var(--shadow-xs); min-width: 0; }
 .panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 22px 24px; border-bottom: 1px solid var(--border); }
-.panel-heading p { color: var(--muted); font-size: 12px; margin-top: 3px; }
+.panel-heading p { color: var(--muted); font-size: var(--phone-label, 12px); margin-top: 3px; }
 .panel-body { padding: 24px; }
-.section-index { font-size: 11px; font-variant-numeric: tabular-nums; color: var(--muted); border: 1px solid var(--border); border-radius: 5px; padding: 2px 7px; }
+.section-index { font-size: var(--phone-caption, 11px); font-variant-numeric: tabular-nums; color: var(--muted); border: 1px solid var(--border); border-radius: 5px; padding: 2px 7px; }
 .button-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .icon-button { display: inline-flex; align-items: center; justify-content: center; width: 44px; min-width: 44px; border: 1px solid var(--input); border-radius: 6px; background: var(--surface); box-shadow: var(--shadow-xs); transition: background 160ms; }
 .icon-button:hover { background: var(--accent); }
@@ -220,3 +220,4 @@ body:has(dialog[open]) { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
+

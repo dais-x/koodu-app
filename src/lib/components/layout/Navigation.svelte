@@ -16,8 +16,8 @@
 
 <style>
   nav { display: grid; gap: 5px; }
-  .nav-label { font-size: 9px; font-weight: 600; letter-spacing: 1.6px; color: var(--nav-label); margin: 12px 12px 8px; }
-  a { display: flex; align-items: center; gap: 11px; padding: 10px 12px; width: 100%; border: 1px solid transparent; border-radius: 6px; font-size: 12px; min-height: 44px; background: transparent; text-align: left; }
+  .nav-label { font-size: var(--phone-caption, 9px); font-weight: 600; letter-spacing: 1.6px; color: var(--nav-label); margin: 12px 12px 8px; }
+  a { display: flex; align-items: center; gap: 11px; padding: 10px 12px; width: 100%; border: 1px solid transparent; border-radius: 6px; font-size: var(--phone-label, 12px); min-height: 44px; background: transparent; text-align: left; }
   a:not(.active):hover { background: var(--muted-surface); }
   .active { color: var(--forest); background: var(--surface); border-color: var(--nav-active-border); box-shadow: var(--shadow-xs); font-weight: 600; }
   .active-dot { margin-left: auto; width: 5px; height: 5px; background: var(--forest); border-radius: 50%; }

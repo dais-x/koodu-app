@@ -5,7 +5,7 @@
 <span class={['badge', tone]}>{#if dot}<span class="dot" aria-hidden="true"></span>{/if}{@render children?.()}</span>
 
 <style>
-  .badge { display: inline-flex; align-items: center; gap: 6px; width: fit-content; white-space: nowrap; border: 1px solid transparent; border-radius: 5px; padding: 2px 7px; font-size: 11px; font-weight: 500; line-height: 18px; }
+  .badge { display: inline-flex; align-items: center; gap: 6px; width: fit-content; white-space: nowrap; border: 1px solid transparent; border-radius: 5px; padding: 2px 7px; font-size: var(--phone-caption, 11px); font-weight: 500; line-height: 18px; }
   .neutral { color: var(--muted-foreground); background: var(--muted-surface); border-color: var(--border); }
   .success { color: var(--success); background: var(--success-surface); border-color: var(--success-border); }
   .warning { color: var(--warning); background: var(--warning-surface); border-color: var(--warning-border); }

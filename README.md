@@ -38,7 +38,7 @@ Changing environment variables requires restarting Vite and rebuilding packaged 
 ## Existing modules
 
 - `/admin` — Farm setup: reference lists, employee creation, vehicles and driver assignment.
-- `/attendance` — daily attendance, list/calendar history and printable employee reports.
+- `/attendance` — daily check-in, confirmed undo for accidental check-ins, list/calendar history and printable employee reports.
 - `/sales` — weight-based sales, collections and outstanding balances.
 - `/fleet` — trips, expenses and manually agreed driver pay.
 - `/purchases` — feed, supplies, operational costs and vendor payments.
@@ -71,7 +71,8 @@ records are separate from sign-in accounts.
 - GSAP provides sequenced page/card entrances, scroll reveals, button/tab feedback,
   dialog/drawer and notification motion. Animations
   respect reduced-motion preferences, clear inline styles and clean up on navigation.
-- Dark mode and Oink mode remain local preferences. Reports print in the light palette.
+- Dark mode and Oink mode remain local preferences. Oink mode defaults off unless explicitly enabled.
+  Phone controls use large touch targets and readable type. Reports print in the light palette.
   The report's Admin attribution is presentation text, not a cryptographic signature.
 
 ## Explicit sample preview

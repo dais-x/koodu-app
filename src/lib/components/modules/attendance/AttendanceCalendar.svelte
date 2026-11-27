@@ -46,18 +46,18 @@
   .month-actions { display: flex; gap: 6px; }
   .month-title { font-size: 14px; margin: 22px 0 12px; text-align: center; }
   table { width: 100%; table-layout: fixed; border-collapse: collapse; }
-  th { padding: 8px 0; color: var(--muted); font-size: 11px; font-weight: 500; text-align: center; }
+  th { padding: 8px 0; color: var(--muted); font-size: var(--phone-caption, 11px); font-weight: 500; text-align: center; }
   abbr { text-decoration: none; }
   td { padding: 3px; vertical-align: top; }
   .day { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; width: 100%; min-height: 65px; border: 1px solid transparent; border-radius: 6px; background: var(--surface); color: var(--foreground); font-variant-numeric: tabular-nums; }
   .day:hover { background: var(--muted-surface); }
-  .day-number { font-size: 13px; font-weight: 500; }
-  .day-count { display: flex; justify-content: center; align-items: center; gap: 3px; min-height: 12px; color: var(--muted); font-size: 10px; }
+  .day-number { font-size: var(--phone-body, 13px); font-weight: 500; }
+  .day-count { display: flex; justify-content: center; align-items: center; gap: 3px; min-height: 12px; color: var(--muted); font-size: var(--phone-caption, 10px); }
   .no-record { opacity: .65; }
   .day.today .day-number { text-decoration: underline; text-underline-offset: 4px; }
   .day.selected { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
   .day.selected .day-count { color: var(--primary-foreground); }
-  .calendar-hint { display: flex; align-items: center; gap: 6px; margin-top: 14px; color: var(--muted); font-size: 11px; line-height: 1.7; }
+  .calendar-hint { display: flex; align-items: center; gap: 6px; margin-top: 14px; color: var(--muted); font-size: var(--phone-caption, 11px); line-height: 1.7; }
   .calendar-hint :global(svg) { flex-shrink: 0; }
-  @media (max-width: 600px) { .calendar { padding: 18px 12px; } .month-toolbar { padding: 0 6px; } .month-field { width: auto; flex: 1; min-width: 145px; } td { padding: 2px 0; } .day { min-height: 52px; gap: 4px; } .calendar-hint { align-items: flex-start; padding: 0 6px; font-size: 10px; } .calendar-hint :global(svg) { margin-top: 2px; } }
+  @media (max-width: 600px) { .calendar { padding: 18px 12px; } .month-toolbar { padding: 0 6px; } .month-field { width: auto; flex: 1; min-width: 145px; } td { padding: 2px 0; } .day { min-height: 52px; gap: 4px; } .calendar-hint { align-items: flex-start; padding: 0 6px; font-size: var(--phone-caption, 10px); } .calendar-hint :global(svg) { margin-top: 2px; } }
 </style>

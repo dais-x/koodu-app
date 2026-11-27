@@ -61,23 +61,23 @@
 
 <style>
   .detail-status { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
-  .detail-status > span { font-size: 12px; color: var(--muted); }
-  .customer-contact { color: var(--muted); font-size: 12px; margin-bottom: 18px; overflow-wrap: anywhere; }
-  .weight-details { display: flex; flex-wrap: wrap; gap: 14px 32px; margin: 0 0 18px; font-size: 12px; }
+  .detail-status > span { font-size: var(--phone-label, 12px); color: var(--muted); }
+  .customer-contact { color: var(--muted); font-size: var(--phone-label, 12px); margin-bottom: 18px; overflow-wrap: anywhere; }
+  .weight-details { display: flex; flex-wrap: wrap; gap: 14px 32px; margin: 0 0 18px; font-size: var(--phone-label, 12px); }
   .weight-details dt { color: var(--muted); }
   .weight-details dd { margin: 4px 0 0; font-weight: 500; font-variant-numeric: tabular-nums; }
   .sale-note { margin-top: 18px; }
-  .sale-note h3 { font-size: 12px; }
-  .sale-note p { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 6px; color: var(--muted); font-size: 12px; }
+  .sale-note h3 { font-size: var(--phone-label, 12px); }
+  .sale-note p { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 6px; color: var(--muted); font-size: var(--phone-label, 12px); }
   .collections { margin-top: 22px; border-top: 1px solid var(--border); padding-top: 18px; }
-  .collections h3 { font-size: 13px; }
+  .collections h3 { font-size: var(--phone-body, 13px); }
   .collections h3 span { color: var(--muted); font-weight: 400; }
   ul { list-style: none; padding: 0; margin: 8px 0 16px; }
-  li { display: grid; grid-template-columns: minmax(0, 1fr) auto 44px; align-items: center; gap: 6px 10px; padding: 12px 0; border-bottom: 1px solid var(--border); font-size: 12px; }
+  li { display: grid; grid-template-columns: minmax(0, 1fr) auto 44px; align-items: center; gap: 6px 10px; padding: 12px 0; border-bottom: 1px solid var(--border); font-size: var(--phone-label, 12px); }
   li:last-child { border-bottom: 0; }
   li > div strong { display: block; font-weight: 500; }
-  li > div span { display: block; font-size: 11px; color: var(--muted); margin-top: 3px; }
-  li > p { grid-column: 1 / -1; font-size: 11px; color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
+  li > div span { display: block; font-size: var(--phone-caption, 11px); color: var(--muted); margin-top: 3px; }
+  li > p { grid-column: 1 / -1; font-size: var(--phone-caption, 11px); color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
   .remove-collection { border: 0; box-shadow: none; color: var(--muted); }
   .remove-collection:hover { color: var(--danger); background: var(--danger-surface); }
 </style>

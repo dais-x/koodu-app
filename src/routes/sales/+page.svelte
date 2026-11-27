@@ -65,15 +65,15 @@
 
 <style>
   .sales-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px; margin-bottom: 24px; }
-  .sales-heading p { color: var(--muted); font-size: 13px; margin-top: 8px; }
+  .sales-heading p { color: var(--muted); font-size: var(--phone-body, 13px); margin-top: 8px; }
   .sales-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--border); border-radius: 9px; background: var(--surface); }
   .sales-summary > div { min-width: 0; padding: 18px; border-right: 1px solid var(--border); }
   .sales-summary > div:last-child { border-right: 0; }
-  .sales-summary span { display: block; font-size: 11px; color: var(--muted); margin-bottom: 7px; }
+  .sales-summary span { display: block; font-size: var(--phone-caption, 11px); color: var(--muted); margin-bottom: 7px; }
   .sales-summary strong { display: block; font-size: clamp(17px, 1.6vw, 22px); font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.4px; overflow-wrap: anywhere; }
-  .summary-note { font-size: 10px; color: var(--muted); margin: 10px 0 24px; }
+  .summary-note { font-size: var(--phone-caption, 10px); color: var(--muted); margin: 10px 0 24px; }
   .sales-filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr); gap: 12px; padding: 20px 24px; }
-  .range-error { margin: 0 24px 16px; color: var(--danger); font-size: 12px; }
+  .range-error { margin: 0 24px 16px; color: var(--danger); font-size: var(--phone-label, 12px); }
   .loading-panel { padding: 0 24px; }
   @media (max-width: 1100px) { .sales-filters { grid-template-columns: 1fr 1fr; } }
   @media (max-width: 600px) {

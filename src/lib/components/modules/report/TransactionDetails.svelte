@@ -34,7 +34,7 @@
 
 <style>
   .title { margin: 16px 0 20px; font-size: 14px; overflow-wrap: anywhere; }
-  .funding { display: flex; justify-content: space-between; align-items: center; gap: 16px; font-size: 12px; }
+  .funding { display: flex; justify-content: space-between; align-items: center; gap: 16px; font-size: var(--phone-label, 12px); }
   .source-note { margin-top: 20px; }
-  .source-link { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 10px 16px; border-radius: 6px; background: var(--primary); color: var(--primary-foreground); font-size: 12px; }
+  .source-link { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 10px 16px; border-radius: 6px; background: var(--primary); color: var(--primary-foreground); font-size: var(--phone-label, 12px); }
 </style>

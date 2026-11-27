@@ -88,21 +88,21 @@
 
 <style>
   .report-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 18px; margin-bottom: 24px; }
-  .report-heading p { margin-top: 8px; color: var(--muted); font-size: 13px; }
+  .report-heading p { margin-top: 8px; color: var(--muted); font-size: var(--phone-body, 13px); }
   .report-views { margin-bottom: 22px; }
   .date-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-bottom: 20px; }
   .date-input { width: 200px; }
   .date-actions { display: flex; gap: 6px; }
-  .date-label { margin-left: auto; padding-bottom: 12px; color: var(--muted); font-size: 11px; }
+  .date-label { margin-left: auto; padding-bottom: 12px; color: var(--muted); font-size: var(--phone-caption, 11px); }
   .report-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--border); border-radius: 9px; background: var(--surface); }
   .report-summary > div { min-width: 0; padding: 18px; border-right: 1px solid var(--border); }
   .report-summary > div:last-child { border-right: 0; }
-  .report-summary span { display: block; margin-bottom: 8px; color: var(--muted); font-size: 11px; }
+  .report-summary span { display: block; margin-bottom: 8px; color: var(--muted); font-size: var(--phone-caption, 11px); }
   .report-summary strong { display: block; font-size: clamp(17px, 1.6vw, 22px); font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; letter-spacing: -.4px; }
-  .report-summary small { display: block; margin-top: 7px; color: var(--muted); font-size: 10px; line-height: 1.6; overflow-wrap: anywhere; }
-  .summary-note { color: var(--muted); font-size: 10px; margin: 10px 0 12px; }
+  .report-summary small { display: block; margin-top: 7px; color: var(--muted); font-size: var(--phone-caption, 10px); line-height: 1.6; overflow-wrap: anywhere; }
+  .summary-note { color: var(--muted); font-size: var(--phone-caption, 10px); margin: 10px 0 12px; }
   .cash-explained { margin-bottom: 22px; }
-  .cash-explained summary, .extra-filters summary { display: list-item; min-height: 44px; padding: 12px 0; color: var(--muted); font-size: 12px; cursor: pointer; }
+  .cash-explained summary, .extra-filters summary { display: list-item; min-height: 44px; padding: 12px 0; color: var(--muted); font-size: var(--phone-label, 12px); cursor: pointer; }
   .cash-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; padding: 12px 0 18px; }
   .review-notice { margin-bottom: 20px; }
   .review-notice button { margin-left: 8px; }
@@ -110,8 +110,8 @@
   .extra-filters { padding: 0 24px 16px; }
   .extra-filters > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 4px; }
   .outstanding { display: grid; grid-template-columns: minmax(0, 1.4fr) 1fr 1fr; align-items: center; gap: 20px; padding: 22px 0; margin-top: 12px; border-bottom: 1px solid var(--border); }
-  .outstanding h2 { font-size: 12px; }
-  .outstanding p, .outstanding a span { display: block; color: var(--muted); font-size: 11px; margin-top: 6px; }
+  .outstanding h2 { font-size: var(--phone-label, 12px); }
+  .outstanding p, .outstanding a span { display: block; color: var(--muted); font-size: var(--phone-caption, 11px); margin-top: 6px; }
   .outstanding a { min-height: 44px; }
   .outstanding a strong { display: block; font-size: 15px; font-weight: 500; margin-top: 5px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
   .outstanding a:hover strong { text-decoration: underline; }

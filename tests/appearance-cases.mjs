@@ -32,7 +32,7 @@ export async function appearanceCases() {
     assert.equal(appearance.ready, false);
     appearance.setDark(true); assert.equal(appearance.dark, false);
     appearance.initialize(document, storage);
-    assert.equal(appearance.ready, true); assert.equal(appearance.dark, false); assert.equal(appearance.pigIcons, true);
+    assert.equal(appearance.ready, true); assert.equal(appearance.dark, false); assert.equal(appearance.pigIcons, false);
     appearance.setDark(true); appearance.setPigIcons(false);
     assert.equal(document.documentElement.dataset.theme, 'dark');
     assert.equal(document.documentElement.dataset.pigIcons, 'off');
@@ -52,7 +52,7 @@ export async function appearanceCases() {
   });
 
   test('early bootstrap restores valid preferences before hydration and rejects unknown stored values', () => {
-    for (const [theme, icons, expectedTheme, expectedIcons] of [['dark', 'off', 'dark', 'off'], ['light', 'on', 'light', 'on'], ['invalid', 'invalid', 'light', 'on']]) {
+    for (const [theme, icons, expectedTheme, expectedIcons] of [['dark', 'off', 'dark', 'off'], ['light', 'on', 'light', 'on'], ['invalid', 'invalid', 'light', 'off'], [null, null, 'light', 'off']]) {
       const document = documentStub(); const storage = storageStub([[appearanceStorageKey, theme], [pigIconsStorageKey, icons]]);
       runInNewContext(bootstrap, { document, localStorage: storage });
       assert.equal(document.documentElement.dataset.theme, expectedTheme);

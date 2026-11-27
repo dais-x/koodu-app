@@ -65,21 +65,21 @@
 <style>
   .employee-report-panel-heading { flex-wrap: wrap; }
   .employee-report-controls { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 16px; padding: 20px 24px; border-bottom: 1px solid var(--border); }
-  .filter-hint { grid-column: 1 / -1; font-size: 11px; color: var(--muted); }
+  .filter-hint { grid-column: 1 / -1; font-size: var(--phone-caption, 11px); color: var(--muted); }
   .employee-report-header { padding: 22px 24px 18px; }
   .employee-print-brand, .employee-print-label, .employee-print-generated, .employee-print-log-heading, .employee-print-system-note { display: none; }
   .employee-identity h3 { font-size: 17px; overflow-wrap: anywhere; }
-  .employee-identity p, .report-period { color: var(--muted); font-size: 12px; margin-top: 5px; }
+  .employee-identity p, .report-period { color: var(--muted); font-size: var(--phone-label, 12px); margin-top: 5px; }
   .report-period { margin-top: 12px; }
   .employee-work-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0 24px 24px; border-block: 1px solid var(--border); }
   .employee-work-summary > div { min-width: 0; padding: 14px 0; }
-  .employee-work-summary span { display: block; font-size: 11px; color: var(--muted); }
+  .employee-work-summary span { display: block; font-size: var(--phone-caption, 11px); color: var(--muted); }
   .employee-work-summary strong { display: block; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; margin-top: 4px; }
   .work-date { font-variant-numeric: tabular-nums; white-space: nowrap; }
   .employee-report-actions { display: flex; flex-wrap: wrap; margin-top: 4px; }
-  .employee-report-actions :global(button) { padding: 6px 9px; font-size: 11px; }
+  .employee-report-actions :global(button) { padding: 6px 9px; font-size: var(--phone-caption, 11px); }
   .full-work-notes { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.8; }
-  .employee-report-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; border-top: 1px solid var(--border); padding: 16px 24px; font-size: 10px; color: var(--muted); }
-  .add-employee-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--forest); text-decoration: underline; margin: 0 24px 20px; font-size: 12px; }
-  @media (max-width: 600px) { .employee-report-controls { grid-template-columns: 1fr; padding: 18px; } .employee-report-panel-heading > :global(button) { width: 100%; } .employee-report-header { padding: 20px 18px 16px; } .employee-work-summary { margin: 0 18px 18px; gap: 10px; } .employee-work-summary span { font-size: 10px; } .employee-report-footer { padding: 16px 18px; } }
+  .employee-report-footer { display: none; flex-wrap: wrap; justify-content: space-between; gap: 10px; border-top: 1px solid var(--border); padding: 16px 24px; font-size: var(--phone-caption, 10px); color: var(--muted); }
+  .add-employee-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--forest); text-decoration: underline; margin: 0 24px 20px; font-size: var(--phone-label, 12px); }
+  @media (max-width: 600px) { .employee-report-controls { grid-template-columns: 1fr; padding: 18px; } .employee-report-panel-heading > :global(button) { width: 100%; } .employee-report-header { padding: 20px 18px 16px; } .employee-work-summary { margin: 0 18px 18px; gap: 10px; } .employee-work-summary span { font-size: var(--phone-caption, 10px); } .employee-report-footer { padding: 16px 18px; } }
 </style>

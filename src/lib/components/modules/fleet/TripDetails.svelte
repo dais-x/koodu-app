@@ -36,7 +36,7 @@
   {#if trip}
     {#if error}<p class="fleet-error" role="alert">{error}</p>{/if}
     <dl class="fleet-detail-list"><div><dt>Date</dt><dd>{formatDate(trip.date)}</dd></div><div><dt>Vehicle</dt><dd>{vehicle?.registration ?? 'Unknown vehicle'}<span class="fleet-secondary">{vehicle?.name}</span></dd></div><div><dt>Driver for this trip</dt><dd>{driver?.name ?? 'Unknown driver'}</dd></div><div><dt>Destination</dt><dd>{trip.destination}</dd></div></dl>
-    <section class="fleet-detail-section"><h3>Trip expenses</h3><dl class="fleet-detail-list">{#each tripExpenseTypes as type (type.key)}<div><dt>{type.label}</dt><dd class="fleet-money">{formatPaise(cost(type.key)?.amountPaise ?? 0)}</dd></div>{/each}</dl><div class="fleet-total expense-total"><span>Total expenses</span><strong>{formatPaise(tripCostPaise(trip.id, demo.tripExpenses))}</strong></div>{#if cost('other')?.notes}<p class="fleet-hint other-note">Other: {cost('other').notes}</p>{/if}</section>
+    <section class="fleet-detail-section"><h3>Trip expenses</h3><div class="expense-register"><dl class="fleet-detail-list">{#each tripExpenseTypes as type (type.key)}<div><dt>{type.label}</dt><dd class="fleet-money">{formatPaise(cost(type.key)?.amountPaise ?? 0)}</dd></div>{/each}</dl><div class="fleet-total expense-total"><span>Total expenses</span><strong>{formatPaise(tripCostPaise(trip.id, demo.tripExpenses))}</strong></div></div>{#if cost('other')?.notes}<p class="fleet-hint other-note">Other: {cost('other').notes}</p>{/if}</section>
     <section class="fleet-detail-section"><h3>Agreed driver pay</h3>{#if trip.salaryPaise === null}<Badge tone="warning">Pay not set</Badge><p class="fleet-hint pay-hint">Edit this trip when the amount has been agreed.</p>{:else}<strong class="fleet-money">{formatPaise(trip.salaryPaise)}</strong><p class="fleet-hint pay-hint">Manually entered for this trip. Payments are monitored in Driver pay.</p>{/if}</section>
     {#if trip.notes}<section class="fleet-detail-section"><h3>Work / trip notes</h3><p class="fleet-notes">{trip.notes}</p></section>{/if}
   {:else}<p class="fleet-hint">This trip is no longer available.</p>{/if}
@@ -50,6 +50,7 @@
 </Modal>
 
 <style>
-  .expense-total { margin-top: 16px; }
+  .expense-register { padding: 14px; border: 1px solid var(--border); border-radius: 7px; background: var(--muted-surface); }
+  .expense-register .expense-total { margin-top: 14px; padding: 12px 0 0; border-width: 1px 0 0; border-radius: 0; background: transparent; }
   .other-note, .pay-hint { margin-top: 10px; }
 </style>

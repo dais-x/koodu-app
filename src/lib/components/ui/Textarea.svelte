@@ -11,10 +11,10 @@
 
 <style>
   .field { display: grid; gap: 7px; min-width: 0; }
-  label { font-size: 12px; font-weight: 500; }
+  label { font-size: var(--phone-label, 12px); font-weight: 500; }
   textarea { width: 100%; padding: 10px 12px; resize: vertical; min-height: 100px; border: 1px solid var(--input); border-radius: 6px; background: var(--surface); color: var(--foreground); box-shadow: var(--shadow-xs); }
   textarea:focus-visible { border-color: var(--primary); }
   textarea[aria-invalid='true'] { border-color: var(--danger); }
-  p { font-size: 12px; color: var(--muted); }
+  p { font-size: var(--phone-label, 12px); color: var(--muted); }
   .error { color: var(--danger); }
 </style>

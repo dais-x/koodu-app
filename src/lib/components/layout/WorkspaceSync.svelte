@@ -14,6 +14,6 @@
 
 <style>
   .sync-controls { display: flex; align-items: center; gap: 10px; }
-  .sync-controls span { font-size: 11px; color: var(--muted); }
-  @media (max-width: 600px) { .sync-controls { gap: 5px; } .sync-controls span { max-width: 90px; font-size: 10px; text-align: right; } }
+  .sync-controls span { font-size: var(--phone-caption, 11px); color: var(--muted); }
+  @media (max-width: 600px) { .sync-controls { gap: 5px; } .sync-controls span { max-width: 90px; font-size: var(--phone-caption, 10px); text-align: right; } }
 </style>

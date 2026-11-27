@@ -38,10 +38,10 @@
   .security-row + .security-row, .passcode-action + .security-row { border-top: 1px solid var(--border); }
   .security-icon { display: grid; place-items: center; flex-shrink: 0; width: 42px; height: 42px; border: 1px solid var(--border); border-radius: 9px; background: var(--muted-surface); color: var(--forest); }
   .security-copy { flex: 1; min-width: 0; }
-  h3 { font-size: 13px; }
-  .security-copy p, .passcode-action p { margin-top: 5px; color: var(--muted); font-size: 12px; }
+  h3 { font-size: var(--phone-body, 13px); }
+  .security-copy p, .passcode-action p { margin-top: 5px; color: var(--muted); font-size: var(--phone-label, 12px); }
   .passcode-action { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 24px 24px 82px; }
-  .security-footer { padding: 14px 24px; border-top: 1px solid var(--border); color: var(--muted); font-size: 11px; }
+  .security-footer { padding: 14px 24px; border-top: 1px solid var(--border); color: var(--muted); font-size: var(--phone-caption, 11px); }
   .security-footer p + p { margin-top: 8px; }
   .error { color: var(--danger); }
   @media (max-width: 600px) { .security-row { padding: 20px 18px; gap: 12px; } .security-icon { width: 34px; height: 34px; } .passcode-action { padding: 0 18px 20px; } .security-footer { padding: 14px 18px; } }

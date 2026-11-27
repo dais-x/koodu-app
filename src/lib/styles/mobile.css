@@ -1,0 +1,54 @@
+/* One phone scale for every module, including the older compact captions. */
+@media screen and (max-width: 600px) {
+  :root { --phone-body: 15px; --phone-caption: 14px; --phone-label: 14px; --phone-gutter: 18px; }
+  body { font-size: var(--phone-body); line-height: 1.55; }
+  .button, .app-modal > footer > button { min-height: 54px !important; padding: 12px 16px !important; font-size: var(--phone-body) !important; }
+  .icon-button { min-height: 48px; min-width: 48px; }
+  .badge { font-size: var(--phone-caption) !important; }
+
+  :is(.app-shell, .app-modal, .login-page) :is(p, label, dt, dd, summary) {
+    font-size: var(--phone-body) !important; line-height: 1.55;
+  }
+  :is(.app-shell, .app-modal) :is(small, [class$='-secondary'], [class$='-hint'], [class$='-footer'], .attendance-code, .attendance-notes, .summary-note, .overview-note, .filter-hint, .nav-label, .eyebrow, .work-date, .report-period, .full-balance),
+  :is(.app-shell, .app-modal) [class$='-footer'] :is(span, button, a),
+  :is(.app-shell, .app-modal) :is(.report-link, .purchase-link, .fleet-link) > span,
+  :is(.app-shell, .app-modal) :is([class$='-summary'], .fleet-overview) > div > :is(span, small),
+  .app-modal :is(li > p, li > div > span, dd > span) {
+    font-size: var(--phone-caption) !important; line-height: 1.55;
+  }
+  .app-shell h2 { font-size: 19px !important; line-height: 1.35; }
+  :is(.app-shell, .app-modal) h3 { font-size: 16px !important; line-height: 1.4; }
+  .app-modal > header h2 { font-size: 20px !important; line-height: 1.35; }
+  :is(.app-shell, .app-modal) :is(input, select, textarea) { min-height: 54px; font-size: 16px; }
+  :is(.app-shell, .app-modal) :is(.report-money, .sales-money, .purchase-money, .fleet-money, .attendance-record-name, .attendance-task, .sales-record-name, .fleet-name),
+  :is(.app-shell, .app-modal) :is(.report-link, .purchase-link, .fleet-link) > strong,
+  .app-modal :is([class$='-calculation'] > div, .fleet-total, .funding-summary, .weight-details, li) {
+    font-size: var(--phone-body) !important;
+  }
+  .segmented button { min-height: 52px; font-size: var(--phone-caption) !important; white-space: normal; }
+  .segmented button span { white-space: normal !important; overflow-wrap: anywhere; }
+  .navigation-drawer nav a { min-height: 54px; font-size: var(--phone-body); }
+  .panel-heading { padding: var(--phone-gutter); align-items: flex-start; flex-wrap: wrap; }
+  .panel-heading > div { flex: 1 1 180px; min-width: 0; }
+
+  :is(.attendance-row-actions, .sales-row-actions, .purchase-actions, .fleet-row-actions) { display: flex; flex-wrap: wrap; gap: 10px; width: 100%; }
+  :is(.attendance-row-actions, .sales-row-actions, .purchase-actions, .fleet-row-actions) > .button { flex: 1 1 120px; }
+  .attendance-row-actions > button:last-child:nth-child(3) { flex-basis: 100%; }
+
+  .app-modal .content { font-size: var(--phone-body); line-height: 1.55; }
+  .app-modal .content dl { display: grid; gap: 14px; width: 100%; }
+  .app-modal .content dl > div { display: grid; grid-template-columns: minmax(0, 0.4fr) minmax(0, 0.6fr); gap: 12px; align-items: start; }
+  .app-modal .content dd { margin: 0; max-width: 100%; min-width: 0; text-align: left; }
+  .app-modal .content :is(.sales-form-pair, .purchase-form-pair, .fleet-form-pair) { grid-template-columns: 1fr; }
+  .app-modal :is([class$='-calculation'], .fleet-total) { padding: 14px; }
+  .app-modal [class$='-calculation'] > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: baseline; }
+  .app-modal [class$='-calculation'] strong { text-align: right; overflow-wrap: anywhere; }
+  .app-modal .content li > :is(.sales-money, .purchase-money, .fleet-money) { text-align: right; justify-self: end; }
+}
+
+@media screen and (max-width: 1000px) {
+  /* Monetary detail rows share the right edge of their totals. */
+  .app-modal .content dd:is(.fleet-money, .sales-money, .purchase-money, .report-money) { text-align: right; }
+  .app-modal .fleet-total { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 12px; }
+  .app-modal .fleet-total strong { text-align: right; overflow-wrap: anywhere; }
+}

@@ -5,7 +5,7 @@ export const [getAppearance, setAppearance] = createContext();
 
 export class Appearance {
   dark = $state(false);
-  pigIcons = $state(true);
+  pigIcons = $state(false);
   ready = $state(false);
   persistent = $state(true);
   document = null;

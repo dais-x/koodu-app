@@ -6,8 +6,8 @@ export function browserStorage() {
 }
 
 export function readAppearance(storage) {
-  let theme = 'light'; let pigIcons = true; let persistent = Boolean(storage);
-  try { theme = storage?.getItem(appearanceStorageKey) === 'dark' ? 'dark' : 'light'; pigIcons = storage?.getItem(pigIconsStorageKey) !== 'off'; }
+  let theme = 'light'; let pigIcons = false; let persistent = Boolean(storage);
+  try { theme = storage?.getItem(appearanceStorageKey) === 'dark' ? 'dark' : 'light'; pigIcons = storage?.getItem(pigIconsStorageKey) === 'on'; }
   catch { persistent = false; }
   return { theme, pigIcons, persistent };
 }

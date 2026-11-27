@@ -4,7 +4,7 @@
   import PaymentStatus from './PaymentStatus.svelte';
   import { formatPaise, formatDate, formatWeight } from '$lib/utils/format.js';
   let { rows = [], ondetails = () => {}, oncollect = () => {}, rangeError = '' } = $props();
-  const columns = [{ key: 'sale', label: 'Sale / customer' }, { key: 'weight', label: 'Weight & rate' }, { key: 'total', label: 'Sale total' }, { key: 'balance', label: 'Received / due' }, { key: 'status', label: 'Payment status' }];
+  const columns = [{ key: 'sale', label: 'Sale / customer' }, { key: 'weight', label: 'Weight & rate', align: 'right' }, { key: 'total', label: 'Sale total', align: 'right' }, { key: 'balance', label: 'Received / due', align: 'right' }, { key: 'status', label: 'Payment status', mobileFullWidth: true }];
 </script>
 
 <ResponsiveTable {rows} {columns} cardsOnTablet caption="Pig sales history and payment balances" emptyTitle={rangeError ? 'Adjust the date range' : 'No sales found'} emptyDescription={rangeError || 'Try another search, reset the filters, or add a new sale.'}>
@@ -19,7 +19,7 @@
 
 <style>
   .sale-link { display: grid; align-content: center; gap: 3px; padding: 0; border: 0; background: transparent; text-align: left; }
-  .sale-link > span { color: var(--forest); font-size: 11px; font-weight: 500; }
-  .sale-link > strong { font-size: 12px; font-weight: 500; overflow-wrap: anywhere; }
+  .sale-link > span { color: var(--forest); font-size: var(--phone-caption, 11px); font-weight: 500; }
+  .sale-link > strong { font-size: var(--phone-label, 12px); font-weight: 500; overflow-wrap: anywhere; }
   .sale-link:hover > span { text-decoration: underline; }
 </style>

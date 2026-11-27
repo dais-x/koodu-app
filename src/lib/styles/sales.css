@@ -1,24 +1,24 @@
 .sales-form { display: grid; gap: 18px; }
 .sales-form-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
 .sales-form-section { display: grid; gap: 14px; border-top: 1px solid var(--border); padding-top: 18px; }
-.sales-form-section h3 { font-size: 12px; }
-.sales-form-error { color: var(--danger); font-size: 12px; }
+.sales-form-section h3 { font-size: var(--phone-label, 12px); }
+.sales-form-error { color: var(--danger); font-size: var(--phone-label, 12px); }
 .sales-form-error a { text-decoration: underline; }
-.sales-hint { color: var(--muted); font-size: 11px; line-height: 1.8; }
+.sales-hint { color: var(--muted); font-size: var(--phone-caption, 11px); line-height: 1.8; }
 .sales-form details { border-top: 1px solid var(--border); padding-top: 8px; }
-.sales-form summary { display: list-item; cursor: pointer; min-height: 44px; padding: 12px 0; font-size: 12px; color: var(--muted); }
+.sales-form summary { display: list-item; cursor: pointer; min-height: 44px; padding: 12px 0; font-size: var(--phone-label, 12px); color: var(--muted); }
 .sales-calculation { padding: 16px; display: grid; gap: 10px; border: 1px solid var(--border); border-radius: 7px; background: var(--muted-surface); }
-.sales-calculation > div { display: flex; justify-content: space-between; gap: 16px; font-size: 12px; }
+.sales-calculation > div { display: flex; justify-content: space-between; gap: 16px; font-size: var(--phone-label, 12px); }
 .sales-calculation span { color: var(--muted); }
 .sales-calculation strong { font-weight: 500; font-variant-numeric: tabular-nums; }
 .sales-calculation .balance { border-top: 1px solid var(--border); padding-top: 10px; }
 .sales-calculation .balance strong { color: var(--forest); font-weight: 600; }
-.sales-record-name { display: block; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
-.sales-secondary { display: block; color: var(--muted); font-size: 11px; margin-top: 4px; overflow-wrap: anywhere; }
+.sales-record-name { display: block; font-size: var(--phone-body, 13px); font-weight: 600; overflow-wrap: anywhere; }
+.sales-secondary { display: block; color: var(--muted); font-size: var(--phone-caption, 11px); margin-top: 4px; overflow-wrap: anywhere; }
 .sales-money { font-variant-numeric: tabular-nums; font-weight: 500; }
 .sales-due { color: var(--warning); }
 .sales-row-actions { display: grid; justify-items: start; gap: 8px; }
-.sales-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; border-top: 1px solid var(--border); padding: 12px 24px; font-size: 11px; color: var(--muted); }
-.sales-footer button { background: transparent; border: 0; color: var(--forest); font-size: 12px; padding: 8px 0; text-decoration: underline; }
+.sales-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; border-top: 1px solid var(--border); padding: 12px 24px; font-size: var(--phone-caption, 11px); color: var(--muted); }
+.sales-footer button { background: transparent; border: 0; color: var(--forest); font-size: var(--phone-label, 12px); padding: 8px 0; text-decoration: underline; }
 @media (max-width: 600px) { .sales-footer { padding: 12px 18px; } }
 @media (max-width: 390px) { .sales-form-pair { grid-template-columns: 1fr; } }

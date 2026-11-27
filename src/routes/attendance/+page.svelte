@@ -50,7 +50,7 @@
 {#if !ready}<div class="panel loading-panel"><Loading label="Loading attendance…" /></div>
 {:else if view === 'daily'}
   <div class="date-toolbar"><div class="date-field"><Input label="Attendance date" type="date" bind:value={selectedDate} lang="en-GB" error={!isDateKey(selectedDate) ? 'Choose a valid date to view attendance.' : ''} /></div><Button variant="outline" onclick={selectToday}>Today</Button>{#if isDateKey(selectedDate)}<p class="daily-summary" role="status"><strong>{present}</strong> checked in<span>·</span><strong>{remaining}</strong> to check in<span>·</span>{employees.length} employees</p>{/if}</div>
-  {#if isDateKey(selectedDate)}<DailyRoster date={selectedDate} oncheckin={checkIn} ondetails={viewRecord} onedit={editRecord} />{/if}
+  {#if isDateKey(selectedDate)}<DailyRoster date={selectedDate} oncheckin={checkIn} ondetails={viewRecord} onedit={editRecord} oncheckout={id => details.checkout(id)} />{/if}
 {:else if view === 'history'}<AttendanceHistory ondetails={viewRecord} onedit={editRecord} />
 {:else}<EmployeeWorkReport ondetails={viewRecord} onedit={editRecord} onnotify={notify} />{/if}
 
@@ -60,11 +60,11 @@
 
 <style>
   .attendance-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px; margin-bottom: 24px; }
-  .attendance-heading p { color: var(--muted); font-size: 13px; margin-top: 8px; }
+  .attendance-heading p { color: var(--muted); font-size: var(--phone-body, 13px); margin-top: 8px; }
   .view-selector { margin-bottom: 22px; }
   .date-toolbar { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 12px; margin-bottom: 22px; }
   .date-field { width: 190px; }
-  .daily-summary { margin: 0 0 12px auto; font-size: 12px; color: var(--muted); }
+  .daily-summary { margin: 0 0 12px auto; font-size: var(--phone-label, 12px); color: var(--muted); }
   .daily-summary strong { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
   .daily-summary span { margin: 0 8px; }
   .loading-panel { padding: 0 24px; }
@@ -72,6 +72,6 @@
     .attendance-heading { align-items: stretch; }
     .attendance-heading > :global(button) { width: 100%; }
     .date-field { flex: 1; min-width: 0; width: auto; }
-    .daily-summary { flex-basis: 100%; margin: 2px 0 0; font-size: 11px; }
+    .daily-summary { flex-basis: 100%; margin: 2px 0 0; font-size: var(--phone-caption, 11px); }
   }
 </style>

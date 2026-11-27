@@ -7,7 +7,7 @@
   import { getFarmDemo } from '$lib/stores/context.js';
   let { ontrips = () => {} } = $props();
   const demo = getFarmDemo();
-  const columns = [{ key: 'vehicle', label: 'Vehicle' }, { key: 'driver', label: 'Assigned driver' }, { key: 'status', label: 'Status' }, { key: 'trips', label: 'Trip history' }];
+  const columns = [{ key: 'vehicle', label: 'Vehicle' }, { key: 'driver', label: 'Assigned driver' }, { key: 'status', label: 'Status' }, { key: 'trips', label: 'Trip history', mobileFullWidth: true }];
   const statuses = [{ value: 'all', label: 'All vehicles' }, { value: 'active', label: 'Active' }, { value: 'inactive', label: 'Inactive' }];
   let query = $state('');
   let status = $state('all');

@@ -26,10 +26,10 @@
 
 <style>
   .segmented { display: inline-grid; grid-template-columns: repeat(var(--segments), minmax(0, 1fr)); max-width: 100%; gap: 3px; padding: 4px; border: 1px solid var(--border); border-radius: 8px; background: var(--muted-surface); }
-  button { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 9px 13px; background: transparent; border: 1px solid transparent; border-radius: 5px; color: var(--muted-foreground); font-size: 12px; font-weight: 500; transition: background 160ms, box-shadow 160ms, color 160ms; }
+  button { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 9px 13px; background: transparent; border: 1px solid transparent; border-radius: 5px; color: var(--muted-foreground); font-size: var(--phone-label, 12px); font-weight: 500; transition: background 160ms, box-shadow 160ms, color 160ms; }
   button:hover { color: var(--foreground); }
   button[aria-pressed='true'] { background: var(--surface); color: var(--foreground); border-color: var(--segment-border); box-shadow: var(--segment-shadow); }
   button span { white-space: nowrap; }
-  .count { min-width: 17px; font-size: 10px; padding: 0 4px; border-radius: 3px; color: var(--muted-foreground); background: var(--muted-surface); }
-  @media (max-width: 760px) { .segmented { display: grid; width: 100%; grid-template-columns: repeat(var(--mobile-segments), minmax(0, 1fr)); } button { padding: 9px 6px; gap: 6px; font-size: 11px; } }
+  .count { min-width: 17px; font-size: var(--phone-caption, 10px); padding: 0 4px; border-radius: 3px; color: var(--muted-foreground); background: var(--muted-surface); }
+  @media (max-width: 760px) { .segmented { display: grid; width: 100%; grid-template-columns: repeat(var(--mobile-segments), minmax(0, 1fr)); } button { padding: 9px 6px; gap: 6px; font-size: var(--phone-caption, 11px); } }
 </style>

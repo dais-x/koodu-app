@@ -81,6 +81,6 @@
 </Modal>
 
 <style>
-  .full-balance { border: 0; background: transparent; padding: 8px 0; color: var(--forest); font-size: 12px; text-decoration: underline; }
+  .full-balance { border: 0; background: transparent; padding: 8px 0; color: var(--forest); font-size: var(--phone-label, 12px); text-decoration: underline; }
   .full-balance:disabled { color: var(--muted); opacity: .6; }
 </style>

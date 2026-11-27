@@ -16,7 +16,7 @@
   .wordmark { display: block; font-size: 26px; font-weight: 600; color: var(--forest); letter-spacing: normal; line-height: 1.35; }
   .english-wordmark { display: flex; align-items: center; gap: 7px; width: fit-content; }
   .brand-rule { width: 10px; height: 1px; background: var(--forest); opacity: .45; }
-  .english-name { color: var(--forest); font-size: 11px; font-weight: 650; letter-spacing: 1px; line-height: 1; }
+  .english-name { color: var(--forest); font-size: var(--phone-caption, 11px); font-weight: 650; letter-spacing: 1px; line-height: 1; }
   .brand-period { color: var(--brand-period); font-size: 17px; font-weight: 700; letter-spacing: 0; line-height: 0; }
   .small { --logo-size: 40px; gap: 6px; }
   .compact { --logo-size: 40px; }

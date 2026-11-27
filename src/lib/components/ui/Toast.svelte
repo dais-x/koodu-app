@@ -31,6 +31,6 @@
   .toast > :global(svg) { color: var(--success); }
   .toast.error { border-left-color: var(--danger); }
   .toast.error > :global(svg) { color: var(--danger); }
-  p { font-size: 13px; }
+  p { font-size: var(--phone-body, 13px); }
   button { border: 0; }
 </style>

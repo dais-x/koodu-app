@@ -14,7 +14,7 @@
 <style>
   .account-panel { max-width: 760px; margin-top: 24px; }
   .account-actions { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 24px; }
-  strong { font-size: 13px; }
-  .account-actions p { color: var(--muted); font-size: 12px; margin-top: 5px; }
+  strong { font-size: var(--phone-body, 13px); }
+  .account-actions p { color: var(--muted); font-size: var(--phone-label, 12px); margin-top: 5px; }
   @media (max-width: 600px) { .account-actions { padding: 20px 18px; } }
 </style>

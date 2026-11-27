@@ -18,12 +18,12 @@
 
 <style>
   .field { display: grid; gap: 7px; min-width: 0; }
-  label { font-size: 12px; font-weight: 500; }
+  label { font-size: var(--phone-label, 12px); font-weight: 500; }
   label span, p { color: var(--danger); }
   .control { position: relative; }
   .control :global(svg) { position: absolute; right: 12px; top: 15px; pointer-events: none; color: var(--muted); }
   select { appearance: none; width: 100%; padding: 10px 34px 10px 12px; border: 1px solid var(--input); border-radius: 6px; background: var(--surface); color: var(--foreground); box-shadow: var(--shadow-xs); transition: border-color 160ms, box-shadow 160ms; }
   select:focus-visible { border-color: var(--primary); box-shadow: 0 0 0 3px var(--focus-shadow); }
   select[aria-invalid='true'] { border-color: var(--danger); }
-  p { font-size: 12px; }
+  p { font-size: var(--phone-label, 12px); }
 </style>

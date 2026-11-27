@@ -616,3 +616,60 @@ Do not implement it until approved; a style or branding request does not authori
 
 - Hidden system bars configured at Capacitor startup. MainActivity applies immersive mode on creation, resume and regained focus, with transient bars available by edge swipe. Native app-lock/configuration windows also request fullscreen, preserving existing secure-window and inset handling.
 - Android APK build and native security unit tests passed. Installed on the isolated emulator and visually confirmed hidden status/navigation bars on login after returning from the home screen. The emulator initially showed a System UI startup timeout; choosing Wait allowed it to recover and the app rendered normally. No real account or farm data was changed.
+
+
+## Phone readability and attendance corrections — 28 November 2026
+
+- Added a roster Check out action that explicitly undoes an accidental check-in, with confirmation and permission checks. It returns the employee to Not checked in for that date; it does not track end-of-shift time. Existing removal RPC updates reports and allows re-check-in.
+- Shared phone buttons now use 54px minimum touch targets and 16px labels. Mobile labels/body copy, status captions, cards and navigation are larger. Modal headers, content padding, footer actions, form columns and label/value alignment have been adjusted for narrow screens.
+- Oink mode defaults off in the early bootstrap and hydrated store, including absent/invalid/blocked storage. Explicit saved on/off preferences are preserved.
+- Validation: all 53 regression checks passed, including updated appearance defaults; mounted attendance checks verified cancel/undo and return to check-in. All 67 components and 5 Svelte modules compile without warnings.
+- Reviewed the roster, check-in form and undo dialog in Android Chrome at 411px; buttons measured 54px with 16px labels. Layout also passed 320px overflow checks. Preview used isolated sample data and did not alter real attendance.
+- Final web and Android builds passed. All 66 packaged native web files match build sources; local server restarted on port 5174.
+
+
+## Consistent phone typography and alignment — 28 November 2026
+
+- Consolidated the mobile overrides into mobile.css: 15px body/action text, 14px captions and 19–20px headings. Inputs retain 16px text and buttons retain 54px touch targets.
+- Replaced 202 legacy 9–13px font declarations with shared mobile tokens and original desktop fallbacks. Previously missed reference labels, calculation rows, payment notes, helper text and footers now share the mobile scale. Print styles retain their fallback sizes.
+- Mobile cards use stable label/value grid columns, amounts align right, and row actions occupy a full-width area. Modal footers use equal-width columns; a lone or third final action spans the row. Modal details and calculation values align in consistent columns.
+- Validation: 67 components and 5 Svelte modules compile without warnings; all 53 regression checks pass.
+- Android Chrome review confirmed 15px body/buttons and 14px captions, with no rendered text below 14px on the attendance and sales screens checked. Card/detail alignment and equal-width modal actions were visually reviewed. Sale forms passed overflow checks at 320px and 411px. Sample data only; no real records changed.
+- Web and Android builds passed, packaged assets match their native build sources, and local preview restarted successfully on port 5174.
+
+
+## Attendance action colours — 28 November 2026
+
+- Roster Check in actions now use the filled green primary button. Check out actions in the roster/details use the filled red danger button, matching the undo confirmation. Existing header/form check-in actions remain green. Both themes retain their existing accessible colour tokens and large touch targets.
+- All 67 components and 5 Svelte modules compile without warnings.
+
+
+## Shared record-card alignment — 28 November 2026
+
+- Moved label/value positioning into ResponsiveTable and removed competing global card overrides. All card breakpoints use stable columns, top-aligned rows and vertically grouped values. Explicit column metadata right-aligns monetary/quantity fields in cards and desktop tables. Actions use full-width rows.
+- Applied numeric alignment to fleet trips/driver pay, sales, purchases/vendor payables, advances and the balance register. Vehicle trip-history actions also use their own row.
+- Trip detail expense rows and the total now share one padded register, keeping labels and monetary values on the same edges.
+- Verified fresh styles in Android Chrome: fleet, sales, purchases, attendance and money-register layouts passed 320px, 411px and 768px overflow/alignment checks. Trip expense values and total share their measured right edge. The 768px attendance view uses its existing table layout. All 67 components and 5 Svelte modules compile without warnings. Sample data only; no real records changed.
+- Final web and Android builds passed; packaged assets match native build sources. Local preview restarted after compilation to load fresh component styles.
+
+
+## Shared record text and attendance footer cleanup — 28 November 2026
+
+- Shared cards use 16px names/amounts, 15px detail values and 14px labels/references, including tablet cards. Desktop tables use 14px rows and 13px headers. Existing alignment and touch targets remain.
+- Removed daily/history attendance footers and moved Reset filters/Add employees into the filter controls. Employee report footer is print-only.
+- All 67 components and 5 Svelte modules compile without warnings.
+- Web and Android builds passed; packaged native assets verified. Local server restarted on port 5174.
+
+## First-row label and name alignment - 28 November 2026
+
+- Shared mobile/tablet record cards now keep the first field in the same label/value columns as the remaining fields. Names appear first, with record references and links beneath them, so Vendor / payee aligns with the vendor name.
+- Modal detail lists align labels and values from the top, including multiline employee names and secondary codes.
+- Validation: 67 components and 5 Svelte modules compile without warnings. Android Chrome checks passed at 320px, 411px and 768px across fleet, sales, purchases, attendance, money register and admin cards. Vendor label/name and attendance modal rows were visually checked; attendance rows align at 320px and 411px. Isolated sample data only.
+- Web and Android builds passed. Packaged native assets verified and local server restarted on port 5174.
+
+## Purchase history and money record text alignment - 28 November 2026
+
+- Replaced top-of-box alignment with first-text-baseline alignment in shared card rows. Labels now align with names and amounts even when their font sizes differ or labels wrap.
+- Purchase history, balance-register and advance links now render names/purposes before their references in the document itself, including desktop tables. Purchase/money record links start at the top and use the table body type size; vendor/person values have explicit text wrappers.
+- Validation: all 67 components and 5 Svelte modules compile without warnings. Android Chrome baseline probes measured zero label/value baseline difference in purchase history, balance-register and advance cards at 320px, 411px and 768px. Desktop primary values aligned at 1280px; all 12 layouts passed overflow checks. Advance cards were visually reviewed. Sample data only.
+- Web and Android builds passed. All 66 native web files match the APK; cloud configuration is retained and the private token is absent from delivered assets. Local site restarted on port 5174.

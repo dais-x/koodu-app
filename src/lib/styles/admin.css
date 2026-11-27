@@ -2,16 +2,16 @@
 .admin-search { flex: 1; max-width: 340px; min-width: 180px; }
 .admin-filter { width: 150px; }
 .admin-toolbar .toolbar-action { margin-left: auto; }
-.admin-record-name { display: block; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
-.admin-record-description { display: block; color: var(--muted); font-size: 11px; margin-top: 3px; overflow-wrap: anywhere; }
+.admin-record-name { display: block; font-size: var(--phone-body, 13px); font-weight: 600; overflow-wrap: anywhere; }
+.admin-record-description { display: block; color: var(--muted); font-size: var(--phone-caption, 11px); margin-top: 3px; overflow-wrap: anywhere; }
 .admin-row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.admin-row-actions button { background: var(--surface); border: 1px solid var(--input); border-radius: 6px; padding: 8px 11px; min-height: 44px; display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 500; box-shadow: var(--shadow-xs); transition: background 160ms; }
+.admin-row-actions button { background: var(--surface); border: 1px solid var(--input); border-radius: 6px; padding: 8px 11px; min-height: 44px; display: inline-flex; align-items: center; gap: 6px; font-size: var(--phone-caption, 11px); font-weight: 500; box-shadow: var(--shadow-xs); transition: background 160ms; }
 .admin-row-actions button:hover { background: var(--accent); }
-.admin-table-footer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 24px; border-top: 1px solid var(--border); color: var(--muted); font-size: 11px; }
-.admin-table-footer button { background: transparent; border: 0; color: var(--forest); padding: 8px 0; font-size: 12px; text-decoration: underline; }
+.admin-table-footer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 24px; border-top: 1px solid var(--border); color: var(--muted); font-size: var(--phone-caption, 11px); }
+.admin-table-footer button { background: transparent; border: 0; color: var(--forest); padding: 8px 0; font-size: var(--phone-label, 12px); text-decoration: underline; }
 .admin-form { display: grid; gap: 18px; }
-.admin-form-note { color: var(--muted); font-size: 12px; }
-.admin-confirm-copy { color: var(--muted); font-size: 13px; line-height: 1.8; }
+.admin-form-note { color: var(--muted); font-size: var(--phone-label, 12px); }
+.admin-confirm-copy { color: var(--muted); font-size: var(--phone-body, 13px); line-height: 1.8; }
 .admin-confirm-copy strong { color: var(--text); }
 @media (max-width: 600px) {
   .admin-toolbar { padding: 18px; display: grid; grid-template-columns: 1fr; align-items: stretch; }
