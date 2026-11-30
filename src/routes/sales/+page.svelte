@@ -44,7 +44,7 @@
 
 <svelte:head><title>Sales management · Koodu</title><meta name="description" content="Record weight-based pig sales, customer collections and outstanding dues in Koodu." /></svelte:head>
 
-<div class="sales-heading"><div><h1>Sales management</h1><p>Record a sale, collect payments and keep balances clear.</p></div><Button onclick={() => editor.show()} disabled={!ready || demo.canWrite === false}><Icon name="Plus" size={16} />New sale</Button></div>
+<div class="sales-heading"><div><h1>Sales management</h1><p>Record a sale, collect payments and keep balances clear.</p></div><Button mobileAction="New sale" onclick={() => editor.show()} disabled={!ready || demo.canWrite === false}><Icon name="Plus" size={16} />New sale</Button></div>
 
 {#if !ready}<div class="panel loading-panel"><Loading label="Loading sales…" /></div>
 {:else}

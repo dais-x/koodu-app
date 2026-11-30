@@ -50,7 +50,7 @@
 
 <svelte:head><title>Purchase history · Koodu</title><meta name="description" content="Log feed, supplies, rent and operational expenses, record vendor payments and monitor payables in Koodu." /></svelte:head>
 
-<div class="purchases-heading"><div><h1>Purchase history</h1><p>Log purchases and operational costs. Keep vendor dues clear.</p></div><Button onclick={() => editor.show()} disabled={!ready || demo.canWrite === false}><Icon name="Plus" size={16} />New entry</Button></div>
+<div class="purchases-heading"><div><h1>Purchase history</h1><p>Log purchases and operational costs. Keep vendor dues clear.</p></div><Button mobileAction="New purchase / expense" onclick={() => editor.show()} disabled={!ready || demo.canWrite === false}><Icon name="Plus" size={16} />New entry</Button></div>
 {#if !ready}<div class="panel loading-panel"><Loading label="Loading purchases…" /></div>
 {:else}
   <div class="purchases-summary" aria-label={view === 'history' ? 'Summary for shown entries' : 'Summary for all vendor entries'}><div><span>Purchases & expenses</span><strong>{formatPaise(summary.totalPaise)}</strong></div><div><span>Amount paid</span><strong>{formatPaise(summary.paidPaise)}</strong></div><div><span>Outstanding payables</span><strong class="purchase-warning">{formatPaise(summary.duePaise)}</strong></div><div><span>Operational expenses</span><strong>{formatPaise(summary.operatingPaise)}</strong></div></div>

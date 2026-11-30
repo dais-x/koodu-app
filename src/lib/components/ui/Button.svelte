@@ -1,9 +1,17 @@
 <script>
   import { controlMotion } from '$lib/utils/motion.js';
-  let { children, variant = 'default', type = 'button', loading = false, disabled = false, ...rest } = $props();
+  import { getContext } from 'svelte';
+  import { mobileLayoutKey } from '$lib/navigation/layout.js';
+  const layout = getContext(mobileLayoutKey);
+  let element;
+  let { children, variant = 'default', type = 'button', loading = false, disabled = false, mobileAction = '', ...rest } = $props();
+  $effect(() => {
+    if (!mobileAction || !layout) return;
+    return layout.register({ label: mobileAction, disabled: disabled || loading, run: () => element?.click() });
+  });
 </script>
 
-<button {@attach controlMotion} {type} class={['button', variant]} disabled={disabled || loading} aria-busy={loading} {...rest}>
+<button bind:this={element} {@attach controlMotion} {type} class={['button', variant, { 'mobile-page-action': mobileAction }]} disabled={disabled || loading} aria-busy={loading} {...rest}>
   {#if loading}<span class="spinner" aria-hidden="true"></span>{/if}
   {@render children?.()}
 </button>

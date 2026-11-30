@@ -181,7 +181,6 @@ body:has(dialog[open]) { overflow: hidden; }
     scroll-snap-type: y proximity;
     scroll-padding-block: max(20px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-bottom));
   }
-  .app-shell .topbar,
   .app-shell main > :is([class$='-heading'], [class$='-summary'], .fleet-overview, .panel, .outstanding) {
     scroll-snap-align: start;
     scroll-snap-stop: normal;
@@ -192,6 +191,13 @@ body:has(dialog[open]) { overflow: hidden; }
     scroll-snap-type: none;
     scroll-behavior: auto;
   }
+}
+
+@media screen and (max-width: 900px) {
+  html:has(.app-shell) {
+    scroll-padding-block: var(--app-scroll-top, calc(84px + env(safe-area-inset-top))) var(--app-scroll-bottom, calc(104px + env(safe-area-inset-bottom)));
+  }
+  .app-shell :is(button, input, select, textarea) { scroll-margin-block: 8px; }
 }
 @media (max-width: 600px) {
   .panel-heading { padding: 18px; }

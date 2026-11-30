@@ -26,7 +26,7 @@
 
 <section class="panel" aria-labelledby={`${uid}-heading`}>
   <div class="panel-heading"><div><h2 id={`${uid}-heading`}>Employees</h2><p>Add staff to the attendance roster and keep their names up to date.</p></div><Badge tone="success">{activeCount} active</Badge></div>
-  <div class="admin-toolbar"><div class="admin-search"><Input label="Search employees" type="search" bind:value={query} placeholder="Name or employee code…" /></div><div class="toolbar-action"><Button disabled={demo.canManage === false || Boolean(demo.saving)} onclick={() => edit()}><Icon name="Plus" size={16} />Add employee</Button></div></div>
+  <div class="admin-toolbar"><div class="admin-search"><Input label="Search employees" type="search" bind:value={query} placeholder="Name or employee code…" /></div><div class="toolbar-action"><Button disabled={demo.canManage === false || Boolean(demo.saving)} mobileAction="Add employee" onclick={() => edit()}><Icon name="Plus" size={16} />Add employee</Button></div></div>
   <ResponsiveTable {rows} {columns} caption="Employee register" emptyTitle="No employees found" emptyDescription="Try another name or employee code, or add an employee using the button above.">
     {#snippet cellContent(employee, column)}
       {#if column.key === 'employee'}<span class="admin-record-name">{employee.name}</span><span class="admin-record-description">{employee.code}</span>

@@ -23,6 +23,7 @@
 {/key}
 
 <style>
+  @media screen and (max-width: 900px) { .toast-region { bottom: calc(100px + env(safe-area-inset-bottom)) !important; } }
   .toast-anchor { display: contents; }
   .toast-region { position: fixed; inset: auto max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) auto; z-index: 20; width: fit-content; height: auto; margin: 0; padding: 0; border: 0; background: transparent; color: var(--foreground); overflow: visible; max-width: calc(100vw - 32px); }
   .toast-region::backdrop { background: transparent; pointer-events: none; }

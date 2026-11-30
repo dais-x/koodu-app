@@ -643,6 +643,11 @@ Do not implement it until approved; a style or branding request does not authori
 - Roster Check in actions now use the filled green primary button. Check out actions in the roster/details use the filled red danger button, matching the undo confirmation. Existing header/form check-in actions remain green. Both themes retain their existing accessible colour tokens and large touch targets.
 - All 67 components and 5 Svelte modules compile without warnings.
 
+## Fixed-bar scroll snap offsets - 30 November 2026
+
+- Mobile scroll padding now follows measured header/action-bar heights. Removed the fixed header as a snap target and added an invisible end-of-content snap point so the last content can settle above the bottom CTA. Reduced extra control scroll margins that compounded the header offset.
+- Component checks and web/Android builds passed. On-device snap verification remains pending.
+
 
 ## Shared record-card alignment — 28 November 2026
 
@@ -673,3 +678,23 @@ Do not implement it until approved; a style or branding request does not authori
 - Purchase history, balance-register and advance links now render names/purposes before their references in the document itself, including desktop tables. Purchase/money record links start at the top and use the table body type size; vendor/person values have explicit text wrappers.
 - Validation: all 67 components and 5 Svelte modules compile without warnings. Android Chrome baseline probes measured zero label/value baseline difference in purchase history, balance-register and advance cards at 320px, 411px and 768px. Desktop primary values aligned at 1280px; all 12 layouts passed overflow checks. Advance cards were visually reviewed. Sample data only.
 - Web and Android builds passed. All 66 native web files match the APK; cloud configuration is retained and the private token is absent from delivered assets. Local site restarted on port 5174.
+
+## Shared mobile navigation and contextual action bar - 28 November 2026
+
+- Pushed the preceding mobile fixes to main as 3ef2dce after scanning all 66 staged files for configured credentials and excluded files; no findings.
+- Added the shared mobile layout contract in src/lib/navigation/layout.js. AppShell fixes navigation at the top and a two-button action bar at the bottom on phone/tablet widths. Safe-area spacing and content padding keep records reachable. Desktop controls retain their existing positions; login remains separate.
+- The small icon action opens navigation and retains a 48px minimum width. The main action is 56px tall and receives the current page's existing action, disabled/loading state and permissions via Button.mobileAction. Original page buttons are hidden only in mobile layouts. Setup actions follow the active section; settings offers Back to attendance.
+- Mobile toasts sit above the action bar; the new fixed layout is screen-only and excluded from printed reports.
+- Validation: 67 components and 5 Svelte modules compile without warnings. Android Chrome checked all seven workspace pages at 320px, 411px and 768px (21 layouts): fixed header/footer positions, correct CTA labels, minimum touch dimensions and no horizontal overflow. Sales, purchases, fleet, advances and setup CTAs opened their existing dialogs, and the small action opened navigation. Sample data only.
+
+## Contextual secondary actions and mobile content gutters - 28 November 2026
+
+- Replaced the bottom menu action with contextual search for the active page: employees, sales, purchase/vendor records, fleet, transactions/advances and setup records. Search opens collapsed filter panels and focuses the current view's search field; employee reports focus the employee selector. Settings toggles dark mode through the existing switch, preserving its transition. Navigation stays in the header.
+- Content uses safe-area-aware 20px side gutters. Header and bottom bar heights are measured, with additional top/bottom spacing so wrapped CTA text and device insets cannot cover the page. Main children can shrink and wrap within the available width.
+- All components compile without warnings. Android Chrome checked 21 page/width combinations at 320px, 411px and 768px: no horizontal overflow, 20px gutters and at least 51px clearance above the bottom bar. All seven secondary actions worked; the advance search expanded its collapsed filter panel. Sample data only.
+- Web and Android builds passed. All 66 APK web assets match their native sources; private credentials are absent. Local site restarted on port 5174.
+
+## Single mobile bottom action - 28 November 2026
+
+- Removed the secondary bottom button and its search/theme shortcut configuration and handler. The existing page-specific primary CTA now fills the bottom bar in one column. Fixed navigation and content gutters remain.
+- All 67 components and 5 Svelte modules compile without warnings.

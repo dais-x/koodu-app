@@ -41,7 +41,7 @@
 
 <svelte:head><title>Vehicle & fleet · Koodu</title><meta name="description" content="Log vehicle trips, driver assignments, trip expenses and manually agreed driver pay in Koodu." /></svelte:head>
 
-<div class="fleet-heading"><div><h1>Vehicle & fleet</h1><p>Track trips, their expenses and the driver pay still owed.</p></div><Button onclick={() => tripEditor.show()} disabled={!ready}><Icon name="Plus" size={16} />Log trip</Button></div>
+<div class="fleet-heading"><div><h1>Vehicle & fleet</h1><p>Track trips, their expenses and the driver pay still owed.</p></div><Button mobileAction="Log trip" onclick={() => tripEditor.show()} disabled={!ready}><Icon name="Plus" size={16} />Log trip</Button></div>
 {#if !ready}<div class="panel loading-panel"><Loading label="Loading fleet…" /></div>
 {:else}
   <div class="fleet-overview" aria-label="Fleet overview for all logged work"><div><span>Registered vehicles</span><strong>{demo.masters.vehicles.length}</strong></div><div><span>Logged trips</span><strong>{demo.trips.length}</strong></div><div><span>Trip expenses</span><strong>{formatPaise(expenseTotal)}</strong></div><div><span>Known salary payable</span><strong>{formatPaise(payable)}</strong>{#if unset}<small>{unset} {unset === 1 ? 'trip’s pay is' : 'trips’ pay is'} not set</small>{/if}</div></div>

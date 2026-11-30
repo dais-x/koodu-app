@@ -82,7 +82,7 @@
 {:else}
   <section class="panel" aria-labelledby={`${uid}-heading`}>
     <div class="panel-heading"><div><h2 id={`${uid}-heading`}>Vehicle register</h2><p>Add your vehicles and choose their drivers in one place.</p></div><Badge tone="success">{activeCount} active</Badge></div>
-    <div class="admin-toolbar"><div class="admin-search"><Input label="Search vehicles or drivers" type="search" bind:value={query} placeholder="Registration, vehicle or driver…" /></div><div class="admin-filter"><Select label="Status" bind:value={status} options={statuses} /></div><div class="toolbar-action"><Button disabled={demo.canManage === false || Boolean(demo.saving)} onclick={() => startEdit()}><Icon name="Plus" size={16} />Add vehicle</Button></div></div>
+    <div class="admin-toolbar"><div class="admin-search"><Input label="Search vehicles or drivers" type="search" bind:value={query} placeholder="Registration, vehicle or driver…" /></div><div class="admin-filter"><Select label="Status" bind:value={status} options={statuses} /></div><div class="toolbar-action"><Button disabled={demo.canManage === false || Boolean(demo.saving)} mobileAction="Add vehicle" onclick={() => startEdit()}><Icon name="Plus" size={16} />Add vehicle</Button></div></div>
     <ResponsiveTable rows={filtered} {columns} caption="Vehicle register" emptyTitle="No vehicles found" emptyDescription="Try a different search, reset filters, or add a vehicle.">
       {#snippet cellContent(vehicle, column)}
         {#if column.key === 'registration'}<span class="admin-record-name">{vehicle.registration}</span><span class="admin-record-description">{vehicle.name || 'No vehicle label added'}</span>

@@ -1,4 +1,7 @@
 <script>
+  import { setContext } from 'svelte';
+  import { goto } from '$app/navigation';
+  import { mobileLayoutKey, mobileFallback } from '$lib/navigation/layout.js';
   import { workspaceMotion, dialogMotion } from '$lib/utils/motion.js';
   import Icon from '$lib/components/ui/Icon.svelte';
   import Brand from './Brand.svelte';
@@ -10,6 +13,19 @@
   let { children, active = 'attendance', currentPage = 'Employee attendance' } = $props();
   let collapsed = $state(false);
   let drawer;
+  let action = $state.raw(null);
+  let headerHeight = $state(68);
+  let barHeight = $state(80);
+  $effect(() => {
+    const root = document.documentElement;
+    root.style.setProperty('--app-scroll-top', `${headerHeight + 16}px`);
+    root.style.setProperty('--app-scroll-bottom', `${barHeight + 24}px`);
+    return () => {
+      root.style.removeProperty('--app-scroll-top');
+      root.style.removeProperty('--app-scroll-bottom');
+    };
+  });
+  setContext(mobileLayoutKey, { register(value) { action = value; return () => { if (action === value) action = null; }; } });
 </script>
 
 <a class="skip-link" href="#main">Skip to content</a>
@@ -21,14 +37,17 @@
       <button class="collapse-button" aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-expanded={!collapsed} onclick={() => collapsed = !collapsed}>{#if collapsed}<Icon name="PanelLeftOpen" size={18} />{:else}<Icon name="PanelLeftClose" size={18} /><span>Collapse sidebar</span>{/if}</button>
     </div>
   </aside>
-  <div class="workspace">
-    <header class="topbar">
+  <div class="workspace" style:--mobile-header-height={`${headerHeight}px`} style:--mobile-bar-height={`${barHeight}px`}>
+    <header class="topbar" bind:clientHeight={headerHeight}>
       <div class="breadcrumb"><button class="icon-button mobile-menu" aria-label="Open navigation" aria-haspopup="dialog" onclick={() => drawer.showModal()}><Icon name="Menu" size={20} /></button><span class="mobile-brand"><Brand small /></span><span class="desktop-crumb">Workspace<Icon name="ChevronRight" size={14} /></span><span class="breadcrumb-page">{currentPage}</span></div>
       <WorkspaceSync />
     </header>
     {#if !account.demoMode && farm.message}<div class="workspace-message" role={farm.pending || farm.stale ? 'alert' : 'status'}>{farm.message}</div>{/if}
     {#if !account.demoMode && account.error}<div class="workspace-message" role="alert">{account.error}</div>{/if}
-    <main {@attach workspaceMotion(active)} id="main" tabindex="-1">{@render children?.()}</main>
+    <main {@attach workspaceMotion(active)} id="main" tabindex="-1">{@render children?.()}<div class="scroll-end" aria-hidden="true"></div></main>
+    <div class="mobile-action-bar" aria-label="Page actions" bind:clientHeight={barHeight}>
+      <button class="mobile-primary-action" disabled={action?.disabled ?? false} onclick={() => action ? action.run() : goto(mobileFallback.href)}>{action?.label ?? mobileFallback.label}</button>
+    </div>
   </div>
 </div>
 
@@ -58,8 +77,21 @@
   .workspace-message { padding: 12px 20px; color: var(--foreground); background: var(--muted-surface); border-bottom: 1px solid var(--border); font-size: var(--phone-label, 12px); }
   .navigation-drawer { position: fixed; inset: 0 auto 0 0; margin: 0; width: min(310px, calc(100% - 32px)); height: 100dvh; max-height: 100dvh; border: 0; border-right: 1px solid var(--border); padding: max(24px, env(safe-area-inset-top)) 18px max(24px, env(safe-area-inset-bottom)); background: var(--drawer); }
   .drawer-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 30px; }
+  .mobile-action-bar { display: none; }
+  .scroll-end { height: 1px; scroll-snap-align: end; }
+  @media print { .mobile-action-bar, .scroll-end { display: none !important; } }
   @media (max-width: 1100px) { .app-shell { --sidebar-width: 220px; } main { padding: 28px 24px max(28px, env(safe-area-inset-bottom)); } .topbar { padding: env(safe-area-inset-top) max(24px, env(safe-area-inset-right)) 0 max(24px, env(safe-area-inset-left)); } }
-  @media (max-width: 900px) {
+  @media screen and (max-width: 900px) {
+    .topbar { position: fixed; inset: 0 0 auto; z-index: 10; }
+    .workspace { padding-top: calc(var(--mobile-header-height) + 8px); padding-bottom: calc(var(--mobile-bar-height) + 24px); }
+    main { min-width: 0; padding-inline: max(20px, env(safe-area-inset-left)) max(20px, env(safe-area-inset-right)); overflow-wrap: anywhere; }
+    main > :global(*) { min-width: 0; max-width: 100%; }
+    .mobile-action-bar { position: fixed; inset: auto 0 0; z-index: 10; display: grid; grid-template-columns: minmax(0, 1fr); padding: 12px max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); background: var(--surface); border-top: 1px solid var(--border); }
+    .mobile-action-bar button { min-height: 56px; min-width: 0; border-radius: 10px; font-size: 16px; font-weight: 600; line-height: 1.4; padding: 12px; }
+    .mobile-primary-action { background: var(--primary); color: var(--primary-foreground); border: 1px solid transparent; }
+    .mobile-primary-action:disabled { opacity: .5; }
+    .workspace-message { position: relative; }
+    :global(.mobile-page-action) { display: none !important; }
     .sidebar { display: none; }
     .workspace { margin-left: 0; }
     .mobile-menu { display: inline-flex; }
@@ -70,6 +102,6 @@
     .desktop-crumb, .breadcrumb-page { display: none; }
     .mobile-brand { display: inline-flex; }
     .breadcrumb { gap: 10px; }
-    main { padding: 26px 16px max(26px, env(safe-area-inset-bottom)); }
+    main { padding: 24px max(20px, env(safe-area-inset-right)) 32px max(20px, env(safe-area-inset-left)); }
   }
 </style>

@@ -44,7 +44,7 @@
 
 <svelte:head><title>Employee attendance · Koodu</title><meta name="description" content="Daily employee check-in, required primary task selection, activity notes and attendance history in Koodu." /></svelte:head>
 
-<div class="attendance-heading"><div><h1>Employee attendance</h1><p>Check in your team and record the day’s work.</p></div>{#if view === 'daily'}<Button onclick={() => checkIn()} disabled={!ready || demo.canWrite === false || !isDateKey(selectedDate) || remaining === 0}><Icon name="Plus" size={16} />Check in employee</Button>{:else}<Button variant="outline" onclick={() => view = 'daily'}>Back to daily attendance</Button>{/if}</div>
+<div class="attendance-heading"><div><h1>Employee attendance</h1><p>Check in your team and record the day’s work.</p></div>{#if view === 'daily'}<Button mobileAction="Check in employee" onclick={() => checkIn()} disabled={!ready || demo.canWrite === false || !isDateKey(selectedDate) || remaining === 0}><Icon name="Plus" size={16} />Check in employee</Button>{:else}<Button mobileAction="Back to daily attendance" variant="outline" onclick={() => view = 'daily'}>Back to daily attendance</Button>{/if}</div>
 <div class="view-selector"><SegmentedControl bind:value={view} options={views} label="Attendance view" /></div>
 
 {#if !ready}<div class="panel loading-panel"><Loading label="Loading attendance…" /></div>
