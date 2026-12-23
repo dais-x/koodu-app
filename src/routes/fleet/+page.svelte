@@ -1,6 +1,8 @@
 <script>
   import { onMount, tick } from 'svelte';
   import { page } from '$app/state';
+  import { goto } from '$app/navigation';
+  import { resolve } from '$app/paths';
   import '$lib/styles/fleet.css';
   import Button from '$lib/components/ui/Button.svelte';
   import Icon from '$lib/components/ui/Icon.svelte';
@@ -26,7 +28,7 @@
   let message = $state(''); let tone = $state('success');
   let tripEditor; let tripDetails; let salaryEditor; let payDetails;
   let expenseTotal = $derived(demo.tripExpenses.reduce((sum, expense) => sum + expense.amountPaise, 0));
-  let payable = $derived(demo.masters.drivers.reduce((sum, driver) => sum + driverPaySummary(driver.id, demo.trips, demo.driverSalaryPayments).duePaise, 0));
+  let payable = $derived(demo.employees.reduce((sum, person) => sum + driverPaySummary(person.id, demo.trips, demo.driverSalaryPayments).duePaise, 0));
   let unset = $derived(demo.trips.filter(trip => trip.salaryPaise === null).length);
   onMount(() => {
     demo.initializeFleet(localDateKey()); ready = true;
@@ -45,6 +47,7 @@
   function payDriver(id) { salaryEditor.show(id); }
   function editPayment(driverId, paymentId) { salaryEditor.show(driverId, paymentId); }
   function vehicleTrips(id) { vehicleFilter = id; view = 'trips'; }
+  function viewPerson(id) { if (id) void goto(resolve(`/admin?section=employees&person=${encodeURIComponent(id)}`)); }
 </script>
 
 <svelte:head><title>Vehicle & fleet · Koodu</title><meta name="description" content="Log vehicle trips, driver assignments, trip expenses and manually agreed driver pay in Koodu." /></svelte:head>
@@ -58,7 +61,7 @@
   {#if view === 'trips'}<TripHistory bind:vehicleId={vehicleFilter} ondetails={viewTrip} />{:else if view === 'vehicles'}<VehicleRegister ontrips={vehicleTrips} />{:else}<DriverPayPanel ondetails={viewDriver} onpay={payDriver} />{/if}
 {/if}
 <TripEditor bind:this={tripEditor} onnotify={deferNotice} onsaved={id => tripDetails.show(id, true, savedNotice)} />
-<TripDetails bind:this={tripDetails} onedit={editTrip} onnotify={notify} />
+<TripDetails bind:this={tripDetails} onedit={editTrip} onperson={viewPerson} onnotify={notify} />
 <SalaryPaymentEditor bind:this={salaryEditor} onnotify={deferNotice} onsaved={id => payDetails.show(id, true, savedNotice)} />
 <DriverPayDetails bind:this={payDetails} onpay={payDriver} onedittrip={editTrip} oneditpayment={editPayment} onnotify={notify} />
 <Toast sequence={notificationSequence} {message} {tone} ondismiss={() => message = ''} />

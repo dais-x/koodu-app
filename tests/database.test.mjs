@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile, readdir } from 'node:fs/promises';
 import { applyMigrations } from './migration-source.mjs';
 import { randomUUID } from 'node:crypto';
 import { PGlite } from '@electric-sql/pglite';
@@ -37,7 +38,6 @@ test('Koodu migration and authenticated database operations', async t => {
       return (await one('select public.koodu_mutate($1,$2,$3,$4,$5::jsonb) as reply', [f.id, revision ?? state.farm.revision, request, action, JSON.stringify(payload)])).reply;
     };
     const rejects = (operation, code) => assert.rejects(operation, error => { assert.equal(error.code, code); return true; });
-    const master = async (f, collection, name) => (await mutate(f, 'saveMaster', { collection, name, description: '' })).result.record;
     const employee = async f => (await mutate(f, 'saveEmployee', { name: 'Test employee' })).result.record;
     const sale = async (f, extra = {}) => (await mutate(f, 'saveSale', { date: '2026-11-20', customerId: 'new', customerName: 'Test customer', weightKg: '2.5', pricePerKg: '120', amountReceived: '0', ...extra })).result.record;
     const purchase = async (f, extra = {}) => (await mutate(f, 'savePurchase', { date: '2026-11-20', kind: 'feed', item: 'Feed', vendorId: 'new', vendorName: 'Test vendor', amount: '500', amountPaid: '0', ...extra })).result.record;
@@ -115,10 +115,13 @@ test('Koodu migration and authenticated database operations', async t => {
     });
 
     await t.test('driver assignment, trip costs and salary payable share transaction boundaries', async () => {
-      const f = await farm(); const driver = await master(f, 'drivers', 'Test driver');
+      const f = await farm(); const driver = await employee(f);
       const vehicle = (await mutate(f, 'saveMaster', { collection: 'vehicles', registration: 'KL 01 AB 1234', name: 'Pickup', driverId: driver.id })).result.record;
-      await rejects(() => mutate(f, 'toggleMaster', { collection: 'drivers', id: driver.id }), '23514');
-      const draft = { date: '2026-11-20', vehicleId: vehicle.id, driverId: driver.id, destination: 'Delivery', salary: '500', fuel: '100', food: '0', tolls: '0', other: '0' };
+      await rejects(() => mutate(f, 'saveEmployee', { id: driver.id, name: driver.name, tags: driver.tags, details: driver.details, active: false }), '23514');
+      const draft = { date: '2026-11-20', vehicleId: vehicle.id, driverId: driver.id, coDriverId: driver.id, loaderId: '', destination: 'Delivery', salary: '500', fuel: '100', food: '0', tolls: '0', other: '0' };
+      await rejects(() => mutate(f, 'saveTrip', draft), '23514');
+      const helper = (await mutate(f, 'saveEmployee', { name: 'Trip loader' })).result.record;
+      draft.coDriverId = ''; draft.loaderId = helper.id;
       const trip = (await mutate(f, 'saveTrip', draft)).result.record;
       const cost = (await snapshot(f)).financial_transactions.find(p => p.source === 'fleet');
       await mutate(f, 'saveTrip', { ...draft, id: trip.id, fuel: '120' });
@@ -127,6 +130,33 @@ test('Koodu migration and authenticated database operations', async t => {
       await rejects(() => mutate(f, 'saveTrip', { ...draft, id: trip.id, salary: '300' }), '23514');
       await rejects(() => mutate(f, 'removeTrip', { id: trip.id }), '23514');
       assert.equal((await snapshot(f)).trips[0].salary_paise, 50000);
+    });
+
+    await t.test('trip roles require distinct active people and preserve inactive historical crew', async () => {
+      const f = await farm();
+      const driver = (await mutate(f, 'saveEmployee', { name: 'Driver One' })).result.record;
+      const co = (await mutate(f, 'saveEmployee', { name: 'Co Driver' })).result.record;
+      const loader = (await mutate(f, 'saveEmployee', { name: 'Loader One' })).result.record;
+      const vehicle = (await mutate(f, 'saveMaster', { collection: 'vehicles', registration: 'KL 01 EF 5678', name: 'Truck', driverId: driver.id })).result.record;
+      const base = { date: '2026-11-20', vehicleId: vehicle.id, driverId: driver.id, coDriverId: co.id, loaderId: loader.id, destination: 'Trip with crew', salary: '500', fuel: '0', food: '0', tolls: '0', other: '0' };
+      const trip = (await mutate(f, 'saveTrip', base)).result.record;
+      const state = await snapshot(f);
+      assert.equal('drivers' in state, false);
+      assert.equal(state.trips[0].driver_id, driver.id);
+      assert.equal(state.trips[0].co_driver_id, co.id);
+      assert.equal(state.trips[0].loader_id, loader.id);
+      await rejects(() => mutate(f, 'saveTrip', { ...base, date: '2026-11-21', coDriverId: driver.id }), '23514');
+      await rejects(() => mutate(f, 'saveTrip', { ...base, date: '2026-11-21', loaderId: co.id }), '23514');
+      await rejects(() => mutate(f, 'saveTrip', { ...base, date: '2026-11-21', loaderId: driver.id }), '23514');
+      await mutate(f, 'saveEmployee', { id: co.id, name: co.name, tags: co.tags, details: co.details, active: false });
+      const edited = (await mutate(f, 'saveTrip', { ...base, id: trip.id, notes: 'Edited crew' })).result.record;
+      assert.equal(edited.co_driver_id, co.id); assert.equal(edited.notes, 'Edited crew');
+      await rejects(() => mutate(f, 'saveTrip', { ...base, date: '2026-11-21' }), '23514');
+      const loader2 = (await mutate(f, 'saveEmployee', { name: 'Loader Two' })).result.record;
+      const second = (await mutate(f, 'saveTrip', { ...base, date: '2026-11-21', coDriverId: '', loaderId: loader2.id })).result.record;
+      assert.equal(second.co_driver_id, null); assert.equal(second.loader_id, loader2.id);
+      await rejects(() => mutate(f, 'saveMaster', { collection: 'drivers', name: 'Dead master', description: '' }), '22023');
+      await rejects(() => mutate(f, 'saveEmployee', { id: driver.id, name: driver.name, tags: driver.tags, details: driver.details, active: false }), '23514');
     });
 
     await t.test('advance matching cannot duplicate cash spending or over-allocate funds', async () => {
@@ -284,7 +314,7 @@ test('Koodu migration and authenticated database operations', async t => {
       await rejects(() => mutate(f, 'recordVendorPayment', { id: payment.id, purchaseId: p.id, date: '2026-11-21', amount: '200', paymentModeId: 'pay-gpay', notes: '' }), '23514');
       await rejects(() => mutate(f, 'recordVendorPayment', { id: payment.id, purchaseId: p.id, date: '2026-11-18', amount: '400', paymentModeId: 'pay-gpay', notes: '' }), '23514');
 
-      const driver = await master(f, 'drivers', 'Edit driver');
+      const driver = await employee(f);
       const vehicle = (await mutate(f, 'saveMaster', { collection: 'vehicles', registration: 'KL 01 CD 3456', name: 'Truck', driverId: driver.id })).result.record;
       await mutate(f, 'saveTrip', { date: '2026-11-20', vehicleId: vehicle.id, driverId: driver.id, destination: 'Delivery', salary: '500', fuel: '0', food: '0', tolls: '0', other: '0' });
       const salary = (await mutate(f, 'recordDriverSalary', { driverId: driver.id, date: '2026-11-20', amount: '400', paymentModeId: 'pay-cash' })).result.record;
@@ -309,4 +339,60 @@ test('Koodu migration and authenticated database operations', async t => {
       assert.equal((await one("select has_function_privilege('authenticated','koodu_private.hundredths(text)','execute') as allowed")).allowed, false);
     });
   } finally { await db.close(); }
+});
+
+test('existing drivers migrate into employees without losing fleet or salary links', async () => {
+  const db = new PGlite();
+  try {
+    await db.exec(`create role anon; create role authenticated;
+      create schema auth; create table auth.users(id uuid primary key,email text);
+      create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+      grant usage on schema public,auth to anon,authenticated;
+      grant execute on function auth.uid() to anon,authenticated;`);
+    const directory = new URL('../supabase/migrations/', import.meta.url);
+    const files = (await readdir(directory)).filter(name => name.endsWith('.sql')).sort();
+    const latest = '20261223000000_employee_trip_roles.sql';
+    const split = files.indexOf(latest);
+    assert.ok(split > 0);
+    for (const name of files.slice(0, split)) await db.exec(await readFile(new URL(name, directory), 'utf8'));
+    const one = async (sql, values = []) => (await db.query(sql, values)).rows[0];
+    const as = async user => {
+      await db.exec('reset role');
+      await db.query("select set_config('request.jwt.claim.sub',$1,false)", [user]);
+      await db.exec('set role authenticated');
+    };
+    const user = randomUUID();
+    await db.query('insert into auth.users(id,email) values($1,$2)', [user, `${user}@example.test`]);
+    await as(user);
+    const farmId = (await one('select public.koodu_bootstrap() as id')).id;
+    const run = async (action, payload) => {
+      const state = (await one('select public.koodu_snapshot($1) as state', [farmId])).state;
+      return (await one('select public.koodu_mutate($1,$2,$3,$4,$5::jsonb) as reply', [farmId, state.farm.revision, randomUUID(), action, JSON.stringify(payload)])).reply;
+    };
+    const driver = (await run('saveMaster', { collection: 'drivers', name: 'Legacy Driver', description: 'Old driver' })).result.record;
+    const vehicle = (await run('saveMaster', { collection: 'vehicles', registration: 'KL 01 AB 9999', name: 'Legacy truck', driverId: driver.id })).result.record;
+    const trip = (await run('saveTrip', { date: '2026-11-20', vehicleId: vehicle.id, driverId: driver.id, destination: 'Legacy route', salary: '500', fuel: '0', food: '0', tolls: '0', other: '0' })).result.record;
+    await run('recordDriverSalary', { driverId: driver.id, date: '2026-11-20', amount: '400', paymentModeId: 'pay-cash', notes: 'Legacy pay' });
+
+    await db.exec('reset role');
+    for (const name of files.slice(split)) await db.exec(await readFile(new URL(name, directory), 'utf8'));
+    await as(user);
+    const state = (await one('select public.koodu_snapshot($1) as state', [farmId])).state;
+    assert.equal('drivers' in state, false);
+    const person = state.employees.find(employee => employee.name === 'Legacy Driver');
+    assert.ok(person);
+    assert.equal(person.id, driver.id);
+    assert.equal(person.tags, 'E');
+    assert.equal(person.details, 'Old driver');
+    assert.match(person.code, /^EMP-/);
+    assert.equal(state.vehicles[0].driver_id, person.id);
+    assert.equal(state.trips[0].id, trip.id);
+    assert.equal(state.trips[0].driver_id, person.id);
+    assert.equal(state.trips[0].co_driver_id, null);
+    assert.equal(state.trips[0].loader_id, null);
+    assert.equal(state.financial_transactions.find(transaction => transaction.source === 'salary').driver_id, person.id);
+    assert.equal((await one("select to_regclass('public.drivers') as table_name")).table_name, null);
+  } finally {
+    await db.exec('reset role');
+  }
 });

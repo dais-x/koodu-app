@@ -8,6 +8,61 @@ export const tripExpenseTypes = [
   { key: 'other', label: 'Other trip expenses', categoryId: 'expense-other' }
 ];
 
+export const tripRoles = [
+  { key: 'driverId', role: 'driver', label: 'Driver' },
+  { key: 'coDriverId', role: 'co-driver', label: 'Co-driver' },
+  { key: 'loaderId', role: 'loader', label: 'Loader' }
+];
+export const tripRoleLabels = { driver: 'Driver', 'co-driver': 'Co-driver', loader: 'Loader' };
+
+export function tripCrew(trip, employees = []) {
+  const person = id => (id ? employees.find(employee => employee.id === id) ?? null : null);
+  return {
+    driver: person(trip?.driverId),
+    coDriver: person(trip?.coDriverId),
+    loader: person(trip?.loaderId)
+  };
+}
+
+export function tripCrewList(trip, employees = []) {
+  const crew = tripCrew(trip, employees);
+  return [
+    { key: 'driverId', role: 'driver', label: 'Driver', person: crew.driver, id: trip?.driverId ?? '' },
+    { key: 'coDriverId', role: 'co-driver', label: 'Co-driver', person: crew.coDriver, id: trip?.coDriverId ?? '' },
+    { key: 'loaderId', role: 'loader', label: 'Loader', person: crew.loader, id: trip?.loaderId ?? '' }
+  ].filter(entry => entry.id);
+}
+
+export function employeeTripRole(employeeId, trip) {
+  if (!employeeId || !trip) return '';
+  if (trip.driverId === employeeId) return 'driver';
+  if (trip.coDriverId === employeeId) return 'co-driver';
+  if (trip.loaderId === employeeId) return 'loader';
+  return '';
+}
+
+export function employeeTrips(employeeId, { trips = [], expenses = [], vehicles = [], employees = [] }) {
+  const people = new Map(employees.map(employee => [employee.id, employee]));
+  return trips
+    .map(trip => ({ trip, role: employeeTripRole(employeeId, trip) }))
+    .filter(({ role }) => role)
+    .map(({ trip, role }) => {
+      const crew = tripRoles
+        .map(entry => ({ role: entry.role, label: entry.label, person: trip[entry.key] ? people.get(trip[entry.key]) ?? null : null, id: trip[entry.key] ?? '' }))
+        .filter(entry => entry.id);
+      return {
+        ...trip,
+        role,
+        roleLabel: tripRoleLabels[role],
+        vehicle: vehicles.find(vehicle => vehicle.id === trip.vehicleId) ?? null,
+        crew,
+        others: crew.filter(entry => entry.id !== employeeId),
+        expensePaise: tripCostPaise(trip.id, expenses)
+      };
+    })
+    .sort((a, b) => b.date.localeCompare(a.date) || b.code.localeCompare(a.code));
+}
+
 export function driverPaySummary(driverId, trips, payments) {
   const work = trips.filter(trip => trip.driverId === driverId);
   const agreedPaise = work.reduce((sum, trip) => sum + (trip.salaryPaise ?? 0), 0);
@@ -19,15 +74,23 @@ export function tripCostPaise(tripId, expenses) {
   return expenses.filter(expense => expense.tripId === tripId).reduce((sum, expense) => sum + expense.amountPaise, 0);
 }
 
-export function validateTrip(draft, { trips, vehicles, drivers, salaryPayments }) {
+export function validateTrip(draft, { trips, vehicles, employees, salaryPayments }) {
   const errors = {};
   const previous = draft.id ? trips.find(trip => trip.id === draft.id) : null;
   if (draft.id && !previous) errors.record = 'This trip is no longer available.';
   if (!isDateKey(draft.date)) errors.date = 'Choose a valid trip date.';
   const vehicle = vehicles.find(item => item.id === draft.vehicleId);
   if (!vehicle || (!vehicle.active && previous?.vehicleId !== draft.vehicleId)) errors.vehicleId = 'Choose an active vehicle.';
-  const driver = drivers.find(item => item.id === draft.driverId);
+  const driver = employees.find(item => item.id === draft.driverId);
   if (!driver || (!driver.active && previous?.driverId !== draft.driverId)) errors.driverId = 'Choose an active driver.';
+  const coDriverId = draft.coDriverId ?? '';
+  const loaderId = draft.loaderId ?? '';
+  const coDriver = coDriverId ? employees.find(item => item.id === coDriverId) : null;
+  if (coDriverId && (!coDriver || (!coDriver.active && previous?.coDriverId !== coDriverId))) errors.coDriverId = 'Choose an active co-driver.';
+  const loader = loaderId ? employees.find(item => item.id === loaderId) : null;
+  if (loaderId && (!loader || (!loader.active && previous?.loaderId !== loaderId))) errors.loaderId = 'Choose an active loader.';
+  if (coDriverId && coDriverId === draft.driverId) errors.coDriverId = 'Choose a co-driver who is not the driver.';
+  if (loaderId && (loaderId === draft.driverId || loaderId === coDriverId)) errors.loaderId = 'Choose a loader who is not already on this trip.';
   if (!draft.destination?.trim()) errors.destination = 'Enter the trip destination.';
   else if (draft.destination.trim().length > 120) errors.destination = 'Keep the destination within 120 characters.';
   for (const type of tripExpenseTypes) {
@@ -45,12 +108,12 @@ export function validateTrip(draft, { trips, vehicles, drivers, salaryPayments }
   return errors;
 }
 
-export function validateSalaryPayment(draft, { drivers, trips, payments, paymentModes }) {
+export function validateSalaryPayment(draft, { employees, trips, payments, paymentModes }) {
   const errors = {};
   const existing = draft.id ? payments.find(payment => payment.id === draft.id) : null;
   if (draft.id && !existing) errors.record = 'This salary payment is no longer available.';
   const driverId = existing?.driverId ?? draft.driverId;
-  if (!drivers.some(driver => driver.id === driverId)) errors.record = 'This driver is no longer available.';
+  if (!employees.some(employee => employee.id === driverId)) errors.record = 'This driver is no longer available.';
   if (!isDateKey(draft.date)) errors.date = 'Choose a valid payment date.';
   const amount = toHundredths(draft.amount);
   if (!amount) errors.amount = 'Enter an amount above zero, with up to 2 decimal places.';
@@ -60,11 +123,22 @@ export function validateSalaryPayment(draft, { drivers, trips, payments, payment
   return errors;
 }
 
-export function filterTrips({ trips, expenses, vehicles, drivers, from = '', to = '', query = '', vehicleId = 'all', driverId = 'all' }) {
+export function filterTrips({ trips, expenses, vehicles, employees, from = '', to = '', query = '', vehicleId = 'all', driverId = 'all' }) {
   if (historyRangeError(from, to)) return [];
   const search = query.toLowerCase().trim();
-  return trips.map(trip => ({ ...trip, vehicle: vehicles.find(vehicle => vehicle.id === trip.vehicleId), driver: drivers.find(driver => driver.id === trip.driverId), expensePaise: tripCostPaise(trip.id, expenses) }))
+  return trips.map(trip => {
+    const crew = tripCrew(trip, employees);
+    return {
+      ...trip,
+      vehicle: vehicles.find(vehicle => vehicle.id === trip.vehicleId),
+      driver: crew.driver,
+      coDriver: crew.coDriver,
+      loader: crew.loader,
+      crew: tripCrewList(trip, employees),
+      expensePaise: tripCostPaise(trip.id, expenses)
+    };
+  })
     .filter(trip => (!from || trip.date >= from) && (!to || trip.date <= to) && (vehicleId === 'all' || trip.vehicleId === vehicleId) && (driverId === 'all' || trip.driverId === driverId)
-      && `${trip.code} ${trip.destination} ${trip.vehicle?.registration ?? ''} ${trip.vehicle?.name ?? ''} ${trip.driver?.name ?? ''} ${trip.notes}`.toLowerCase().includes(search))
+      && `${trip.code} ${trip.destination} ${trip.vehicle?.registration ?? ''} ${trip.vehicle?.name ?? ''} ${trip.driver?.name ?? ''} ${trip.coDriver?.name ?? ''} ${trip.loader?.name ?? ''} ${trip.notes}`.toLowerCase().includes(search))
     .sort((a, b) => b.date.localeCompare(a.date) || b.code.localeCompare(a.code));
 }

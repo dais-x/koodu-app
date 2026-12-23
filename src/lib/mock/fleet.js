@@ -2,11 +2,11 @@ import { shiftDate } from '../utils/attendance.js';
 
 export function createMockFleet(date) {
   const trips = [
-    { id: 'trip-01', code: 'TRP-0001', date, vehicleId: 'vehicle-01', driverId: 'driver-arun', destination: 'Perumbavoor market', salaryPaise: 80000, notes: 'Morning delivery and return to the farm.' },
-    { id: 'trip-02', code: 'TRP-0002', date, vehicleId: 'vehicle-02', driverId: 'driver-binu', destination: 'Aluva feed supplier', salaryPaise: 70000, notes: 'Collected feed supplies.' },
-    { id: 'trip-03', code: 'TRP-0003', date: shiftDate(date, -1), vehicleId: 'vehicle-01', driverId: 'driver-arun', destination: 'Angamaly collection point', salaryPaise: 85000, notes: 'Afternoon collection trip.' },
-    { id: 'trip-04', code: 'TRP-0004', date: shiftDate(date, -1), vehicleId: 'vehicle-03', driverId: 'driver-rajesh', destination: 'Kalamassery repair yard', salaryPaise: null, notes: 'Agreed driver pay has not been entered yet.' },
-    { id: 'trip-05', code: 'TRP-0005', date: shiftDate(date, -3), vehicleId: 'vehicle-02', driverId: 'driver-binu', destination: 'Kochi wholesale market', salaryPaise: 90000, notes: '' }
+    { id: 'trip-01', code: 'TRP-0001', date, vehicleId: 'vehicle-01', driverId: 'driver-arun', coDriverId: 'employee-02', loaderId: 'employee-05', destination: 'Perumbavoor market', salaryPaise: 80000, notes: 'Morning delivery and return to the farm.' },
+    { id: 'trip-02', code: 'TRP-0002', date, vehicleId: 'vehicle-02', driverId: 'driver-binu', coDriverId: 'employee-01', loaderId: 'employee-06', destination: 'Aluva feed supplier', salaryPaise: 70000, notes: 'Collected feed supplies.' },
+    { id: 'trip-03', code: 'TRP-0003', date: shiftDate(date, -1), vehicleId: 'vehicle-01', driverId: 'driver-arun', coDriverId: '', loaderId: 'employee-04', destination: 'Angamaly collection point', salaryPaise: 85000, notes: 'Afternoon collection trip.' },
+    { id: 'trip-04', code: 'TRP-0004', date: shiftDate(date, -1), vehicleId: 'vehicle-03', driverId: 'driver-rajesh', coDriverId: 'employee-03', loaderId: '', destination: 'Kalamassery repair yard', salaryPaise: null, notes: 'Agreed driver pay has not been entered yet.' },
+    { id: 'trip-05', code: 'TRP-0005', date: shiftDate(date, -3), vehicleId: 'vehicle-02', driverId: 'driver-binu', coDriverId: '', loaderId: '', destination: 'Kochi wholesale market', salaryPaise: 90000, notes: '' }
   ];
   const values = [
     ['trip-01', date, [110000, 15000, 8000, 0]],

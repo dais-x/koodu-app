@@ -11,6 +11,7 @@
   import { driverPaySummary } from '$lib/utils/fleet.js';
   import { localDateKey } from '$lib/utils/attendance.js';
   import { formatPaise } from '$lib/utils/format.js';
+  import { personLabel } from '$lib/utils/people.js';
   let { onnotify = () => {}, onsaved = () => {} } = $props();
   const demo = getFarmDemo(); const uid = $props.id();
   let open = $state(false);
@@ -22,7 +23,7 @@
   let notes = $state('');
   let noteOpen = $state(false);
   let errors = $state({});
-  let driver = $derived(demo.masters.drivers.find(item => item.id === driverId));
+  let driver = $derived(demo.employees.find(item => item.id === driverId));
   let existing = $derived(editingId ? demo.driverSalaryPayments.find(payment => payment.id === editingId) : null);
   let summary = $derived(driverPaySummary(driverId, demo.trips, demo.driverSalaryPayments.filter(payment => payment.id !== editingId)));
   let modes = $derived(demo.masters.payments.filter(mode => mode.active || mode.id === existing?.paymentModeId).map(mode => ({ value: mode.id, label: `${mode.name}${mode.active ? '' : ' (inactive)'}` })));
@@ -45,7 +46,7 @@
   }
 </script>
 
-<Modal busy={Boolean(demo.saving)} bind:open title={editingId ? 'Edit salary payment' : 'Record salary payment'} description={driver?.name ?? 'Driver payment'}>
+<Modal busy={Boolean(demo.saving)} bind:open title={editingId ? 'Edit salary payment' : 'Record salary payment'} description={driver ? personLabel(driver) : 'Driver payment'}>
   <form id={`${uid}-form`} class="fleet-form" onsubmit={save} novalidate>
     <div class="fleet-total"><span>{editingId ? 'Payable before this payment' : 'Known salary payable'}</span><strong>{formatPaise(summary.duePaise)}</strong></div>
     {#if summary.unsetCount}<p class="fleet-hint">{summary.unsetCount} {summary.unsetCount === 1 ? 'trip has' : 'trips have'} no agreed pay set and {summary.unsetCount === 1 ? 'is' : 'are'} excluded from this amount.</p>{/if}

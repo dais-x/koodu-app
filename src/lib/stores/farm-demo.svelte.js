@@ -46,7 +46,13 @@ export class FarmDemo {
     const { errors, values } = validateEmployee(draft, this.employees);
     if (Object.keys(errors).length) return { ok: false, errors };
     const previous = draft.id ? this.employees.find(employee => employee.id === draft.id) : null;
-    if (previous) { Object.assign(previous, values); return { ok: true, record: previous }; }
+    if (previous) {
+      if (previous.active && values.active === false && this.assignedVehicles(previous.id).length) {
+        return { ok: false, errors: { record: 'Reassign active vehicles before deactivating this driver.' } };
+      }
+      Object.assign(previous, values);
+      return { ok: true, record: previous };
+    }
     const codes = new Set(this.employees.map(employee => employee.code));
     let number = 1;
     while (codes.has(`EMP-${String(number).padStart(3, '0')}`)) number++;
@@ -219,9 +225,9 @@ export class FarmDemo {
   }
 
   saveTrip(draft) {
-    const errors = validateTrip(draft, { trips: this.trips, vehicles: this.masters.vehicles, drivers: this.masters.drivers, salaryPayments: this.driverSalaryPayments });
+    const errors = validateTrip(draft, { trips: this.trips, vehicles: this.masters.vehicles, employees: this.employees, salaryPayments: this.driverSalaryPayments });
     if (Object.keys(errors).length) return { ok: false, errors };
-    const values = { date: draft.date, vehicleId: draft.vehicleId, driverId: draft.driverId, destination: draft.destination.trim(), notes: (draft.notes ?? '').trim(), salaryPaise: draft.salary === '' || draft.salary === undefined || draft.salary === null ? null : toHundredths(draft.salary) };
+    const values = { date: draft.date, vehicleId: draft.vehicleId, driverId: draft.driverId, coDriverId: draft.coDriverId ?? '', loaderId: draft.loaderId ?? '', destination: draft.destination.trim(), notes: (draft.notes ?? '').trim(), salaryPaise: draft.salary === '' || draft.salary === undefined || draft.salary === null ? null : toHundredths(draft.salary) };
     let trip = this.trips.find(item => item.id === draft.id);
     if (trip) Object.assign(trip, values);
     else {
@@ -251,7 +257,7 @@ export class FarmDemo {
   }
 
   recordDriverSalary(draft) {
-    const errors = validateSalaryPayment(draft, { drivers: this.masters.drivers, trips: this.trips, payments: this.driverSalaryPayments, paymentModes: this.masters.payments });
+    const errors = validateSalaryPayment(draft, { employees: this.employees, trips: this.trips, payments: this.driverSalaryPayments, paymentModes: this.masters.payments });
     if (Object.keys(errors).length) return { ok: false, errors };
     const previous = draft.id ? this.driverSalaryPayments.find(payment => payment.id === draft.id) : null;
     if (previous) {
@@ -362,8 +368,8 @@ export class FarmDemo {
       if (name.length > 60) return { ok: false, error: 'Keep the vehicle label within 60 characters.' };
       const driverId = record.driverId ?? '';
       if (driverId && driverId !== existing?.driverId
-        && !this.masters.drivers.some(driver => driver.id === driverId && driver.active)) {
-        return { ok: false, error: 'Choose an active driver.' };
+        && !this.employees.some(employee => employee.id === driverId && employee.active)) {
+        return { ok: false, error: 'Choose an active person as driver.' };
       }
       if (existing) {
         Object.assign(existing, { registration, name, driverId });
@@ -395,9 +401,6 @@ export class FarmDemo {
     if (!Array.isArray(records)) return { ok: false, error: 'Unknown reference list.' };
     const record = records.find(item => item.id === id);
     if (!record) return { ok: false, error: 'This record is no longer available.' };
-    if (collection === 'drivers' && record.active && this.assignedVehicles(record.id).length) {
-      return { ok: false, error: 'Reassign active vehicles before deactivating this driver.' };
-    }
     record.active = !record.active;
     return { ok: true, record };
   }

@@ -1,5 +1,6 @@
 <script>
   import { onMount } from 'svelte';
+  import { page } from '$app/state';
   import '$lib/styles/attendance.css';
   import Icon from '$lib/components/ui/Icon.svelte';
   import Input from '$lib/components/ui/Input.svelte';
@@ -20,6 +21,7 @@
   let view = $state('daily');
   let selectedDate = $state('');
   let ready = $state(false);
+  let initialEmployeeId = $state('');
   let message = $state('');
   let tone = $state('success');
   let editor;
@@ -30,8 +32,10 @@
 
   onMount(() => {
     const today = localDateKey();
+    const requestedEmployee = page.url.searchParams.get('employee') ?? '';
     selectedDate = today;
     demo.initializeAttendance(today);
+    if (requestedEmployee) { initialEmployeeId = requestedEmployee; view = 'employee'; }
     ready = true;
   });
 
@@ -53,7 +57,7 @@
   <div class="date-toolbar"><div class="date-field"><Input label="Attendance date" type="date" bind:value={selectedDate} lang="en-GB" error={!isDateKey(selectedDate) ? 'Choose a valid date to view attendance.' : ''} /></div><Button variant="outline" onclick={selectToday}>Today</Button>{#if isDateKey(selectedDate)}<p class="daily-summary" role="status"><strong>{present}</strong> checked in<span>·</span><strong>{remaining}</strong> to check in<span>·</span>{employees.length} employees</p>{/if}</div>
   {#if isDateKey(selectedDate)}<DailyRoster date={selectedDate} oncheckin={checkIn} ondetails={viewRecord} onedit={editRecord} oncheckout={id => details.checkout(id)} />{/if}
 {:else if view === 'history'}<AttendanceHistory ondetails={viewRecord} onedit={editRecord} />
-{:else}<EmployeeWorkReport ondetails={viewRecord} onedit={editRecord} onnotify={notify} />{/if}
+{:else}<EmployeeWorkReport {initialEmployeeId} ondetails={viewRecord} onedit={editRecord} onnotify={notify} />{/if}
 
 <AttendanceEditor bind:this={editor} onnotify={notify} />
 <AttendanceDetails bind:this={details} onedit={editRecord} onnotify={notify} />

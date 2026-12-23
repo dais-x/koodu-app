@@ -7,7 +7,7 @@ shadcn-inspired interface and supplied `static/logo.png` are retained.
 ## Backend status
 
 Supabase is deployed to the user's **Koodu** project in Mumbai. The database migrations,
-19 tables, RLS, atomic operations and email/password Auth are configured. Web/Android callback
+18 tables, RLS, atomic operations and email/password Auth are configured. Web/Android callback
 URLs and eight-character minimum passwords are set. Email confirmation is temporarily
 disabled at the user's request after the built-in email quota blocked signup; new accounts
 sign in immediately. Configure custom SMTP and re-enable confirmation before public rollout.
@@ -37,10 +37,11 @@ Changing environment variables requires restarting Vite and rebuilding packaged 
 
 ## Existing modules
 
-- `/admin` — Farm setup: reference lists, employee creation, vehicles and driver assignment.
+- `/admin` — Farm setup: reference lists, people directory with per-person trip/attendance/pay profiles,
+  vehicles and regular driver assignment.
 - `/attendance` — daily check-in, confirmed undo for accidental check-ins, list/calendar history and printable employee reports.
 - `/sales` — weight-based sales, collections and outstanding balances.
-- `/fleet` — trips, expenses and manually agreed driver pay.
+- `/fleet` — trips with driver, co-driver and loader roles, expenses and manually agreed driver pay.
 - `/purchases` — feed, supplies, operational costs and vendor payments.
 - `/expenses` — Money & advances: running cash balance register, advances and later spending.
 - `/settings` — Dark mode, Oink mode, account sign-out and Android app lock.
@@ -57,9 +58,11 @@ records are separate from sign-in accounts.
   role checks and atomic RPCs. Browser clients cannot write tables directly.
 - `supabase/migrations/20261127140033_advance_spending.sql`: direct advance spending and
   atomic supplier-funding wrapper. `20261217000000_people_manual_transactions.sql`: people
-  tags/details, manual transactions and edit actions. Migrations are forward-only and
-  deployed in timestamp order; the mutation RPC is intentionally layered through private
-  wrappers, so add new behavior in a new migration instead of editing applied files.
+  tags/details, manual transactions and edit actions. `20261223000000_employee_trip_roles.sql`:
+  drivers become people, existing fleet/salary links are preserved, and trips store driver,
+  co-driver and loader. Migrations are forward-only and deployed in timestamp order; the
+  mutation RPC is intentionally layered through private wrappers, so add new behavior in a
+  new migration instead of editing applied files.
 - `src/lib/stores/cloud-farm.svelte.js`: database data for the existing modules. Saves wait
   for confirmation. Durable request IDs protect retries; stale devices must refresh.
 - Official Supabase SDK authentication. Browser sessions use local storage. Android
@@ -104,8 +107,8 @@ components/modules for client and server and reports both passes' warnings. `npm
 migrations in PGlite (PostgreSQL in WebAssembly), with test-only Auth/JWT stubs. Cloud-store
 tests use the same SQL through a test transport for mapping, lost responses, durable retries,
 stale devices, storage failures and sign-out. Account tests use controlled Auth responses.
-The 59 demo checks cover business calculations and appearance. `test:ui` runs Vitest with
-happy-dom against shared Svelte components. CI runs lint, check, tests and build on pushes
+The 60 demo checks cover business calculations and appearance. `test:ui` runs Vitest with
+happy-dom against shared Svelte components and the employee profile. CI runs lint, check, tests and build on pushes
 and pull requests. Native tests cover passcode derivation and retry policy.
 
 Web output: `build/`. Native assets: `build-native/`. Debug APK: `artifacts/koodu-debug.apk`.

@@ -8,6 +8,7 @@
   import { getFarmDemo } from '$lib/stores/context.js';
   import { driverPaySummary } from '$lib/utils/fleet.js';
   import { formatDate, formatPaise } from '$lib/utils/format.js';
+  import { personLabel } from '$lib/utils/people.js';
   let { onpay = () => {}, onedittrip = () => {}, oneditpayment = () => {}, onnotify = () => {} } = $props();
   const demo = getFarmDemo();
   let open = $state(false);
@@ -15,7 +16,7 @@
   let driverId = $state('');
   let pendingId = $state('');
   let removeError = $state('');
-  let driver = $derived(demo.masters.drivers.find(item => item.id === driverId));
+  let driver = $derived(demo.employees.find(item => item.id === driverId));
   let summary = $derived(driverPaySummary(driverId, demo.trips, demo.driverSalaryPayments));
   let trips = $derived(demo.trips.filter(trip => trip.driverId === driverId).sort((a, b) => b.date.localeCompare(a.date)));
   let payments = $derived(demo.driverSalaryPayments.filter(payment => payment.driverId === driverId).sort((a, b) => b.date.localeCompare(a.date)));
@@ -34,7 +35,7 @@
   async function remove() { const removed = await demo.removeDriverSalary(pendingId); if (removed?.ok === false) { removeError = removed.error; return; } confirmOpen = false; onnotify(removed ? 'Salary payment removed. Payable updated.' : 'This payment is no longer available.', removed ? 'success' : 'error'); }
 </script>
 
-<Modal busy={Boolean(demo.saving)} bind:open title={driver?.name ?? 'Driver pay'} description="All logged trip work and recorded salary payments.">
+<Modal busy={Boolean(demo.saving)} bind:open title={driver ? personLabel(driver) : 'Driver pay'} description="All logged trip work and recorded salary payments.">
   <dl class="fleet-detail-list"><div><dt>Agreed trip pay</dt><dd class="fleet-money">{formatPaise(summary.agreedPaise)}</dd></div><div><dt>Salary paid</dt><dd class="fleet-money">{formatPaise(summary.paidPaise)}</dd></div><div><dt>Known salary payable</dt><dd class="fleet-money">{formatPaise(summary.duePaise)}</dd></div></dl>
   {#if summary.unsetCount}<p class="pay-not-set" role="status">{summary.unsetCount} {summary.unsetCount === 1 ? 'trip has' : 'trips have'} no agreed pay set. The payable above is a known subtotal.</p>{/if}
   <p class="fleet-hint policy-note">Amounts are entered manually per trip. No rate, daily wage or salary policy is assumed.</p>

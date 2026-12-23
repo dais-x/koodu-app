@@ -24,6 +24,7 @@
 .fleet-detail-list > div { display: flex; justify-content: space-between; align-items: flex-start; gap: 18px; }
 .fleet-detail-list dt { color: var(--muted); }
 .fleet-detail-list dd { margin: 0; text-align: right; max-width: 65%; overflow-wrap: anywhere; }
+.fleet-person-link { display: inline-flex; align-items: center; min-height: 36px; padding: 0; border: 0; background: transparent; color: var(--forest); font: inherit; text-align: right; text-decoration: underline; }
 .fleet-detail-section { border-top: 1px solid var(--border); padding-top: 18px; margin-top: 20px; }
 .fleet-detail-section h3 { font-size: var(--phone-body, 13px); margin-bottom: 12px; }
 .fleet-notes { white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--phone-label, 12px); line-height: 1.8; color: var(--muted); }

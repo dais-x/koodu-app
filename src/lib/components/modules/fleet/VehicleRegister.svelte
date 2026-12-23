@@ -6,13 +6,14 @@
   import StatusBadge from '$lib/components/ui/StatusBadge.svelte';
   import ResponsiveTable from '$lib/components/ui/ResponsiveTable.svelte';
   import { getFarmDemo } from '$lib/stores/context.js';
+  import { personLabel } from '$lib/utils/people.js';
   let { ontrips = () => {} } = $props();
   const demo = getFarmDemo();
   const columns = [{ key: 'vehicle', label: 'Vehicle' }, { key: 'driver', label: 'Assigned driver' }, { key: 'status', label: 'Status' }, { key: 'trips', label: 'Trip history', mobileFullWidth: true }];
   const statuses = [{ value: 'all', label: 'All vehicles' }, { value: 'active', label: 'Active' }, { value: 'inactive', label: 'Inactive' }];
   let query = $state('');
   let status = $state('all');
-  const driverName = id => demo.masters.drivers.find(driver => driver.id === id)?.name ?? 'Unassigned';
+  const driverName = id => { const person = demo.employees.find(employee => employee.id === id); return person ? personLabel(person) : 'Unassigned'; };
   let rows = $derived(demo.masters.vehicles.filter(vehicle => `${vehicle.registration} ${vehicle.name} ${driverName(vehicle.driverId)}`.toLowerCase().includes(query.toLowerCase().trim()) && (status === 'all' || vehicle.active === (status === 'active'))));
 </script>
 

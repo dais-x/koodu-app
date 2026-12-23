@@ -24,7 +24,7 @@
   let records = $derived(demo.masters[section.id]);
   let filtered = $derived(records.filter(record => `${record.name} ${record.description}`.toLowerCase().includes(query.toLowerCase().trim()) && (status === 'all' || record.active === (status === 'active'))));
   let activeCount = $derived(records.filter(record => record.active).length);
-  let columns = $derived([{ key: 'name', label: section.id === 'drivers' ? 'Driver' : 'Name' }, { key: 'status', label: 'Status' }, { key: 'actions', label: 'Actions' }]);
+  let columns = $derived([{ key: 'name', label: 'Name' }, { key: 'status', label: 'Status' }, { key: 'actions', label: 'Actions' }]);
 
   function startEdit(record = null) {
     editingId = record?.id ?? '';
@@ -55,10 +55,6 @@
       onnotify(`${record.name} activated.`);
       return;
     }
-    if (section.id === 'drivers' && demo.assignedVehicles(record.id).length) {
-      onnotify(`Reassign ${record.name}’s active vehicles before deactivating this driver.`, 'error');
-      return;
-    }
     pending = record;
     confirmOpen = true;
   }
@@ -80,7 +76,7 @@
   <div class="admin-toolbar"><div class="admin-search"><Input label={`Search ${section.label.toLowerCase()}`} type="search" bind:value={query} placeholder={`Search ${section.label.toLowerCase()}…`} /></div><div class="admin-filter"><Select label="Status" bind:value={status} options={statusOptions} /></div><div class="toolbar-action"><Button disabled={demo.canManage === false || Boolean(demo.saving)} mobileAction={`Add ${section.singular}`} onclick={() => startEdit()}><Icon name="Plus" size={16} />Add {section.singular}</Button></div></div>
   <ResponsiveTable rows={filtered} {columns} caption={section.label} emptyTitle={`No ${section.label.toLowerCase()} found`} emptyDescription={records.length ? 'Try another search or reset your filters.' : `Add your first ${section.singular} using the button above.`}>
     {#snippet cellContent(record, column)}
-      {#if column.key === 'name'}<span class="admin-record-name">{record.name}</span><span class="admin-record-description">{record.description || 'No description added'}{#if section.id === 'drivers'} · {demo.assignedVehicles(record.id).length} active vehicle(s){/if}</span>
+      {#if column.key === 'name'}<span class="admin-record-name">{record.name}</span><span class="admin-record-description">{record.description || 'No description added'}</span>
       {:else if column.key === 'status'}<StatusBadge active={record.active} />
       {:else}<div class="admin-row-actions"><button disabled={demo.canManage === false || Boolean(demo.saving)} onclick={() => startEdit(record)} aria-label={`Edit ${record.name}`}><Icon name="Pencil" size={13} />Edit</button><button disabled={demo.canManage === false || Boolean(demo.saving)} onclick={() => requestToggle(record)} aria-label={`${record.active ? 'Deactivate' : 'Activate'} ${record.name}`}><Icon name="Power" size={13} />{record.active ? 'Deactivate' : 'Activate'}</button></div>{/if}
     {/snippet}
@@ -89,7 +85,7 @@
 </section>
 
 <Modal busy={Boolean(demo.saving)} bind:open={formOpen} title={`${editingId ? 'Edit' : 'Add'} ${section.singular}`} description={section.help}>
-  <form id={`${uid}-form`} class="admin-form" onsubmit={save} novalidate><Input label={section.id === 'drivers' ? 'Driver name' : 'Name'} bind:value={name} placeholder={section.placeholder} required maxlength={60} {error} /><Input label="Description (optional)" bind:value={description} placeholder="A short, helpful description" maxlength={120} /><p class="admin-form-note">{editingId ? 'Update this record without creating a duplicate.' : 'New records are active by default.'}</p></form>
+  <form id={`${uid}-form`} class="admin-form" onsubmit={save} novalidate><Input label="Name" bind:value={name} placeholder={section.placeholder} required maxlength={60} {error} /><Input label="Description (optional)" bind:value={description} placeholder="A short, helpful description" maxlength={120} /><p class="admin-form-note">{editingId ? 'Update this record without creating a duplicate.' : 'New records are active by default.'}</p></form>
   {#snippet footer()}<Button disabled={Boolean(demo.saving)} variant="outline" onclick={() => formOpen = false}>Cancel</Button><Button loading={Boolean(demo.saving)} disabled={demo.canManage === false} type="submit" form={`${uid}-form`}><Icon name="Check" size={15} />{editingId ? 'Save changes' : `Add ${section.singular}`}</Button>{/snippet}
 </Modal>
 

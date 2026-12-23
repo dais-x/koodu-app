@@ -5,6 +5,7 @@ import Input from '$lib/components/ui/Input.svelte';
 import Modal from '$lib/components/ui/Modal.svelte';
 import ResponsiveTable from '$lib/components/ui/ResponsiveTable.svelte';
 import Switch from '$lib/components/ui/Switch.svelte';
+import ProfileHarness from './ProfileHarness.svelte';
 
 vi.mock('$lib/utils/motion.js', () => ({
   controlMotion: () => () => {},
@@ -88,5 +89,42 @@ describe('shared UI components', () => {
       emptyDescription: 'Add the first entry.'
     });
     expect(empty.getByText('No purchases')).toBeTruthy();
+  });
+});
+
+describe('employee profile', () => {
+  it('shows trips with role, vehicle and crew, and filters by role', async () => {
+    const { getByRole, getByText, getAllByText } = render(ProfileHarness, { props: { employeeId: 'driver-arun' } });
+    expect(getByRole('heading', { name: /Arun Kumar/ })).toBeTruthy();
+    expect(getByText('2 driver · 0 co-driver · 0 loader')).toBeTruthy();
+    expect(getAllByText('Perumbavoor market').length).toBe(2);
+    expect(getByText(/With: Co-driver: E\.Meera Das · Loader: E\.Nithin Raj/)).toBeTruthy();
+    await fireEvent.click(getByRole('button', { name: /Loader/ }));
+    expect(getByText('No trips in this role')).toBeTruthy();
+    await fireEvent.click(getByRole('button', { name: /All trips/ }));
+    expect(getAllByText('Perumbavoor market').length).toBe(2);
+  });
+
+  it('shows co-driver participation and opens attendance and pay tabs', async () => {
+    const { getByRole, getByText, getAllByText, queryByRole, unmount } = render(ProfileHarness, { props: { employeeId: 'employee-02' } });
+    expect(getByRole('heading', { name: /Meera Das/ })).toBeTruthy();
+    expect(getByText('0 driver · 1 co-driver · 0 loader')).toBeTruthy();
+    expect(getAllByText('Co-driver').length).toBeGreaterThan(0);
+    expect(queryByRole('button', { name: /Driver pay/ })).toBeNull();
+    await fireEvent.click(getByRole('button', { name: /Attendance/ }));
+    expect(getByRole('heading', { name: 'Attendance this month' })).toBeTruthy();
+    expect(getByText('No attendance this month')).toBeTruthy();
+    unmount();
+    const { getByRole: getRoleForDriver } = render(ProfileHarness, { props: { employeeId: 'driver-arun' } });
+    await fireEvent.click(getRoleForDriver('button', { name: /Driver pay/ }));
+    expect(getRoleForDriver('heading', { name: 'Driver pay' })).toBeTruthy();
+    expect(getRoleForDriver('heading', { name: /Salary payments/ })).toBeTruthy();
+  });
+
+  it('calls back from the profile header', async () => {
+    const onback = vi.fn();
+    const { getByRole } = render(ProfileHarness, { props: { employeeId: 'driver-arun', onback } });
+    await fireEvent.click(getByRole('button', { name: /Back to people/ }));
+    expect(onback).toHaveBeenCalledTimes(1);
   });
 });

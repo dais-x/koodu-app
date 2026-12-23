@@ -7,26 +7,28 @@
   import { getFarmDemo } from '$lib/stores/context.js';
   import { driverPaySummary } from '$lib/utils/fleet.js';
   import { formatPaise } from '$lib/utils/format.js';
+  import { personLabel } from '$lib/utils/people.js';
   let { ondetails = () => {}, onpay = () => {} } = $props();
   const demo = getFarmDemo();
   const columns = [{ key: 'driver', label: 'Driver' }, { key: 'work', label: 'Logged work', align: 'right' }, { key: 'pay', label: 'Agreed / paid / payable', align: 'right' }, { key: 'actions', label: 'Status & actions' }];
   const statuses = [{ value: 'all', label: 'All drivers' }, { value: 'payable', label: 'Salary payable' }, { value: 'unset', label: 'Pay not set' }, { value: 'settled', label: 'Settled' }];
   let query = $state('');
   let status = $state('all');
-  let rows = $derived(demo.masters.drivers.map(driver => ({ ...driver, ...driverPaySummary(driver.id, demo.trips, demo.driverSalaryPayments) })).filter(driver => driver.name.toLowerCase().includes(query.toLowerCase().trim()) && (status === 'all' || (status === 'payable' ? driver.duePaise > 0 : status === 'unset' ? driver.unsetCount > 0 : driver.tripCount > 0 && driver.duePaise === 0 && driver.unsetCount === 0))));
+  let people = $derived(demo.employees.map(person => ({ ...person, ...driverPaySummary(person.id, demo.trips, demo.driverSalaryPayments) })).filter(person => person.tripCount > 0 || person.paidPaise > 0 || person.agreedPaise > 0));
+  let rows = $derived(people.filter(person => `${personLabel(person)} ${person.name} ${person.code}`.toLowerCase().includes(query.toLowerCase().trim()) && (status === 'all' || (status === 'payable' ? person.duePaise > 0 : status === 'unset' ? person.unsetCount > 0 : person.tripCount > 0 && person.duePaise === 0 && person.unsetCount === 0))));
 </script>
 
 <section class="panel" aria-labelledby="driver-pay-heading"><div class="panel-heading"><div><h2 id="driver-pay-heading">Driver pay</h2><p>Agreed trip amounts less recorded salary payments. All logged work.</p></div></div>
-  <div class="pay-filters"><Input label="Search drivers" type="search" bind:value={query} placeholder="Driver name…" /><Select label="Pay status" bind:value={status} options={statuses} /></div>
-  <ResponsiveTable {rows} {columns} cardsOnTablet caption="Driver salary monitoring" emptyTitle="No matching drivers" emptyDescription="Try another name or reset your filters.">
-    {#snippet cellContent(driver, column)}
-      {#if column.key === 'driver'}<button class="fleet-link" onclick={() => ondetails(driver.id)} aria-label={`View pay for ${driver.name}`}><span>View pay details</span><strong>{driver.name}</strong></button>{#if !driver.active}<span class="fleet-secondary">Inactive driver</span>{/if}
-      {:else if column.key === 'work'}<span>{driver.tripCount} {driver.tripCount === 1 ? 'trip' : 'trips'}</span>{#if driver.unsetCount}<span class="fleet-secondary fleet-warning">{driver.unsetCount} with pay not set</span>{/if}
-      {:else if column.key === 'pay'}<span class="fleet-money">Agreed {formatPaise(driver.agreedPaise)}</span><span class="fleet-secondary">Paid {formatPaise(driver.paidPaise)}</span><span class="fleet-secondary fleet-warning">Payable {formatPaise(driver.duePaise)}</span>
-      {:else}<div class="pay-actions">{#if driver.duePaise > 0}<Badge tone="warning">Payable</Badge><Button variant="outline" onclick={() => onpay(driver.id)} aria-label={`Record salary payment for ${driver.name}`}>Record payment</Button>{:else if driver.unsetCount}<Badge tone="warning">Pay not set</Badge><Button variant="outline" onclick={() => ondetails(driver.id)} aria-label={`Set agreed trip pay for ${driver.name}`}>Set trip pay</Button>{:else if driver.tripCount}<Badge tone="success">Settled</Badge>{:else}<Badge>No trips</Badge>{/if}</div>{/if}
+  <div class="pay-filters"><Input label="Search drivers" type="search" bind:value={query} placeholder="Driver name or code…" /><Select label="Pay status" bind:value={status} options={statuses} /></div>
+  <ResponsiveTable {rows} {columns} cardsOnTablet caption="Driver salary monitoring" emptyTitle="No matching people" emptyDescription="Try another name or reset your filters.">
+    {#snippet cellContent(person, column)}
+      {#if column.key === 'driver'}<button class="fleet-link" onclick={() => ondetails(person.id)} aria-label={`View pay for ${personLabel(person)}`}><span>View pay details</span><strong>{personLabel(person)}</strong></button>{#if !person.active}<span class="fleet-secondary">Inactive person</span>{/if}
+      {:else if column.key === 'work'}<span>{person.tripCount} {person.tripCount === 1 ? 'trip' : 'trips'}</span>{#if person.unsetCount}<span class="fleet-secondary fleet-warning">{person.unsetCount} with pay not set</span>{/if}
+      {:else if column.key === 'pay'}<span class="fleet-money">Agreed {formatPaise(person.agreedPaise)}</span><span class="fleet-secondary">Paid {formatPaise(person.paidPaise)}</span><span class="fleet-secondary fleet-warning">Payable {formatPaise(person.duePaise)}</span>
+      {:else}<div class="pay-actions">{#if person.duePaise > 0}<Badge tone="warning">Payable</Badge><Button variant="outline" onclick={() => onpay(person.id)} aria-label={`Record salary payment for ${personLabel(person)}`}>Record payment</Button>{:else if person.unsetCount}<Badge tone="warning">Pay not set</Badge><Button variant="outline" onclick={() => ondetails(person.id)} aria-label={`Set agreed trip pay for ${personLabel(person)}`}>Set trip pay</Button>{:else if person.tripCount}<Badge tone="success">Settled</Badge>{:else}<Badge>No trips</Badge>{/if}</div>{/if}
     {/snippet}
   </ResponsiveTable>
-  <div class="fleet-footer"><span role="status">Showing {rows.length} of {demo.masters.drivers.length} drivers</span>{#if query || status !== 'all'}<button onclick={() => { query = ''; status = 'all'; }}>Reset filters</button>{:else}<span>Trip pay is entered manually; no salary formula is assumed.</span>{/if}</div>
+  <div class="fleet-footer"><span role="status">Showing {rows.length} of {people.length} people with driver work</span>{#if query || status !== 'all'}<button onclick={() => { query = ''; status = 'all'; }}>Reset filters</button>{:else}<span>Trip pay is entered manually; no salary formula is assumed.</span>{/if}</div>
 </section>
 
 <style>

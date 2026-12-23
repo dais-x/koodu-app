@@ -6,7 +6,10 @@ import { fileURLToPath } from 'node:url';
 export default defineConfig({
   plugins: [svelte(), svelteTesting()],
   resolve: {
-    alias: { $lib: fileURLToPath(new URL('./src/lib', import.meta.url)) }
+    alias: {
+      $lib: fileURLToPath(new URL('./src/lib', import.meta.url)),
+      '$app/paths': fileURLToPath(new URL('./tests/mocks/app-paths.js', import.meta.url))
+    }
   },
   test: {
     environment: 'happy-dom',

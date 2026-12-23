@@ -7,7 +7,10 @@ export function createMockEmployees() {
     { id: 'employee-03', code: 'EMP-003', name: 'Suresh Babu', tags: 'EH', details: 'North Indian / Hindi', active: true },
     { id: 'employee-04', code: 'EMP-004', name: 'Latha Pillai', tags: 'E', details: '', active: true },
     { id: 'employee-05', code: 'EMP-005', name: 'Nithin Raj', tags: 'E', details: '', active: true },
-    { id: 'employee-06', code: 'EMP-006', name: 'Devika Mohan', tags: 'E', details: '', active: true }
+    { id: 'employee-06', code: 'EMP-006', name: 'Devika Mohan', tags: 'E', details: '', active: true },
+    { id: 'driver-arun', code: 'EMP-007', name: 'Arun Kumar', tags: 'E', details: 'Driver', active: true },
+    { id: 'driver-binu', code: 'EMP-008', name: 'Binu Thomas', tags: 'E', details: 'Driver', active: true },
+    { id: 'driver-rajesh', code: 'EMP-009', name: 'Rajesh Nair', tags: 'E', details: 'Driver', active: true }
   ];
 }
 

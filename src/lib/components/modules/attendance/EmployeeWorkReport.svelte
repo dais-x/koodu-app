@@ -15,7 +15,7 @@
   import { employeeReportPeriods, employeeReportRange, employeeAttendanceRows, employeeWorkSummary } from '$lib/utils/attendance-report.js';
   import { formatDate } from '$lib/utils/format.js';
   import { printEmployeeReport } from '$lib/native/print.js';
-  let { ondetails = () => {}, onedit = () => {}, onnotify = () => {} } = $props();
+  let { ondetails = () => {}, onedit = () => {}, onnotify = () => {}, initialEmployeeId = '' } = $props();
   const demo = getFarmDemo();
   const columns = [{ key: 'date', label: 'Attendance date' }, { key: 'task', label: 'Primary task' }, { key: 'notes', label: 'Work accomplished' }];
   let employeeId = $state(''); let period = $state('week'); let today = $state('');
@@ -26,7 +26,7 @@
   let rows = $derived(range.error ? [] : employeeAttendanceRows({ records: demo.attendance, employees: demo.employees, tasks: demo.masters.tasks, employeeId, from: range.from, to: range.to }));
   let summary = $derived(employeeWorkSummary(rows));
   let periodLabel = $derived(employeeReportPeriods.find(option => option.value === period)?.label ?? '');
-  onMount(() => { today = localDateKey(); printDate = today; employeeId = employees[0]?.value ?? ''; from = shiftDate(today, -6); to = today; });
+  onMount(() => { today = localDateKey(); printDate = today; employeeId = employees.some(option => option.value === initialEmployeeId) ? initialEmployeeId : employees[0]?.value ?? ''; from = shiftDate(today, -6); to = today; });
   function updateGeneratedDate() { flushSync(() => { printDate = localDateKey(); }); }
   async function printReport() {
     if (!employee || range.error) return;
@@ -39,7 +39,7 @@
 <svelte:window onbeforeprint={updateGeneratedDate} />
 
 <section class="panel employee-work-report" aria-labelledby="employee-report-heading">
-  <div class="panel-heading employee-report-panel-heading"><div><h2 id="employee-report-heading">Employee report</h2><p>Review one employee’s attendance, primary tasks and work notes.</p></div><Button variant="outline" onclick={printReport} disabled={!employee || Boolean(range.error)}><Icon name="Printer" size={16} />Print report</Button></div>
+  <div class="panel-heading employee-report-panel-heading"><div><h2 id="employee-report-heading">Employee report</h2><p>Review one employee’s attendance, primary tasks and work notes.</p></div><div class="employee-report-heading-actions">{#if employee}<a class="profile-link" href={resolve(`/admin?section=employees&person=${encodeURIComponent(employee.id)}`)}>Open profile</a>{/if}<Button variant="outline" onclick={printReport} disabled={!employee || Boolean(range.error)}><Icon name="Printer" size={16} />Print report</Button></div></div>
   <div class="employee-report-controls"><Select label="Employee" bind:value={employeeId} options={employees} placeholder="Choose an employee" /><Select label="Reporting period" bind:value={period} options={employeeReportPeriods} />
     {#if period === 'range'}<Input label="From date" type="date" lang="en-GB" bind:value={from} required /><Input label="To date" type="date" lang="en-GB" bind:value={to} required />{/if}
     <p class="filter-hint">{period === 'week' ? 'Past week includes today and the previous six days.' : period === 'month' ? 'Current month includes the first through the last day of this month.' : 'Both dates are included in the report.'}</p>
@@ -66,6 +66,8 @@
 
 <style>
   .employee-report-panel-heading { flex-wrap: wrap; }
+  .employee-report-heading-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+  .profile-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--forest); font-size: var(--phone-label, 12px); text-decoration: underline; }
   .employee-report-controls { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 16px; padding: 20px 24px; border-bottom: 1px solid var(--border); }
   .filter-hint { grid-column: 1 / -1; font-size: var(--phone-caption, 11px); color: var(--muted); }
   .employee-report-header { padding: 22px 24px 18px; }
@@ -83,5 +85,5 @@
   .full-work-notes { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.8; }
   .employee-report-footer { display: none; flex-wrap: wrap; justify-content: space-between; gap: 10px; border-top: 1px solid var(--border); padding: 16px 24px; font-size: var(--phone-caption, 10px); color: var(--muted); }
   .add-employee-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--forest); text-decoration: underline; margin: 0 24px 20px; font-size: var(--phone-label, 12px); }
-  @media (max-width: 600px) { .employee-report-controls { grid-template-columns: 1fr; padding: 18px; } .employee-report-panel-heading > :global(button) { width: 100%; } .employee-report-header { padding: 20px 18px 16px; } .employee-work-summary { margin: 0 18px 18px; gap: 10px; } .employee-work-summary span { font-size: var(--phone-caption, 10px); } .employee-report-footer { padding: 16px 18px; } }
+  @media (max-width: 600px) { .employee-report-controls { grid-template-columns: 1fr; padding: 18px; } .employee-report-heading-actions { width: 100%; } .employee-report-heading-actions > :global(button) { width: 100%; } .employee-report-header { padding: 20px 18px 16px; } .employee-work-summary { margin: 0 18px 18px; gap: 10px; } .employee-work-summary span { font-size: var(--phone-caption, 10px); } .employee-report-footer { padding: 16px 18px; } }
 </style>

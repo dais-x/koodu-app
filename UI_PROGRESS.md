@@ -4,10 +4,24 @@
 > verification commands. Counts and deployment notes below describe the state at the time
 > of each entry.
 
+### Employee profiles and trip roles
+
+- Drivers are people: the separate Drivers master was removed and existing driver records,
+  vehicle assignments, trips and salary payments are migrated to `employees`.
+- Trips record **Driver**, optional **Co-driver** and optional **Loader / helper**, validated
+  as distinct active people while preserving inactive historical crew on edits.
+- Admin → People & employees opens a URL-backed person profile
+  (`/admin?section=employees&person=<id>`) with trip history filtered by role, crew shown as
+  "With", monthly attendance, and driver-pay summary/payment history.
+- Fleet trip forms/details/history and Driver pay now use the unified people roster; trip
+  details and attendance report link back to person profiles.
+- Coverage: PGlite migration/conversion and role tests, cloud-store trip-role round-trip,
+  demo utility tests, and happy-dom profile component tests.
+
 ## Current phase
 The user explicitly authorized Supabase database/auth integration and supplied their project
 URL/public keys. The existing Mumbai project is now named Koodu. Database migrations are
-tracked in `supabase/migrations/`; all 19 public tables use RLS and are covered by PGlite
+tracked in `supabase/migrations/`; all 18 public tables use RLS and are covered by PGlite
 tests. Real HTTP sign-in and business-data
 checks pass. Web/Android callbacks, email confirmation and minimum password length are configured.
 See `SUPABASE_SETUP.md` and the rewritten README. No service-role key is stored in the app.

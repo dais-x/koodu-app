@@ -11,6 +11,7 @@ import { backendConfiguration } from '../src/lib/data/backend-config.js';
 import { mapSnapshot } from '../src/lib/data/snapshot.js';
 import { buildLedger } from '../src/lib/utils/report.js';
 import { saleBalance } from '../src/lib/utils/sales.js';
+import { employeeTrips } from '../src/lib/utils/fleet.js';
 
 const generated = resolve('.svelte-kit/ui-tests/cloud-farm.mjs');
 const source = (await readFile('src/lib/stores/cloud-farm.svelte.js', 'utf8'))
@@ -131,6 +132,22 @@ test('cloud store executes the real migration through an RPC-shaped PostgreSQL t
       const edited = await farm.recordSalePayment({ id: collection.id, saleId: savedSale.record.id, date: sale.date, amount: '200', paymentModeId: 'pay-cash', notes: 'Edited collection' });
       assert.equal(edited.ok, true); assert.equal(edited.record.id, collection.id);
       assert.equal(farm.salePayments.find(payment => payment.id === collection.id).amountPaise, 20000);
+    });
+
+    await t.test('trip roles round-trip through the cloud store and resolve employee profiles', async () => {
+      const { farm } = await open();
+      const driver = await farm.saveEmployee({ name: 'Cloud driver' });
+      const coDriver = await farm.saveEmployee({ name: 'Cloud co-driver' });
+      const loader = await farm.saveEmployee({ name: 'Cloud loader' });
+      const vehicle = await farm.saveMaster('vehicles', { registration: 'KL 01 XY 1234', name: 'Cloud truck', driverId: driver.record.id });
+      const trip = await farm.saveTrip({ date: '2026-11-20', vehicleId: vehicle.record.id, driverId: driver.record.id, coDriverId: coDriver.record.id, loaderId: loader.record.id, destination: 'Cloud route', salary: '500', fuel: '0', food: '0', tolls: '0', other: '0' });
+      assert.equal(trip.ok, true);
+      assert.equal(farm.trips[0].coDriverId, coDriver.record.id);
+      assert.equal(farm.trips[0].loaderId, loader.record.id);
+      const profile = employeeTrips(coDriver.record.id, { trips: farm.trips, expenses: farm.tripExpenses, vehicles: farm.masters.vehicles, employees: farm.employees });
+      assert.equal(profile.length, 1);
+      assert.equal(profile[0].role, 'co-driver');
+      assert.deepEqual(profile[0].others.map(entry => [entry.label, entry.person.name]), [['Driver', 'Cloud driver'], ['Loader', 'Cloud loader']]);
     });
 
     await t.test('lost response retains a durable request and confirmation never duplicates a sale or receipt', async () => {

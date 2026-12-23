@@ -9,7 +9,7 @@ import { filterAttendanceHistory, historyRangeError, isDateKey, shiftDate } from
 import { monthDays, monthWeeks, shiftMonth, dateInMonth, attendanceCounts } from '../src/lib/utils/attendance-calendar.js';
 import { employeeReportRange, employeeAttendanceRows, employeeWorkSummary } from '../src/lib/utils/attendance-report.js';
 import { saleBalance, saleTotalPaise, toHundredths, filterSales, summarizeSales } from '../src/lib/utils/sales.js';
-import { driverPaySummary, tripCostPaise, filterTrips } from '../src/lib/utils/fleet.js';
+import { driverPaySummary, tripCostPaise, filterTrips, employeeTrips, tripCrew } from '../src/lib/utils/fleet.js';
 import { purchaseBalance, filterPurchases, summarizePurchases, vendorPayables } from '../src/lib/utils/purchases.js';
 import { reportCases } from './report-cases.mjs';
 import './balance-register-cases.mjs';
@@ -135,24 +135,24 @@ test('Admin employee creation supplies unique codes and immediately supports att
   const saved = demo.saveEmployee({ name: '  New   team member  ' });
   assert.equal(saved.ok, true);
   assert.equal(saved.record.name, 'New team member');
-  assert.equal(saved.record.code, 'EMP-007');
+  assert.equal(saved.record.code, 'EMP-010');
   assert.equal(saved.record.active, true);
-  assert.equal(other.employees.length, 6);
+  assert.equal(other.employees.length, 9);
   const second = demo.saveEmployee({ name: 'New team member' });
   assert.equal(second.ok, true);
-  assert.equal(second.record.code, 'EMP-008');
+  assert.equal(second.record.code, 'EMP-011');
   assert.notEqual(second.record.id, saved.record.id);
   const checked = demo.saveAttendance({ date: '2026-11-27', employeeId: saved.record.id, taskId: 'task-farming', notes: 'Prepared feed.' });
   assert.equal(checked.ok, true);
   assert.equal(attendanceCounts(demo.attendance).get('2026-11-27'), 4);
   const edited = demo.saveEmployee({ id: saved.record.id, name: 'Updated team member' });
   assert.equal(edited.ok, true);
-  assert.equal(edited.record.code, 'EMP-007');
+  assert.equal(edited.record.code, 'EMP-010');
   assert.equal(edited.record.id, saved.record.id);
   const history = filterAttendanceHistory({ records: demo.attendance, employees: demo.employees, tasks: demo.masters.tasks, query: 'Updated team member' });
   assert.equal(history.length, 1);
   assert.equal(history[0].id, checked.record.id);
-  assert.equal(history[0].employeeCode, 'EMP-007');
+  assert.equal(history[0].employeeCode, 'EMP-010');
 });
 
 test('invalid employee additions and edits leave the shared roster unchanged', () => {
@@ -180,14 +180,13 @@ test('adding, editing and deactivating a reference preserves its ID and active t
   assert.equal(countActive(), before + 1);
 });
 
-test('driver assignments follow stable IDs across reassignment and vehicle status changes', () => {
+test('driver assignments follow stable person IDs across reassignment and vehicle status changes', () => {
   const demo = new FarmDemo();
-  demo.saveMaster('drivers', { name: 'Fictional test driver', description: 'Demo' });
-  const driver = demo.masters.drivers.find(record => record.name === 'Fictional test driver');
+  const driver = demo.saveEmployee({ name: 'Fictional test driver', details: 'Demo' }).record;
   const vehicle = demo.masters.vehicles.find(record => !record.driverId);
   demo.saveMaster('vehicles', { ...vehicle, driverId: driver.id });
   assert.equal(demo.assignedVehicles(driver.id).length, 1);
-  demo.saveMaster('drivers', { id: driver.id, name: 'Renamed demo driver' });
+  demo.saveEmployee({ id: driver.id, name: 'Renamed demo driver' });
   assert.equal(vehicle.driverId, driver.id);
   demo.saveMaster('vehicles', { ...vehicle, driverId: 'driver-arun' });
   assert.equal(demo.assignedVehicles(driver.id).length, 0);
@@ -405,7 +404,7 @@ test('removing a demo collection recomputes status, and sales filters reconcile 
 
 function tripDraft(demo, trip) {
   const expense = kind => (demo.tripExpenses.find(item => item.tripId === trip.id && item.kind === kind)?.amountPaise ?? 0) / 100;
-  return { id: trip.id, date: trip.date, vehicleId: trip.vehicleId, driverId: trip.driverId, destination: trip.destination, salary: trip.salaryPaise === null ? undefined : trip.salaryPaise / 100, fuel: expense('fuel'), food: expense('food'), tolls: expense('tolls'), other: expense('other'), notes: trip.notes, otherNote: '' };
+  return { id: trip.id, date: trip.date, vehicleId: trip.vehicleId, driverId: trip.driverId, coDriverId: trip.coDriverId ?? '', loaderId: trip.loaderId ?? '', destination: trip.destination, salary: trip.salaryPaise === null ? undefined : trip.salaryPaise / 100, fuel: expense('fuel'), food: expense('food'), tolls: expense('tolls'), other: expense('other'), notes: trip.notes, otherNote: '' };
 }
 
 test('fleet fixtures reconcile separate trip expenses, agreed pay and salary payments without a salary formula', () => {
@@ -503,18 +502,18 @@ test('trip edits and removal cannot put salary payments above agreed pay; valid 
 test('fleet history joins shared masters, preserves historical inactive assignments and combines filters', () => {
   const demo = new FarmDemo();
   demo.initializeFleet('2026-11-27');
-  const options = { trips: demo.trips, expenses: demo.tripExpenses, vehicles: demo.masters.vehicles, drivers: demo.masters.drivers };
+  const options = { trips: demo.trips, expenses: demo.tripExpenses, vehicles: demo.masters.vehicles, employees: demo.employees };
   assert.equal(filterTrips({ ...options, from: '2026-11-27', to: '2026-11-27' }).length, 2);
   assert.equal(filterTrips({ ...options, vehicleId: 'vehicle-01' }).length, 2);
   assert.equal(filterTrips({ ...options, driverId: 'driver-binu', query: 'ALUVA' }).length, 1);
   assert.equal(filterTrips({ ...options, from: '2026-11-27', to: '2026-11-26' }).length, 0);
   demo.toggleMaster('vehicles', 'vehicle-01');
-  demo.toggleMaster('drivers', 'driver-arun');
+  demo.saveEmployee({ ...demo.employees.find(person => person.id === 'driver-arun'), active: false });
   const historical = demo.trips.find(trip => trip.id === 'trip-01');
   assert.equal(demo.saveTrip({ ...tripDraft(demo, historical), notes: 'Additional work note.' }).ok, true);
   const rejected = demo.saveTrip({ ...tripDraft(demo, historical), id: undefined });
   assert.ok(rejected.errors.vehicleId && rejected.errors.driverId);
-  demo.saveMaster('drivers', { id: 'driver-binu', name: 'Updated demo driver' });
+  demo.saveEmployee({ ...demo.employees.find(person => person.id === 'driver-binu'), name: 'Updated demo driver' });
   assert.equal(filterTrips({ ...options, driverId: 'driver-binu' })[0].driver.name, 'Updated demo driver');
 });
 
@@ -640,9 +639,10 @@ test('demo reference validation, driver deactivation and removal results match c
   assert.equal(demo.saveMaster('vehicles', { ...vehicle, registration: 'bad' }).ok, false);
   assert.equal(demo.saveMaster('vehicles', { ...vehicle, registration: demo.masters.vehicles[1].registration }).ok, false);
   assert.equal(demo.saveMaster('vehicles', { ...vehicle, driverId: 'driver-missing' }).ok, false);
-  assert.equal(demo.toggleMaster('drivers', 'driver-arun').ok, false);
+  const arun = demo.employees.find(person => person.id === 'driver-arun');
+  assert.equal(demo.saveEmployee({ ...arun, active: false }).ok, false);
   assert.equal(demo.toggleMaster('vehicles', vehicle.id).ok, true);
-  assert.equal(demo.toggleMaster('drivers', 'driver-arun').ok, true);
+  assert.equal(demo.saveEmployee({ ...arun, active: false }).ok, true);
   const record = demo.purchases.find(item => item.id === 'purchase-01');
   const rejected = demo.savePurchase({ ...purchaseDraft(record), advanceId: 'advance-01' });
   assert.equal(rejected.ok, false);
@@ -650,4 +650,35 @@ test('demo reference validation, driver deactivation and removal results match c
   assert.deepEqual(demo.removeSalePayment('missing'), { ok: false, error: 'This collection is no longer available.' });
   assert.deepEqual(demo.removeVendorPayment('missing'), { ok: false, error: 'This payment is no longer available.' });
   assert.deepEqual(demo.removeAttendance('missing'), { ok: false, error: 'This check-in is no longer available.' });
+});
+
+test('trip roles validate distinct active people and employee profiles include every crew role', () => {
+  const demo = new FarmDemo();
+  demo.initializeFleet('2026-11-27');
+  const options = { trips: demo.trips, expenses: demo.tripExpenses, vehicles: demo.masters.vehicles, employees: demo.employees };
+  const meera = employeeTrips('employee-02', options);
+  assert.equal(meera.length, 1);
+  assert.equal(meera[0].id, 'trip-01');
+  assert.equal(meera[0].role, 'co-driver');
+  assert.equal(meera[0].roleLabel, 'Co-driver');
+  assert.deepEqual(meera[0].others.map(entry => [entry.label, entry.person.name]), [['Driver', 'Arun Kumar'], ['Loader', 'Nithin Raj']]);
+  assert.equal(tripCrew(demo.trips.find(trip => trip.id === 'trip-01'), demo.employees).loader.name, 'Nithin Raj');
+  const latha = employeeTrips('employee-04', options);
+  assert.equal(latha[0].role, 'loader');
+  assert.equal(employeeTrips('missing-person', options).length, 0);
+  const base = { ...tripDraft(demo, demo.trips.find(trip => trip.id === 'trip-01')), id: undefined, date: '2026-11-28' };
+  assert.ok(demo.saveTrip({ ...base, coDriverId: base.driverId }).errors.coDriverId);
+  assert.ok(demo.saveTrip({ ...base, loaderId: base.coDriverId }).errors.loaderId);
+  assert.ok(demo.saveTrip({ ...base, loaderId: base.driverId }).errors.loaderId);
+  const saved = demo.saveTrip(base);
+  assert.equal(saved.ok, true);
+  assert.equal(saved.record.coDriverId, 'employee-02');
+  assert.equal(saved.record.loaderId, 'employee-05');
+  demo.saveEmployee({ ...demo.employees.find(person => person.id === 'employee-02'), active: false });
+  assert.ok(demo.saveTrip({ ...base, coDriverId: 'employee-02' }).errors.coDriverId);
+  assert.equal(demo.saveTrip({ ...base, id: meera[0].id, notes: 'Crew kept' }).ok, true);
+  const active = demo.saveTrip({ ...base, coDriverId: '', loaderId: 'employee-06' });
+  assert.equal(active.ok, true);
+  assert.equal(active.record.coDriverId, '');
+  assert.equal(active.record.loaderId, 'employee-06');
 });

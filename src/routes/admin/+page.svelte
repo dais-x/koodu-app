@@ -1,6 +1,8 @@
 <script>
   import { onMount } from 'svelte';
   import { page } from '$app/state';
+  import { goto } from '$app/navigation';
+  import { resolve } from '$app/paths';
   import '$lib/styles/admin.css';
   import Toast from '$lib/components/ui/Toast.svelte';
   import MasterDataPanel from '$lib/components/modules/admin/MasterDataPanel.svelte';
@@ -9,14 +11,24 @@
   import SegmentedControl from '$lib/components/ui/SegmentedControl.svelte';
   import { masterSections } from '$lib/mock/admin.js';
   let selected = $state('tasks');
+  let personId = $state('');
   let notice = $state('');
   let noticeTone = $state('success');
   let section = $derived(masterSections.find(item => item.id === selected));
   const sectionOptions = masterSections.map(item => ({ value: item.id, label: item.label, icon: item.icon }));
   onMount(() => {
     const sectionId = page.url.searchParams.get('section');
+    const requestedPerson = page.url.searchParams.get('person') ?? '';
     if (masterSections.some(item => item.id === sectionId)) selected = sectionId;
+    else if (requestedPerson) selected = 'employees';
+    if (requestedPerson && selected === 'employees') personId = requestedPerson;
   });
+  $effect(() => {
+    const requestedPerson = page.url.searchParams.get('person') ?? '';
+    if (requestedPerson !== personId) personId = requestedPerson;
+  });
+  function openPerson(id) { if (id) void goto(resolve(`/admin?section=employees&person=${encodeURIComponent(id)}`), { noScroll: true, keepFocus: true }); }
+  function closePerson() { void goto(resolve('/admin?section=employees'), { replaceState: true, noScroll: true, keepFocus: true }); }
 
   let notificationSequence = $state(0);
   function notify(message, tone = 'success') { notificationSequence += 1; notice = message; noticeTone = tone; }
@@ -30,7 +42,7 @@
 <div class="section-selector"><SegmentedControl bind:value={selected} options={sectionOptions} label="Choose farm setup section" mobileColumns={2} /></div>
 
 {#key selected}
-  {#if selected === 'employees'}<EmployeePanel onnotify={notify} />{:else if selected === 'fleet'}<FleetPanel onnotify={notify} />{:else}<MasterDataPanel {section} onnotify={notify} />{/if}
+  {#if selected === 'employees'}<EmployeePanel {personId} onopenperson={openPerson} oncloseperson={closePerson} onnotify={notify} />{:else if selected === 'fleet'}<FleetPanel onnotify={notify} />{:else}<MasterDataPanel {section} onnotify={notify} />{/if}
 {/key}
 
 <Toast sequence={notificationSequence} message={notice} tone={noticeTone} ondismiss={() => notice = ''} />
