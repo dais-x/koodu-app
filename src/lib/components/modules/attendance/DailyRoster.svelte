@@ -1,4 +1,5 @@
 <script>
+  import { resolve } from '$app/paths';
   import Input from '$lib/components/ui/Input.svelte';
   import Select from '$lib/components/ui/Select.svelte';
   import Button from '$lib/components/ui/Button.svelte';
@@ -21,7 +22,7 @@
 
 <section class="panel" aria-labelledby="daily-roster-heading">
   <div class="panel-heading"><div><h2 id="daily-roster-heading">Daily attendance</h2><p>{formatDate(date)} · Choose an employee to check in.</p></div></div>
-  <div class="attendance-toolbar"><Input label="Search employees" type="search" bind:value={query} placeholder="Name or employee code…" /><Select label="Attendance status" bind:value={status} options={statuses} />{#if query || status !== 'all'}<Button variant="ghost" onclick={() => { query = ''; status = 'all'; }}>Reset filters</Button>{/if}{#if !employees.length && demo.canManage !== false}<a href="/admin?section=employees">Add employees</a>{/if}</div>
+  <div class="attendance-toolbar"><Input label="Search employees" type="search" bind:value={query} placeholder="Name or employee code…" /><Select label="Attendance status" bind:value={status} options={statuses} />{#if query || status !== 'all'}<Button variant="ghost" onclick={() => { query = ''; status = 'all'; }}>Reset filters</Button>{/if}{#if !employees.length && demo.canManage !== false}<a href={resolve('/admin?section=employees')}>Add employees</a>{/if}</div>
   <ResponsiveTable {rows} {columns} caption={`Employee attendance for ${formatDate(date)}`} emptyTitle={employees.length ? 'No employees found' : demo.employees.length ? 'No active employees' : 'No employees yet'} emptyDescription={employees.length ? 'Try another name or reset your filters.' : demo.canManage === false ? 'Ask your administrator to add employees before recording attendance.' : 'Add employees in Admin & settings to start recording attendance.'}>
     {#snippet cellContent(employee, column)}
       {#if column.key === 'employee'}<span class="attendance-record-name">{personLabel(employee)}</span><span class="attendance-code">{employee.code}</span>

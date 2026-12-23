@@ -178,17 +178,11 @@ body:has(dialog[open]) { overflow: hidden; }
 @media screen and (prefers-reduced-motion: no-preference) {
   html:has(.app-shell) {
     scroll-behavior: smooth;
-    scroll-snap-type: y proximity;
     scroll-padding-block: max(20px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-bottom));
-  }
-  .app-shell main > :is([class$='-heading'], [class$='-summary'], .fleet-overview, .panel, .outstanding) {
-    scroll-snap-align: start;
-    scroll-snap-stop: normal;
   }
   /* Avoid repositioning the page while entering data or interacting with a modal. */
   html:has(.app-shell):has(dialog[open]),
   html:has(.app-shell):has(input:focus, select:focus, textarea:focus) {
-    scroll-snap-type: none;
     scroll-behavior: auto;
   }
 }

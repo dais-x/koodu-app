@@ -114,7 +114,7 @@ test('calendar counts and selected-date history reuse attendance records and upd
   assert.equal(attendanceCounts(demo.attendance).get(selectedDate), 4);
   assert.equal(selected().length, 4);
   assert.equal(attendanceCounts([...demo.attendance, saved.record]).get(selectedDate), 4);
-  assert.equal(demo.removeAttendance(saved.record.id), true);
+  assert.equal(demo.removeAttendance(saved.record.id).ok, true);
   assert.equal(attendanceCounts(demo.attendance).get(selectedDate), 3);
   assert.equal(selected().length, 3);
 });
@@ -185,11 +185,11 @@ test('driver assignments follow stable IDs across reassignment and vehicle statu
   demo.saveMaster('drivers', { name: 'Fictional test driver', description: 'Demo' });
   const driver = demo.masters.drivers.find(record => record.name === 'Fictional test driver');
   const vehicle = demo.masters.vehicles.find(record => !record.driverId);
-  demo.saveMaster('vehicles', { id: vehicle.id, driverId: driver.id });
+  demo.saveMaster('vehicles', { ...vehicle, driverId: driver.id });
   assert.equal(demo.assignedVehicles(driver.id).length, 1);
   demo.saveMaster('drivers', { id: driver.id, name: 'Renamed demo driver' });
   assert.equal(vehicle.driverId, driver.id);
-  demo.saveMaster('vehicles', { id: vehicle.id, driverId: 'driver-arun' });
+  demo.saveMaster('vehicles', { ...vehicle, driverId: 'driver-arun' });
   assert.equal(demo.assignedVehicles(driver.id).length, 0);
   assert.equal(demo.assignedVehicles('driver-arun').length, 2);
   demo.toggleMaster('vehicles', vehicle.id);
@@ -264,8 +264,8 @@ test('historical notes remain editable after task deactivation, and removals per
   assert.equal(demo.saveAttendance({ ...original, notes: 'x'.repeat(501) }).ok, false);
   const employeeId = original.employeeId;
   const date = original.date;
-  assert.equal(demo.removeAttendance(original.id), true);
-  assert.equal(demo.removeAttendance(original.id), false);
+  assert.equal(demo.removeAttendance(original.id).ok, true);
+  assert.equal(demo.removeAttendance(original.id).ok, false);
   assert.equal(demo.saveAttendance({ date, employeeId, taskId: 'task-welding', notes: '' }).ok, true);
   assert.equal(demo.attendance.filter(record => record.date === date && record.employeeId === employeeId).length, 1);
 });
@@ -394,11 +394,11 @@ test('removing a demo collection recomputes status, and sales filters reconcile 
   assert.deepEqual(summarizeSales(today), { totalPaise: 7047500, receivedPaise: 4700000, duePaise: 2347500, unsettled: 1 });
   assert.equal(filterSales({ ...options, from: '2026-11-26', to: '2026-11-25' }).length, 0);
   const sale = demo.sales.find(record => record.id === 'sale-04');
-  assert.equal(demo.removeSalePayment('collection-04'), true);
+  assert.equal(demo.removeSalePayment('collection-04').ok, true);
   assert.equal(saleBalance(sale, demo.salePayments).status, 'partial');
-  assert.equal(demo.removeSalePayment('collection-03'), true);
+  assert.equal(demo.removeSalePayment('collection-03').ok, true);
   assert.equal(saleBalance(sale, demo.salePayments).status, 'pending');
-  assert.equal(demo.removeSalePayment('missing'), false);
+  assert.equal(demo.removeSalePayment('missing').ok, false);
   const summary = summarizeSales(filterSales(options));
   assert.equal(summary.totalPaise, summary.receivedPaise + summary.duePaise);
 });
@@ -449,7 +449,7 @@ test('trip expense edits preserve transaction IDs, update dates, remove zero amo
   const trip = saved.record;
   assert.equal(tripCostPaise(trip.id, demo.tripExpenses), 125075);
   const fuelId = demo.tripExpenses.find(expense => expense.tripId === trip.id && expense.kind === 'fuel').id;
-  demo.saveMaster('vehicles', { id: 'vehicle-01', driverId: 'driver-rajesh' });
+  demo.saveMaster('vehicles', { ...demo.masters.vehicles[0], driverId: 'driver-rajesh' });
   assert.equal(trip.driverId, 'driver-arun');
   const updated = demo.saveTrip({ ...tripDraft(demo, trip), date: '2026-11-28', food: 0, otherNote: 'Updated handling note' });
   assert.equal(updated.ok, true);
@@ -477,8 +477,8 @@ test('salary payments use known agreed pay, reject excess or invalid modes, and 
   assert.equal(paid.ok, true);
   assert.equal(driverPaySummary('driver-rajesh', demo.trips, demo.driverSalaryPayments).duePaise, 50000);
   assert.equal(demo.tripExpenses.reduce((sum, expense) => sum + expense.amountPaise, 0), expenseTotal);
-  assert.equal(demo.removeDriverSalary(paid.record.id), true);
-  assert.equal(demo.removeDriverSalary(paid.record.id), false);
+  assert.equal(demo.removeDriverSalary(paid.record.id).ok, true);
+  assert.equal(demo.removeDriverSalary(paid.record.id).ok, false);
   assert.equal(driverPaySummary('driver-rajesh', demo.trips, demo.driverSalaryPayments).duePaise, 90000);
 });
 
@@ -621,11 +621,33 @@ test('purchase history filters and payment removal update vendor balances withou
   assert.equal(filterPurchases({ ...options, from: '2026-11-27', to: '2026-11-26' }).length, 0);
   const today = filterPurchases({ ...options, from: '2026-11-27', to: '2026-11-27' });
   assert.deepEqual(summarizePurchases(today), { totalPaise: 2120000, paidPaise: 1800000, duePaise: 320000, operatingPaise: 0 });
-  assert.equal(demo.removeVendorPayment('vendor-payment-01'), true);
-  assert.equal(demo.removeVendorPayment('vendor-payment-01'), false);
+  assert.equal(demo.removeVendorPayment('vendor-payment-01').ok, true);
+  assert.equal(demo.removeVendorPayment('vendor-payment-01').ok, false);
   const summary = summarizePurchases(filterPurchases(options));
   assert.equal(summary.paidPaise, 2400000);
   assert.equal(summary.duePaise, 4100000);
   assert.equal(summary.totalPaise, summary.paidPaise + summary.duePaise);
   assert.equal(vendorPayables(options).reduce((sum, vendor) => sum + vendor.duePaise, 0), summary.duePaise);
+});
+
+test('demo reference validation, driver deactivation and removal results match cloud guards', () => {
+  const demo = new FarmDemo();
+  demo.initializePurchases('2026-11-27');
+  assert.equal(demo.saveMaster('unknown', { name: 'Anything' }).ok, false);
+  assert.equal(demo.saveMaster('tasks', { name: '  ' }).ok, false);
+  assert.equal(demo.saveMaster('tasks', { name: 'Farming' }).ok, false);
+  const vehicle = demo.masters.vehicles[0];
+  assert.equal(demo.saveMaster('vehicles', { ...vehicle, registration: 'bad' }).ok, false);
+  assert.equal(demo.saveMaster('vehicles', { ...vehicle, registration: demo.masters.vehicles[1].registration }).ok, false);
+  assert.equal(demo.saveMaster('vehicles', { ...vehicle, driverId: 'driver-missing' }).ok, false);
+  assert.equal(demo.toggleMaster('drivers', 'driver-arun').ok, false);
+  assert.equal(demo.toggleMaster('vehicles', vehicle.id).ok, true);
+  assert.equal(demo.toggleMaster('drivers', 'driver-arun').ok, true);
+  const record = demo.purchases.find(item => item.id === 'purchase-01');
+  const rejected = demo.savePurchase({ ...purchaseDraft(record), advanceId: 'advance-01' });
+  assert.equal(rejected.ok, false);
+  assert.ok(rejected.errors.advanceId);
+  assert.deepEqual(demo.removeSalePayment('missing'), { ok: false, error: 'This collection is no longer available.' });
+  assert.deepEqual(demo.removeVendorPayment('missing'), { ok: false, error: 'This payment is no longer available.' });
+  assert.deepEqual(demo.removeAttendance('missing'), { ok: false, error: 'This check-in is no longer available.' });
 });

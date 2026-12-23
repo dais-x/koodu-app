@@ -19,7 +19,7 @@
   function label(date) { const count = counts.get(date) ?? 0; return `${dayFormat.format(new Date(`${date}T12:00:00Z`))}, ${count} ${count === 1 ? 'employee' : 'employees'} present${date === today ? ', today' : ''}`; }
   async function navigate(event, date) {
     const offsets = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
-    let next = '';
+    let next;
     if (offsets[event.key]) next = shiftDate(date, offsets[event.key]);
     else if (event.key === 'Home' || event.key === 'End') { const weekday = (new Date(`${date}T12:00:00Z`).getUTCDay() + 6) % 7; next = shiftDate(date, event.key === 'Home' ? -weekday : 6 - weekday); }
     else if (event.key === 'PageUp' || event.key === 'PageDown') next = dateInMonth(shiftMonth(month, event.key === 'PageUp' ? -1 : 1), date);

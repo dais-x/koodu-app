@@ -1,4 +1,5 @@
 <script>
+  import { resolve } from '$app/paths';
   import { tick } from 'svelte';
   import Modal from '$lib/components/ui/Modal.svelte';
   import Input from '$lib/components/ui/Input.svelte';
@@ -38,7 +39,7 @@
     <Input label="What is it for?" bind:value={purpose} maxlength={120} placeholder="e.g. Trip costs or next feed purchase" required error={errors.purpose} />
     <Input label="Date given or received" type="date" lang="en-GB" bind:value={date} required error={errors.date} />
     <Select label="Payment mode" bind:value={paymentModeId} options={modes} placeholder="Choose a payment mode" required error={errors.paymentModeId} />
-    {#if !modes.length}<p class="report-error" role="alert">No active payment mode. <a href="/admin?section=payments">Configure one in Admin.</a></p>{/if}
+    {#if !modes.length}<p class="report-error" role="alert">No active payment mode. <a href={resolve('/admin?section=payments')}>Configure one in Admin.</a></p>{/if}
     <details bind:open={noteOpen}><summary>Note (optional)</summary><Textarea label="Advance note" bind:value={notes} maxlength={500} error={errors.notes} /></details>
     {#if errors.record}<p class="report-error" role="alert" tabindex="-1">{errors.record}</p>{/if}
     <p class="report-hint">{direction === 'out' ? 'Done for now. Later, record spending here or use this balance when paying a supplier.' : 'This records money received in advance, separately from sales.'}</p>

@@ -10,10 +10,15 @@
     if (!open && dialog.open) dialog.close();
   });
   function close() { open = false; onclose(); }
+  function nativeClose() {
+    if (!open) return;
+    open = false;
+    onclose();
+  }
   function cancel(event) { if (busy) event.preventDefault(); else close(); }
 </script>
 
-<dialog class="app-modal" {@attach dialogMotion} bind:this={dialog} aria-labelledby={`${uid}-title`} aria-describedby={description ? `${uid}-description` : undefined} aria-busy={busy} onclose={close} oncancel={cancel}>
+<dialog class="app-modal" {@attach dialogMotion} bind:this={dialog} aria-labelledby={`${uid}-title`} aria-describedby={description ? `${uid}-description` : undefined} aria-busy={busy} onclose={nativeClose} oncancel={cancel}>
   <header><div><h2 id={`${uid}-title`}>{title}</h2>{#if description}<p id={`${uid}-description`}>{description}</p>{/if}</div><button type="button" class="icon-button dialog-close" aria-label="Close dialog" disabled={busy} onclick={close}><Icon name="X" size={18} /></button></header>
   <div class="content">{@render children?.()}</div>
   {#if footer}<footer>{@render footer()}</footer>{/if}

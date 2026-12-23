@@ -1,4 +1,5 @@
 <script>
+  import { resolve } from '$app/paths';
   import { onMount } from 'svelte';
   import '$lib/styles/global.css';
   import '$lib/styles/mobile.css';
@@ -26,11 +27,11 @@
   setAccount(account);
   $effect(() => {
     if (account.demoMode && security.ready && security.mobile && !security.eligible && !page.url.pathname.startsWith('/login')) {
-      void goto('/login', { replaceState: true });
+      void goto(resolve('/login'), { replaceState: true });
     }
     if (!account.demoMode && account.configured && account.ready) {
-      if ((!account.authenticated || account.recovering) && !page.url.pathname.startsWith('/login')) void goto('/login', { replaceState: true });
-      else if (account.authenticated && !account.recovering && farm.ready && !account.busy && page.url.pathname.startsWith('/login')) void goto('/attendance', { replaceState: true });
+      if ((!account.authenticated || account.recovering) && !page.url.pathname.startsWith('/login')) void goto(resolve('/login'), { replaceState: true });
+      else if (account.authenticated && !account.recovering && farm.ready && !account.busy && page.url.pathname.startsWith('/login')) void goto(resolve('/attendance'), { replaceState: true });
     }
   });
   onMount(() => {

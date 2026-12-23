@@ -1,4 +1,5 @@
 <script>
+  import { resolve } from '$app/paths';
   import { tick } from 'svelte';
   import Modal from '$lib/components/ui/Modal.svelte';
   import Input from '$lib/components/ui/Input.svelte';
@@ -51,7 +52,7 @@
     <Input label="Payment date" type="date" lang="en-GB" bind:value={date} required error={errors.date} />
     <div><Input label="Amount paid (₹)" type="number" inputmode="decimal" min="0.01" step="0.01" bind:value={amount} required placeholder="Enter a partial or full payment" error={errors.amount} /><button type="button" class="fleet-text-link" onclick={() => amount = summary.duePaise / 100}>Use known balance</button></div>
     <Select label="Payment mode" bind:value={paymentModeId} options={modes} required placeholder="Choose a payment mode" error={errors.paymentModeId} />
-    {#if !modes.length}<p class="fleet-error" role="alert">No active payment mode. <a href="/admin?section=payments">Configure one in Admin & settings.</a></p>{/if}
+    {#if !modes.length}<p class="fleet-error" role="alert">No active payment mode. <a href={resolve('/admin?section=payments')}>Configure one in Admin & settings.</a></p>{/if}
     <details bind:open={noteOpen}><summary>Payment note (optional)</summary><Textarea label="Payment note" bind:value={notes} maxlength={250} error={errors.notes} /></details>
     {#if errors.record}<p class="fleet-error" role="alert" tabindex="-1">{errors.record}</p>{/if}
     <p class="fleet-hint">Record the amount already paid to this driver.</p>

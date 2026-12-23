@@ -1,4 +1,5 @@
 <script>
+  import { resolve } from '$app/paths';
   import { onMount, tick } from 'svelte';
   import '$lib/styles/report.css';
   import Button from '$lib/components/ui/Button.svelte';
@@ -79,7 +80,7 @@
       <div class="register-boundary closing"><span>Closing balance · All entries for this day</span><strong>{formatPaise(register.closingPaise)}</strong></div>
       <div class="report-footer"><span role="status">Showing {rows.length} of {dayRows.length} transactions · Credits +{formatPaise(shown.inflowPaise)} · Debits −{formatPaise(shown.outflowPaise)}</span>{#if hasFilters}<button onclick={reset}>Reset filters</button>{/if}</div>
     </section>
-    <section class="outstanding" aria-labelledby="outstanding-heading"><div><h2 id="outstanding-heading">Outstanding as of {isDateKey(date) ? formatDate(date) : 'selected date'}</h2><p>Balances only · Excluded from cash flow.</p></div><a href="/sales"><span>Customer dues</span><strong>{formatPaise(outstanding.customerPaise)}</strong></a><a href="/purchases"><span>Vendor payables</span><strong>{formatPaise(outstanding.vendorPaise)}</strong></a></section>
+    <section class="outstanding" aria-labelledby="outstanding-heading"><div><h2 id="outstanding-heading">Outstanding as of {isDateKey(date) ? formatDate(date) : 'selected date'}</h2><p>Balances only · Excluded from cash flow.</p></div><a href={resolve('/sales')}><span>Customer dues</span><strong>{formatPaise(outstanding.customerPaise)}</strong></a><a href={resolve('/purchases')}><span>Vendor payables</span><strong>{formatPaise(outstanding.vendorPaise)}</strong></a></section>
   {:else}<AdvanceList bind:this={advanceList} ondetails={showAdvance} onexpense={recordExpense} />{/if}
 {/if}
 <TransactionDetails bind:this={transactionDetails} onadvance={showAdvance} onedit={editTransaction} onnotify={notify} />

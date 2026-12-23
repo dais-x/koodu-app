@@ -1,4 +1,5 @@
 <script>
+  import { resolve } from '$app/paths';
   import { goto } from '$app/navigation';
   import { tick } from 'svelte';
   import { getAccount } from '$lib/stores/account.svelte.js';
@@ -29,7 +30,7 @@
     if (!result.ok) { error = result.error; return; }
     password = ''; confirmation = '';
     if (effectiveMode === 'forgot' || result.confirmation) { notice = result.message; mode = 'signin'; }
-    else await goto('/attendance', { replaceState: true });
+    else await goto(resolve('/attendance'), { replaceState: true });
   }
 </script>
 

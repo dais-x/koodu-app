@@ -1,4 +1,5 @@
 <script>
+  import { resolve } from '$app/paths';
   import { flushSync, onMount, tick } from 'svelte';
   import '$lib/styles/employee-report.css';
   import Input from '$lib/components/ui/Input.svelte';
@@ -60,7 +61,7 @@
     </ResponsiveTable></div>
     <div class="employee-print-system-note"><div><strong>Computer-generated report</strong><p>Generated electronically by Admin. No handwritten signature required.</p></div><div class="employee-print-date"><span>Generated on</span><strong>{formatDate(printDate)}</strong></div></div>
     <div class="employee-report-footer"><span role="status">{rows.length} recorded {rows.length === 1 ? 'check-in' : 'check-ins'} · {employee.code}</span><span>Koodu · Dates DD/MM/YYYY</span></div>
-  {:else if !employee}<EmptyState title={demo.employees.length ? 'Choose an employee' : 'Add your first employee'} description="Select an employee to see their attendance and work history." />{#if !demo.employees.length}<a class="add-employee-link" href="/admin?section=employees">Add an employee in Admin</a>{/if}{/if}
+  {:else if !employee}<EmptyState title={demo.employees.length ? 'Choose an employee' : 'Add your first employee'} description="Select an employee to see their attendance and work history." />{#if !demo.employees.length}<a class="add-employee-link" href={resolve('/admin?section=employees')}>Add an employee in Admin</a>{/if}{/if}
 </section>
 
 <style>

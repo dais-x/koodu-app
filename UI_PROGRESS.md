@@ -1,9 +1,14 @@
 # Koodu UI progress
 
+> Historical log. See [README.md](README.md) for current setup, migration chain and
+> verification commands. Counts and deployment notes below describe the state at the time
+> of each entry.
+
 ## Current phase
 The user explicitly authorized Supabase database/auth integration and supplied their project
-URL/public keys. The existing Mumbai project is now named Koodu. Both database migrations
-are deployed and recorded; all 19 public tables use RLS. Real HTTP sign-in and business-data
+URL/public keys. The existing Mumbai project is now named Koodu. Database migrations are
+tracked in `supabase/migrations/`; all 19 public tables use RLS and are covered by PGlite
+tests. Real HTTP sign-in and business-data
 checks pass. Web/Android callbacks, email confirmation and minimum password length are configured.
 See `SUPABASE_SETUP.md` and the rewritten README. No service-role key is stored in the app.
 This later request supersedes the original frontend-only restriction for this work.

@@ -1,4 +1,5 @@
 <script>
+  import { resolve } from '$app/paths';
   import { setContext } from 'svelte';
   import { goto } from '$app/navigation';
   import { mobileLayoutKey, mobileFallback } from '$lib/navigation/layout.js';
@@ -44,9 +45,9 @@
     </header>
     {#if !account.demoMode && farm.message}<div class="workspace-message" role={farm.pending || farm.stale ? 'alert' : 'status'}>{farm.message}</div>{/if}
     {#if !account.demoMode && account.error}<div class="workspace-message" role="alert">{account.error}</div>{/if}
-    <main {@attach workspaceMotion(active)} id="main" tabindex="-1">{@render children?.()}<div class="scroll-end" aria-hidden="true"></div></main>
+    <main {@attach workspaceMotion(active)} id="main" tabindex="-1">{@render children?.()}</main>
     <div class="mobile-action-bar" aria-label="Page actions" bind:clientHeight={barHeight}>
-      <button class="mobile-primary-action" disabled={action?.disabled ?? false} onclick={() => action ? action.run() : goto(mobileFallback.href)}>{action?.label ?? mobileFallback.label}</button>
+      <button class="mobile-primary-action" disabled={action?.disabled ?? false} onclick={() => action ? action.run() : goto(resolve(mobileFallback.href))}>{action?.label ?? mobileFallback.label}</button>
     </div>
   </div>
 </div>
@@ -78,8 +79,7 @@
   .navigation-drawer { position: fixed; inset: 0 auto 0 0; margin: 0; width: min(310px, calc(100% - 32px)); height: 100dvh; max-height: 100dvh; border: 0; border-right: 1px solid var(--border); padding: max(24px, env(safe-area-inset-top)) 18px max(24px, env(safe-area-inset-bottom)); background: var(--drawer); }
   .drawer-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 30px; }
   .mobile-action-bar { display: none; }
-  .scroll-end { height: 1px; scroll-snap-align: end; }
-  @media print { .mobile-action-bar, .scroll-end { display: none !important; } }
+  @media print { .mobile-action-bar { display: none !important; } }
   @media (max-width: 1100px) { .app-shell { --sidebar-width: 220px; } main { padding: 28px 24px max(28px, env(safe-area-inset-bottom)); } .topbar { padding: env(safe-area-inset-top) max(24px, env(safe-area-inset-right)) 0 max(24px, env(safe-area-inset-left)); } }
   @media screen and (max-width: 900px) {
     .topbar { position: fixed; inset: 0 0 auto; z-index: 10; }

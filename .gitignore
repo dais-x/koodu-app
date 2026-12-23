@@ -2,8 +2,6 @@ node_modules/
 .svelte-kit/
 build/
 .npm-cache/
-test-results/
-playwright-report/
 .DS_Store
 .browser-profile*/
 build-native/

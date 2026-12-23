@@ -24,7 +24,7 @@ export function reportCases(FarmDemo) {
     assert.equal(day(state).outflowPaise, 50000); assert.equal(day(state).expensePaise, 20000);
     assert.equal(state.saveAdvanceExpense({ advanceId: advance.id, date, description: 'Too much', amount: 301 }).ok, false);
     assert.equal(state.saveCashAdvance({ ...newAdvance, id: advance.id, amount: 199 }).ok, false);
-    assert.equal(state.removeAdvanceExpense(spending.record.id), true);
+    assert.equal(state.removeAdvanceExpense(spending.record.id).ok, true);
     assert.equal(availableAdvances(state)[0].availablePaise, 50000);
   });
 
@@ -165,15 +165,15 @@ export function reportCases(FarmDemo) {
     assert.match(ledger.assessment.issues[0].issue, /no longer available/);
     assert.equal(ledger.assessment.usedAdvance.get('advance-01'), 0);
     assert.ok(ledger.transactions.every(row => row.cashOutPaise >= 0));
-    assert.equal(state.removeAdvanceMatch('advance-match-01'), true);
-    assert.equal(state.removeAdvanceMatch('advance-match-01'), false);
+    assert.equal(state.removeAdvanceMatch('advance-match-01').ok, true);
+    assert.equal(state.removeAdvanceMatch('advance-match-01').ok, false);
     assert.equal(buildLedger(state).assessment.issues.length, 0);
   });
 
   test('removing an advance cascades matches, retains source records and restores direct expense funding', () => {
     const state = seeded(); const before = day(state); const sources = JSON.stringify(sourceTransactions(state));
-    assert.equal(state.removeCashAdvance('advance-01'), true);
-    assert.equal(state.removeCashAdvance('advance-01'), false);
+    assert.equal(state.removeCashAdvance('advance-01').ok, true);
+    assert.equal(state.removeCashAdvance('advance-01').ok, false);
     assert.equal(state.advanceMatches.length, 0);
     assert.equal(JSON.stringify(sourceTransactions(state)), sources);
     const after = day(state);

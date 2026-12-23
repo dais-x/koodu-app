@@ -1,4 +1,5 @@
 <script>
+  import { resolve } from '$app/paths';
   import { tick } from 'svelte';
   import Modal from '$lib/components/ui/Modal.svelte';
   import Button from '$lib/components/ui/Button.svelte';
@@ -44,7 +45,7 @@
     {#if row.notes && row.source !== 'manual'}<section class="report-detail-section"><h3>Notes</h3><p class="report-notes">{row.notes}</p></section>{/if}
     <p class="report-hint source-note">Review or change this record in its source module.{#if row.source === 'fleet'} Trip payment modes were not captured in Fleet.{/if}</p>
   {:else}<p class="report-hint">This source transaction is no longer available.</p>{/if}
-  {#snippet footer()}{#if row?.source === 'manual'}<button class="report-remove-link" disabled={demo.canWrite === false || Boolean(demo.saving)} onclick={askRemove}>Remove</button>{/if}<Button disabled={Boolean(demo.saving)} variant="outline" onclick={() => open = false}>Close</Button>{#if directAdvance}<Button onclick={() => advance(directAdvance.id)}>View advance</Button>{/if}{#if row && ['manual', 'advance-expenses'].includes(row.source)}<Button disabled={demo.canWrite === false} onclick={edit}>{row.source === 'manual' ? 'Edit transaction' : 'Edit expense'}</Button>{:else if row && editHref}<a class="source-link" href={editHref}>Edit in {row.source === 'sales' ? 'Sales' : row.source === 'purchases' ? 'Purchases' : 'Fleet'}</a>{/if}{/snippet}
+  {#snippet footer()}{#if row?.source === 'manual'}<button class="report-remove-link" disabled={demo.canWrite === false || Boolean(demo.saving)} onclick={askRemove}>Remove</button>{/if}<Button disabled={Boolean(demo.saving)} variant="outline" onclick={() => open = false}>Close</Button>{#if directAdvance}<Button onclick={() => advance(directAdvance.id)}>View advance</Button>{/if}{#if row && ['manual', 'advance-expenses'].includes(row.source)}<Button disabled={demo.canWrite === false} onclick={edit}>{row.source === 'manual' ? 'Edit transaction' : 'Edit expense'}</Button>{:else if row && editHref}<a class="source-link" href={resolve(editHref)}>Edit in {row.source === 'sales' ? 'Sales' : row.source === 'purchases' ? 'Purchases' : 'Fleet'}</a>{/if}{/snippet}
 </Modal>
 
 <Modal busy={Boolean(demo.saving)} bind:open={confirmOpen} title="Remove this transaction?" description={row ? `${formatPaise(row.amountPaise)} · ${formatDate(row.date)} · ${row.party}` : 'Confirm removal'}>

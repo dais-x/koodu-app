@@ -1,4 +1,5 @@
 <script>
+  import { resolve } from '$app/paths';
   import { enterMotion } from '$lib/utils/motion.js';
   import { goto } from '$app/navigation';
   import Brand from '$lib/components/layout/Brand.svelte';
@@ -36,7 +37,7 @@
     try {
       await security.completeLogin();
       demo.demoSignedIn = true;
-      await goto('/admin');
+      await goto(resolve('/admin'));
     } catch { credentialError = 'Unable to finish signing in. Please try again.'; }
     finally { signingIn = false; }
   }
@@ -45,7 +46,7 @@
 <svelte:head><title>Sign in · Koodu</title><meta name="description" content="Sign in to your Koodu farm management workspace." /></svelte:head>
 
 <a class="skip-link" href="#login-main">Skip to login</a>
-<div class="login-page"><header class="login-header">{#if security.mobile && !security.eligible}<Brand />{:else}<a href="/" aria-label="Koodu home"><Brand /></a><a href="/" class="back-link">Back to workspace<Icon name="ArrowUpRight" size={15} /></a>{/if}</header>
+<div class="login-page"><header class="login-header">{#if security.mobile && !security.eligible}<Brand />{:else}<a href={resolve('/')} aria-label="Koodu home"><Brand /></a><a href={resolve('/')} class="back-link">Back to workspace<Icon name="ArrowUpRight" size={15} /></a>{/if}</header>
   <main {@attach enterMotion} id="login-main" class="login-main" tabindex="-1">
     {#if !account.demoMode}<AccountForm />{:else}<section class="login-form-area" aria-labelledby="login-title"><h1 id="login-title">Welcome back</h1><p class="login-subtitle">Sign in to your farm management workspace.</p>
       <form onsubmit={submit} novalidate><Input label="Username" bind:value={username} placeholder="Enter your username" autocomplete="username" required error={errors.username} maxlength={60} autocapitalize="none" spellcheck={false} /><Input label="Password" bind:value={password} type={showPassword ? 'text' : 'password'} placeholder="Enter your password" autocomplete="current-password" required error={errors.password} maxlength={100} /><Checkbox label="Show password" bind:checked={showPassword} />{#if credentialError}<p class="login-error" role="alert"><Icon name="CircleAlert" size={17} />{credentialError}</p>{/if}<Button type="submit" loading={signingIn}><Icon name="LogIn" size={16} />Sign in</Button></form>

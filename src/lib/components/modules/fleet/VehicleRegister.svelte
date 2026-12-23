@@ -1,4 +1,5 @@
 <script>
+  import { resolve } from '$app/paths';
   import Input from '$lib/components/ui/Input.svelte';
   import Select from '$lib/components/ui/Select.svelte';
   import Button from '$lib/components/ui/Button.svelte';
@@ -15,7 +16,7 @@
   let rows = $derived(demo.masters.vehicles.filter(vehicle => `${vehicle.registration} ${vehicle.name} ${driverName(vehicle.driverId)}`.toLowerCase().includes(query.toLowerCase().trim()) && (status === 'all' || vehicle.active === (status === 'active'))));
 </script>
 
-<section class="panel" aria-labelledby="fleet-vehicles-heading"><div class="panel-heading"><div><h2 id="fleet-vehicles-heading">Vehicle register</h2><p>Shared with Admin & settings. Trip assignments are stored separately.</p></div><a class="fleet-text-link" href="/admin?section=fleet">Manage vehicles</a></div>
+<section class="panel" aria-labelledby="fleet-vehicles-heading"><div class="panel-heading"><div><h2 id="fleet-vehicles-heading">Vehicle register</h2><p>Shared with Admin & settings. Trip assignments are stored separately.</p></div><a class="fleet-text-link" href={resolve('/admin?section=fleet')}>Manage vehicles</a></div>
   <div class="vehicle-filters"><Input label="Search vehicles or drivers" type="search" bind:value={query} placeholder="Registration, vehicle or driver…" /><Select label="Vehicle status" bind:value={status} options={statuses} /></div>
   <ResponsiveTable {rows} {columns} cardsOnTablet caption="Fleet vehicle records" emptyTitle="No matching vehicles" emptyDescription="Try another search or manage vehicles in Admin & settings.">
     {#snippet cellContent(vehicle, column)}

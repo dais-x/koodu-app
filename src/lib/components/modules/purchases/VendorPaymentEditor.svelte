@@ -1,4 +1,5 @@
 <script>
+  import { resolve } from '$app/paths';
   import { tick } from 'svelte';
   import Modal from '$lib/components/ui/Modal.svelte';
   import Input from '$lib/components/ui/Input.svelte';
@@ -55,7 +56,7 @@
     <div><Input label="Amount paid (₹)" type="number" inputmode="decimal" min="0.01" step="0.01" bind:value={amount} required placeholder="Partial or full payment" error={errors.amount} /><button type="button" class="purchase-text-button" onclick={() => amount = (balance?.duePaise ?? 0) / 100}>Use full payable</button></div>
     <Select label="Payment mode" bind:value={paymentModeId} options={modes} required placeholder="Choose a payment mode" error={errors.paymentModeId} />
     {#if !editingId}<AdvanceFunding {amount} {date} bind:advanceId bind:advanceAmount {errors} />{:else if linkedFunded > 0}<p class="purchase-hint">{formatPaise(linkedFunded)} of this payment is linked to an advance. Keep the date on or after the advance and the amount at least that high; adjust links from the advance details.</p>{/if}
-    {#if !modes.length}<p class="purchase-error" role="alert">No active payment mode. <a href="/admin?section=payments">Configure one in Admin.</a></p>{/if}
+    {#if !modes.length}<p class="purchase-error" role="alert">No active payment mode. <a href={resolve('/admin?section=payments')}>Configure one in Admin.</a></p>{/if}
     <details bind:open={noteOpen}><summary>Payment note (optional)</summary><Textarea label="Payment note" bind:value={notes} maxlength={250} error={errors.notes} /></details>
     {#if errors.record}<p class="purchase-error" role="alert" tabindex="-1">{errors.record}</p>{/if}
     <p class="purchase-hint">Record the amount already paid against this entry.</p>

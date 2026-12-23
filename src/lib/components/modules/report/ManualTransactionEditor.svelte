@@ -1,4 +1,5 @@
 <script>
+  import { resolve } from '$app/paths';
   import { tick } from 'svelte';
   import Modal from '$lib/components/ui/Modal.svelte';
   import Input from '$lib/components/ui/Input.svelte';
@@ -44,9 +45,9 @@
     <Input label="Amount (₹)" type="number" inputmode="decimal" min="0.01" step="0.01" bind:value={amount} required error={errors.amount} />
     <Input label="Date" type="date" lang="en-GB" bind:value={date} required error={errors.date} />
     <Select label="Person" bind:value={partyId} options={people} placeholder="Choose a person" required error={errors.partyId} />
-    {#if !people.length}<p class="report-hint">No active people. <a href="/admin?section=employees">Add a person in Admin.</a></p>{/if}
+    {#if !people.length}<p class="report-hint">No active people. <a href={resolve('/admin?section=employees')}>Add a person in Admin.</a></p>{/if}
     <Select label="Payment mode" bind:value={paymentModeId} options={modes} placeholder="Choose a payment mode" required error={errors.paymentModeId} />
-    {#if !modes.length}<p class="report-hint">No active payment mode. <a href="/admin?section=payments">Configure one in Admin.</a></p>{/if}
+    {#if !modes.length}<p class="report-hint">No active payment mode. <a href={resolve('/admin?section=payments')}>Configure one in Admin.</a></p>{/if}
     <Select label="Category (optional)" bind:value={categoryId} options={categories} error={errors.categoryId} />
     <Textarea label="Transaction text" bind:value={notes} maxlength={250} required placeholder="e.g. Feed money given for the week" error={errors.notes} />
     {#if errors.record}<p class="report-error" role="alert" tabindex="-1">{errors.record}</p>{/if}

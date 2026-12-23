@@ -1,4 +1,5 @@
 <script>
+  import { resolve } from '$app/paths';
   import { tick } from 'svelte';
   import Icon from '$lib/components/ui/Icon.svelte';
   import Input from '$lib/components/ui/Input.svelte';
@@ -58,7 +59,7 @@
     <Input label="Collection date" type="date" bind:value={date} min={sale?.date} lang="en-GB" required error={errors.date} />
     <div><Input label="Amount received (₹)" type="number" inputmode="decimal" min="0.01" step="0.01" bind:value={amount} required placeholder="Enter a partial or full payment" error={errors.amount} /><button type="button" class="full-balance" onclick={() => amount = maximumPaise / 100}>Use full balance</button></div>
     <Select label="Payment mode" bind:value={paymentModeId} {options} placeholder="Choose a payment mode" required error={errors.paymentModeId} />
-    {#if !options.length}<p class="sales-form-error" role="alert">No active payment modes. <a href="/admin">Configure a mode in Admin & settings.</a></p>{/if}
+    {#if !options.length}<p class="sales-form-error" role="alert">No active payment modes. <a href={resolve('/admin')}>Configure a mode in Admin & settings.</a></p>{/if}
     {#if errors.record}<p class="sales-form-error" role="alert" tabindex="-1">{errors.record}</p>{/if}
     <details bind:open={noteOpen}><summary>Collection note (optional)</summary><Textarea label="Collection note" bind:value={notes} maxlength={250} placeholder="A short reference for this collection…" error={errors.notes} /></details>
     <p class="sales-hint">Record only the amount received.</p>

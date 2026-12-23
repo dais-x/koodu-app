@@ -35,6 +35,13 @@ test('backend configuration accepts only public credentials and explicit demo mo
   assert.equal(backendConfiguration({ VITE_SUPABASE_URL: 'http://127.0.0.1:54321', VITE_SUPABASE_PUBLISHABLE_KEY: key }).configured, true);
   const anon = `eyJhbGciOiJIUzI1NiJ9.${btoa(JSON.stringify({role:'anon'}))}.signature`;
   assert.equal(backendConfiguration({ VITE_SUPABASE_URL: url, VITE_SUPABASE_ANON_KEY: anon }).configured, true);
+  const claims = { role: 'anon', pad: 'x' };
+  let encodedClaims = btoa(JSON.stringify(claims));
+  while (!encodedClaims.endsWith('=')) { claims.pad += 'x'; encodedClaims = btoa(JSON.stringify(claims)); }
+  const unpaddedAnon = `eyJhbGciOiJIUzI1NiJ9.${encodedClaims.replaceAll('=', '').replaceAll('+', '-').replaceAll('/', '_')}.signature`;
+  assert.equal(backendConfiguration({ VITE_SUPABASE_URL: url, VITE_SUPABASE_ANON_KEY: unpaddedAnon }).configured, true);
+  const unpaddedService = `eyJhbGciOiJIUzI1NiJ9.${btoa(JSON.stringify({role:'service_role', pad:'x'})).replaceAll('=', '')}.signature`;
+  assert.equal(backendConfiguration({ VITE_SUPABASE_URL: url, VITE_SUPABASE_ANON_KEY: unpaddedService }).configured, false);
   assert.throws(() => mapSnapshot({ farm: { id: 'x', revision: 0 } }), /Incomplete/);
 });
 

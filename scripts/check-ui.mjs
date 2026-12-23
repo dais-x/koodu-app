@@ -10,13 +10,24 @@ async function files(directory) {
 let count = 0;
 let modules = 0;
 let issues = 0;
+const reported = new Set();
+function reportWarnings(filename, warnings) {
+  for (const warning of warnings ?? []) {
+    const key = `${filename}:${warning.start?.line ?? 1}:${warning.code}:${warning.message}`;
+    if (reported.has(key)) continue;
+    reported.add(key);
+    console.error(`${filename}:${warning.start?.line ?? 1} [${warning.code}] ${warning.message}`);
+    issues++;
+  }
+}
 for (const filename of await files('src')) {
   if (filename.endsWith('.svelte.js')) {
     modules++;
     try {
       const source = await readFile(filename, 'utf8');
       for (const generate of ['client', 'server']) {
-        compileModule(source, { filename, generate });
+        const result = compileModule(source, { filename, generate });
+        reportWarnings(filename, result.warnings);
       }
     } catch (error) { console.error(`${filename}: ${error.message}`); issues++; }
     continue;
@@ -27,11 +38,7 @@ for (const filename of await files('src')) {
     const source = await readFile(filename, 'utf8');
     for (const generate of ['client', 'server']) {
       const result = compile(source, { filename, generate });
-      if (generate === 'server') continue;
-      for (const warning of result.warnings) {
-        console.error(`${filename}:${warning.start?.line ?? 1} [${warning.code}] ${warning.message}`);
-        issues++;
-      }
+      reportWarnings(filename, result.warnings);
     }
   } catch (error) {
     console.error(`${filename}: ${error.message}`);

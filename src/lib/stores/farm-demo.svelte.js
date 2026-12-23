@@ -12,6 +12,9 @@ import { validateCashAdvance, validateAdvanceMatch, validateAdvanceExpense, adva
 import { validateEmployee } from '$lib/utils/people.js';
 
 export class FarmDemo {
+  saving = false;
+  canWrite = true;
+  canManage = true;
   masters = $state(createMockMasters());
   demoSignedIn = $state(false);
   employees = $state(createMockEmployees());
@@ -109,11 +112,11 @@ export class FarmDemo {
 
   removeCashAdvance(id) {
     const index = this.cashAdvances.findIndex(advance => advance.id === id);
-    if (index < 0) return false;
+    if (index < 0) return { ok: false, error: 'This advance is no longer available.' };
     this.cashAdvances.splice(index, 1);
     this.advanceMatches = this.advanceMatches.filter(match => match.advanceId !== id);
     this.advanceExpenses = this.advanceExpenses.filter(expense => expense.advanceId !== id);
-    return true;
+    return { ok: true };
   }
 
   saveAdvanceMatch(draft) {
@@ -128,8 +131,8 @@ export class FarmDemo {
 
   removeAdvanceMatch(id) {
     const index = this.advanceMatches.findIndex(match => match.id === id);
-    if (index < 0) return false;
-    this.advanceMatches.splice(index, 1); return true;
+    if (index < 0) return { ok: false, error: 'This expense match is no longer available.' };
+    this.advanceMatches.splice(index, 1); return { ok: true };
   }
 
   saveAdvanceExpense(draft) {
@@ -144,8 +147,8 @@ export class FarmDemo {
 
   removeAdvanceExpense(id) {
     const index = this.advanceExpenses.findIndex(expense => expense.id === id);
-    if (index < 0) return false;
-    this.advanceExpenses.splice(index, 1); return true;
+    if (index < 0) return { ok: false, error: 'This expense is no longer available.' };
+    this.advanceExpenses.splice(index, 1); return { ok: true };
   }
 
   applyAdvanceFunding(draft, payment, amountPaise) {
@@ -160,6 +163,10 @@ export class FarmDemo {
   }
 
   savePurchase(draft) {
+    if (draft.id && draft.advanceId) {
+      const error = 'Choose advance funding when recording a new supplier payment.';
+      return { ok: false, errors: { record: error, advanceId: error } };
+    }
     const funding = advanceFunding(draft, this, draft.amountPaid);
     const errors = { ...validatePurchase(draft, { purchases: this.purchases, payments: this.vendorPayments, vendors: this.vendors, categories: this.masters.expenses, paymentModes: this.masters.payments }), ...funding.errors };
     if (Object.keys(errors).length) return { ok: false, errors };
@@ -198,8 +205,8 @@ export class FarmDemo {
 
   removeVendorPayment(id) {
     const index = this.vendorPayments.findIndex(payment => payment.id === id);
-    if (index < 0) return false;
-    this.vendorPayments.splice(index, 1); return true;
+    if (index < 0) return { ok: false, error: 'This payment is no longer available.' };
+    this.vendorPayments.splice(index, 1); return { ok: true };
   }
 
   initializeFleet(date) {
@@ -258,9 +265,9 @@ export class FarmDemo {
 
   removeDriverSalary(id) {
     const index = this.driverSalaryPayments.findIndex(payment => payment.id === id);
-    if (index < 0) return false;
+    if (index < 0) return { ok: false, error: 'This payment is no longer available.' };
     this.driverSalaryPayments.splice(index, 1);
-    return true;
+    return { ok: true };
   }
 
   initializeSales(date) {
@@ -304,9 +311,9 @@ export class FarmDemo {
 
   removeSalePayment(id) {
     const index = this.salePayments.findIndex(payment => payment.id === id);
-    if (index < 0) return false;
+    if (index < 0) return { ok: false, error: 'This collection is no longer available.' };
     this.salePayments.splice(index, 1);
-    return true;
+    return { ok: true };
   }
 
   initializeAttendance(date) {
@@ -331,22 +338,68 @@ export class FarmDemo {
 
   removeAttendance(id) {
     const index = this.attendance.findIndex(record => record.id === id);
-    if (index < 0) return false;
+    if (index < 0) return { ok: false, error: 'This check-in is no longer available.' };
     this.attendance.splice(index, 1);
-    return true;
+    return { ok: true };
   }
 
   saveMaster(collection, record) {
     const records = this.masters[collection];
-    const existing = records.find(item => item.id === record.id);
-    if (existing) Object.assign(existing, record);
-    else records.push({ ...record, id: crypto.randomUUID(), active: true });
+    if (!Array.isArray(records)) return { ok: false, error: 'Unknown reference list.' };
+    const clean = value => String(value ?? '').trim().replace(/\s+/g, ' ');
+    const existing = record.id ? records.find(item => item.id === record.id) : null;
+    if (record.id && !existing) return { ok: false, error: 'This record is no longer available.' };
+    if (collection === 'vehicles') {
+      const registration = clean(record.registration).toUpperCase();
+      if (!/^[A-Z0-9 -]{5,20}$/.test(registration)) {
+        return { ok: false, error: 'Use 5–20 letters, numbers, spaces or hyphens for the registration.' };
+      }
+      const canonical = value => value.replace(/[^A-Z0-9]/g, '');
+      if (records.some(item => item.id !== existing?.id && canonical(item.registration) === canonical(registration))) {
+        return { ok: false, error: 'This vehicle is already registered. Edit its existing record.' };
+      }
+      const name = clean(record.name);
+      if (name.length > 60) return { ok: false, error: 'Keep the vehicle label within 60 characters.' };
+      const driverId = record.driverId ?? '';
+      if (driverId && driverId !== existing?.driverId
+        && !this.masters.drivers.some(driver => driver.id === driverId && driver.active)) {
+        return { ok: false, error: 'Choose an active driver.' };
+      }
+      if (existing) {
+        Object.assign(existing, { registration, name, driverId });
+        return { ok: true, record: existing };
+      }
+      const saved = { id: crypto.randomUUID(), registration, name, driverId, active: true };
+      records.push(saved);
+      return { ok: true, record: saved };
+    }
+    const name = clean(record.name);
+    if (!name) return { ok: false, error: 'Enter a name.' };
+    if (name.length > 60) return { ok: false, error: 'Keep the name within 60 characters.' };
+    if (records.some(item => item.id !== existing?.id && item.name.trim().replace(/\s+/g, ' ').toLowerCase() === name.toLowerCase())) {
+      return { ok: false, error: 'This name already exists. Edit the existing record instead.' };
+    }
+    const description = String(record.description ?? '').trim();
+    if (description.length > 120) return { ok: false, error: 'Keep the description within 120 characters.' };
+    if (existing) {
+      Object.assign(existing, { name, description });
+      return { ok: true, record: existing };
+    }
+    const saved = { id: crypto.randomUUID(), name, description, active: true };
+    records.push(saved);
+    return { ok: true, record: saved };
   }
 
   toggleMaster(collection, id) {
-    const record = this.masters[collection].find(item => item.id === id);
-    if (!record) return;
+    const records = this.masters[collection];
+    if (!Array.isArray(records)) return { ok: false, error: 'Unknown reference list.' };
+    const record = records.find(item => item.id === id);
+    if (!record) return { ok: false, error: 'This record is no longer available.' };
+    if (collection === 'drivers' && record.active && this.assignedVehicles(record.id).length) {
+      return { ok: false, error: 'Reassign active vehicles before deactivating this driver.' };
+    }
     record.active = !record.active;
+    return { ok: true, record };
   }
 
   assignedVehicles(driverId) {

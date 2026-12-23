@@ -101,7 +101,7 @@ export class CloudFarm {
       await this.storage.setItem(this.journalKey(), JSON.stringify(envelope));
       if (generation !== this.generation) return this.failure('Your account changed. Please sign in again.');
       this.envelope = envelope;
-      const { userId, ...args } = envelope;
+      const { userId: _userId, ...args } = envelope;
       const { data, error } = await this.rpc('koodu_mutate', args);
       if (generation !== this.generation) return this.failure('Your account changed. Please sign in again.');
       if (error) {
@@ -122,7 +122,7 @@ export class CloudFarm {
       this.envelope = undefined; this.pending = false; this.stale = false;
       this.lastSaved = new Date().toISOString();
       return { ...data.result, record: mapRecord(data.result.record) };
-    } catch (error) {
+    } catch {
       if (generation === this.generation) {
         this.pending = Boolean(this.envelope);
         this.message = this.pending ? 'Unable to confirm the save. Close this form and confirm the pending save before continuing.' : 'This device could not save the request status. Check app storage and try again.';

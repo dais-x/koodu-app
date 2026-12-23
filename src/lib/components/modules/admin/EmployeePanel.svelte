@@ -1,4 +1,5 @@
 <script>
+  import { resolve } from '$app/paths';
   import { tick } from 'svelte';
   import Icon from '$lib/components/ui/Icon.svelte';
   import Button from '$lib/components/ui/Button.svelte';
@@ -42,7 +43,7 @@
       {:else}<div class="admin-row-actions"><button disabled={demo.canManage === false || Boolean(demo.saving)} onclick={() => edit(employee)} aria-label={`Edit ${personLabel(employee)}, ${employee.code}`}><Icon name="Pencil" size={13} />Edit</button><button disabled={demo.canManage === false || Boolean(demo.saving)} onclick={() => toggle(employee)} aria-label={`${employee.active ? 'Deactivate' : 'Activate'} ${personLabel(employee)}`}><Icon name="Power" size={13} />{employee.active ? 'Deactivate' : 'Activate'}</button></div>{/if}
     {/snippet}
   </ResponsiveTable>
-  <div class="admin-table-footer"><span role="status">Showing {rows.length} of {demo.employees.length} people</span>{#if query}<button onclick={() => query = ''}>Reset search</button>{:else}<a href="/attendance">Open attendance</a>{/if}</div>
+  <div class="admin-table-footer"><span role="status">Showing {rows.length} of {demo.employees.length} people</span>{#if query}<button onclick={() => query = ''}>Reset search</button>{:else}<a href={resolve('/attendance')}>Open attendance</a>{/if}</div>
 </section>
 
 <Modal busy={Boolean(demo.saving)} bind:open title={id ? 'Edit person' : 'Add person'} description={record?.code ?? 'New people are assigned a unique code when you save.'}>

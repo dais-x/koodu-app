@@ -1,4 +1,5 @@
 <script>
+  import { resolve } from '$app/paths';
   import { tick } from 'svelte';
   import Input from '$lib/components/ui/Input.svelte';
   import Select from '$lib/components/ui/Select.svelte';
@@ -66,7 +67,7 @@
     <Input label="Trip date" type="date" lang="en-GB" bind:value={date} required error={errors.date} />
     <Select label="Vehicle" bind:value={vehicleId} options={vehicles} placeholder="Choose a vehicle" required error={errors.vehicleId} onchange={chooseVehicle} />
     <Select label="Driver" bind:value={driverId} options={drivers} placeholder="Choose the driver for this trip" required error={errors.driverId} />
-    {#if !vehicles.length || !drivers.length}<p class="fleet-error" role="alert">Active vehicles and drivers are needed. <a href="/admin?section=fleet">Manage them in Admin & settings.</a></p>{/if}
+    {#if !vehicles.length || !drivers.length}<p class="fleet-error" role="alert">Active vehicles and drivers are needed. <a href={resolve('/admin?section=fleet')}>Manage them in Admin & settings.</a></p>{/if}
     <Input label="Destination" bind:value={destination} placeholder="e.g. Aluva feed supplier" required maxlength={120} error={errors.destination} />
     <div class="fleet-form-section"><h3>Trip expenses</h3><div class="fleet-form-pair">{#each tripExpenseTypes as type (type.key)}<Input label={`${type.label} (₹)`} type="number" inputmode="decimal" min="0" step="0.01" bind:value={costs[type.key]} error={errors[type.key]} />{/each}</div>{#if Number(costs.other) > 0}<Input label="Other expense note (optional)" bind:value={otherNote} maxlength={120} placeholder="e.g. Loading and handling" error={errors.otherNote} />{/if}<div class="fleet-total"><span>Total trip expenses</span><strong>{expenseTotal === null ? '—' : formatPaise(expenseTotal)}</strong></div><p class="fleet-hint">Leave unused expenses at zero. Expenses use the trip date; driver salary is tracked separately.</p></div>
     <div class="fleet-form-section"><h3>Driver pay</h3><Input label="Agreed pay for this trip (₹, optional)" type="number" inputmode="decimal" min="0" step="0.01" bind:value={salary} placeholder="Leave blank if not agreed yet" error={errors.salary} hint="Enter the agreed amount manually. No salary formula is applied." /></div>

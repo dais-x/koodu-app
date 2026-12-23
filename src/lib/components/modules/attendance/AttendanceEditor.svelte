@@ -1,4 +1,5 @@
 <script>
+  import { resolve } from '$app/paths';
   import { tick } from 'svelte';
   import Icon from '$lib/components/ui/Icon.svelte';
   import Button from '$lib/components/ui/Button.svelte';
@@ -56,7 +57,7 @@
   <form id={`${uid}-form`} onsubmit={save} class="attendance-form" novalidate>
     <Select label="Employee" bind:value={employeeId} options={employeeOptions} placeholder="Choose an employee" required disabled={Boolean(editingId)} error={errors.employeeId} />
     <Select label="Primary task type" bind:value={taskId} options={taskOptions} placeholder="Choose the main task for this day" required error={errors.taskId} />
-    {#if !taskOptions.length}<p class="form-message" role="alert">No active task types are available. <a href="/admin">Add or activate a task type in Admin & settings.</a></p>{/if}
+    {#if !taskOptions.length}<p class="form-message" role="alert">No active task types are available. <a href={resolve('/admin')}>Add or activate a task type in Admin & settings.</a></p>{/if}
     <Textarea label="Work accomplished (optional)" bind:value={notes} maxlength={500} placeholder="Briefly describe the work completed…" hint="You can add or update these notes later. Up to 500 characters." error={errors.notes} />
     {#if errors.date || errors.record}<p class="form-message" role="alert">{errors.date || errors.record}</p>{/if}
     <p class="form-hint">One check-in per employee per date. A primary task is required.</p>

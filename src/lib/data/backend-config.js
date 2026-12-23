@@ -11,8 +11,9 @@ export function backendConfiguration(environment = {}) {
     if (url.includes('your-project') || key.includes('replace_with')) throw new Error();
     let publicKey = key.startsWith('sb_publishable_') && key.length > 24;
     if (key.startsWith('eyJ')) {
-      const payload = key.split('.')[1];
-      const claims = JSON.parse(atob(payload.replaceAll('-', '+').replaceAll('_', '/')));
+      const payload = (key.split('.')[1] ?? '').replaceAll('-', '+').replaceAll('_', '/');
+      const padded = payload.padEnd(Math.ceil(payload.length / 4) * 4, '=');
+      const claims = JSON.parse(atob(padded));
       publicKey = claims.role === 'anon';
     }
     if (!publicKey) throw new Error();

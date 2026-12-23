@@ -56,7 +56,7 @@
 <Modal busy={Boolean(demo.saving)} bind:open title={sale ? `${sale.code} · Sale details` : 'Sale details'} description={customer?.name ?? 'Customer sale record'}>
   {#if sale && balance}
     <div class="detail-status"><PaymentStatus status={balance.status} pigIcon /><span>{formatDate(sale.date)}</span></div>
-    {#if customer}<p class="customer-contact">{customer.contact || 'No contact details'}{' · '}<button class="customer-edit-link" onclick={openCustomer}>Edit customer</button></p>{/if}
+    {#if customer}<p class="customer-contact">{customer.contact || 'No contact details'} · <button class="customer-edit-link" onclick={openCustomer}>Edit customer</button></p>{/if}
     <dl class="weight-details"><div><dt>Total weight</dt><dd>{formatWeight(sale.weightKg)}</dd></div><div><dt>Price per kg</dt><dd>{formatPaise(sale.ratePaise)}</dd></div></dl>
     <div class="sales-calculation"><div><span>Sale total</span><strong>{formatPaise(sale.totalPaise)}</strong></div><div><span>Amount received</span><strong>{formatPaise(balance.receivedPaise)}</strong></div><div class="balance"><span>Outstanding balance</span><strong>{formatPaise(balance.duePaise)}</strong></div></div>
     {#if sale.notes}<div class="sale-note"><h3>Sale note</h3><p>{sale.notes}</p></div>{/if}
