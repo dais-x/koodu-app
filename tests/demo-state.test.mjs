@@ -68,7 +68,7 @@ test('employee report summaries distinguish missing notes and recompute after ed
   demo.saveAttendance({ ...original, notes: 'Repaired the gate.' });
   demo.saveEmployee({ id: 'employee-03', name: 'Updated employee name' });
   demo.saveMaster('tasks', { id: 'task-welding', name: 'Gate repairs' });
-  assert.equal(report()[0].employeeName, 'Updated employee name');
+  assert.equal(report()[0].employeeName, 'EH.Updated employee name');
   assert.equal(report()[0].taskName, 'Gate repairs');
   assert.equal(employeeWorkSummary(report()).daysWithNotes, 1);
   demo.removeAttendance(original.id);

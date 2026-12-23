@@ -5,7 +5,7 @@
   import Select from '$lib/components/ui/Select.svelte';
   import Button from '$lib/components/ui/Button.svelte';
   import { getFarmDemo } from '$lib/stores/context.js';
-  import { sourceTransactions, assessAdvanceMatches } from '$lib/utils/report.js';
+  import { sourceTransactions, assessAdvanceMatches, advanceMatchSources } from '$lib/utils/report.js';
   import { formatDate, formatPaise } from '$lib/utils/format.js';
   let { onnotify = () => {}, ondone = () => {} } = $props();
   const demo = getFarmDemo(); const uid = $props.id();
@@ -15,7 +15,7 @@
   let transactions = $derived(sourceTransactions(demo));
   let assessment = $derived(assessAdvanceMatches(demo, transactions, id));
   let available = $derived(Math.max(0, (advance?.amountPaise ?? 0) - (assessment.usedAdvance.get(advanceId) ?? 0)));
-  let eligible = $derived(transactions.filter(row => row.kind === 'expense' && row.date >= (advance?.date ?? '')
+  let eligible = $derived(transactions.filter(row => row.kind === 'expense' && advanceMatchSources.includes(row.source) && row.date >= (advance?.date ?? '')
     && (row.id === transactionId || (!demo.advanceMatches.some(match => match.id !== id && match.advanceId === advanceId && match.transactionId === row.id) && row.amountPaise > (assessment.usedExpense.get(row.id) ?? 0)))));
   let options = $derived(eligible.filter(row => row.id === transactionId || `${row.reference} ${row.title} ${row.party}`.toLowerCase().includes(query.trim().toLowerCase()))
     .sort((a, b) => b.date.localeCompare(a.date)).map(row => ({ value: row.id, label: `${formatDate(row.date)} · ${row.reference} · ${row.title} · ${formatPaise(row.amountPaise - (assessment.usedExpense.get(row.id) ?? 0))} available` })));

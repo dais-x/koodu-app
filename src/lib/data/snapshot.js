@@ -15,8 +15,8 @@ export function emptyFarm() {
   return {
     masters: { tasks: [], payments: [], expenses: [], drivers: [], vehicles: [] },
     employees: [], attendance: [], customers: [], sales: [], salePayments: [],
-    trips: [], tripExpenses: [], driverSalaryPayments: [], vendors: [], purchases: [],
-    vendorPayments: [], cashAdvances: [], advanceMatches: [], advanceExpenses: []
+    trips: [], tripExpenses: [], driverSalaryPayments: [],     vendors: [], purchases: [],
+    vendorPayments: [], manualTransactions: [], cashAdvances: [], advanceMatches: [], advanceExpenses: []
   };
 }
 
@@ -38,6 +38,7 @@ export function mapSnapshot(raw) {
     vendorPayments: transactions.filter(row => row.source === 'purchases'),
     driverSalaryPayments: transactions.filter(row => row.source === 'salary'),
     tripExpenses: transactions.filter(row => row.source === 'fleet').map(row => ({ ...row, kind: row.expenseKind })),
+    manualTransactions: transactions.filter(row => row.source === 'manual'),
     cashAdvances: list('cash_advances'),
     advanceExpenses: list('advance_expenses').map(row => ({ ...row, categoryId: row.categoryId ?? '' })),
     advanceMatches: list('advance_matches').map(row => ({ ...row, transactionId: row.transactionRef })),

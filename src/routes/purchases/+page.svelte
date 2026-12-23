@@ -35,6 +35,10 @@
     demo.initializePurchases(localDateKey()); ready = true;
     const advance = page.url.searchParams.get('advance');
     if (advance && demo.cashAdvances.some(item => item.id === advance && item.direction === 'out')) void tick().then(() => editor.show('', false, advance));
+    const payment = page.url.searchParams.get('payment');
+    if (payment) { const record = demo.vendorPayments.find(item => item.id === payment); if (record) void tick().then(() => paymentEditor.show(record.purchaseId, record.id)); }
+    const purchase = page.url.searchParams.get('purchase');
+    if (purchase) void tick().then(() => editor.show(purchase));
   });
   let notificationSequence = $state(0);
   let savedNotice = '';
@@ -44,6 +48,7 @@
   function editEntry(id) { editor.show(id); }
   function repeatEntry(id) { editor.show(id, true); }
   function pay(id) { paymentEditor.show(id); }
+  function editPayment(purchaseId, paymentId) { paymentEditor.show(purchaseId, paymentId); }
   function reset() { from = ''; to = ''; query = ''; vendorId = 'all'; kind = 'all'; status = 'all'; }
   function vendorEntries(id, outstanding) { reset(); vendorId = id; status = outstanding ? 'outstanding' : 'all'; moreFilters = true; view = 'history'; }
 </script>
@@ -65,7 +70,7 @@
   </section>{:else}<VendorPayables onrecords={vendorEntries} />{/if}
 {/if}
 <PurchaseEditor bind:this={editor} onnotify={deferNotice} onsaved={id => details.show(id, true, savedNotice)} />
-<PurchaseDetails bind:this={details} onedit={editEntry} onpay={pay} onrepeat={repeatEntry} onnotify={notify} />
+<PurchaseDetails bind:this={details} onedit={editEntry} onpay={pay} onrepeat={repeatEntry} oneditpayment={editPayment} onnotify={notify} />
 <VendorPaymentEditor bind:this={paymentEditor} onnotify={deferNotice} onsaved={id => details.show(id, true, savedNotice)} />
 <Toast sequence={notificationSequence} {message} {tone} ondismiss={() => message = ''} />
 

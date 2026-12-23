@@ -1,5 +1,6 @@
 <script>
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
+  import { page } from '$app/state';
   import '$lib/styles/sales.css';
   import Icon from '$lib/components/ui/Icon.svelte';
   import Button from '$lib/components/ui/Button.svelte';
@@ -31,7 +32,13 @@
   let rows = $derived(filterSales({ sales: demo.sales, payments: demo.salePayments, customers: demo.customers, from, to, query, status }));
   let summary = $derived(summarizeSales(rows));
 
-  onMount(() => { demo.initializeSales(localDateKey()); ready = true; });
+  onMount(() => {
+    demo.initializeSales(localDateKey()); ready = true;
+    const collection = page.url.searchParams.get('collection');
+    if (collection) { const payment = demo.salePayments.find(item => item.id === collection); if (payment) void tick().then(() => collector.show(payment.saleId, payment.id)); }
+    const sale = page.url.searchParams.get('sale');
+    if (sale) void tick().then(() => editor.show(sale));
+  });
   let notificationSequence = $state(0);
   let savedNotice = '';
   function deferNotice(text, type = 'success') { if (type === 'error' || text.includes('already paid')) notify(text, type); else savedNotice = text; }
@@ -39,6 +46,7 @@
   function showDetails(id) { details.show(id); }
   function editSale(id) { editor.show(id); }
   function collect(id) { collector.show(id); }
+  function editPayment(saleId, paymentId) { collector.show(saleId, paymentId); }
   function reset() { from = ''; to = ''; query = ''; status = 'all'; }
 </script>
 
@@ -60,7 +68,7 @@
 
 <SaleEditor bind:this={editor} onnotify={deferNotice} onsaved={id => details.show(id, true, savedNotice)} />
 <CollectionEditor bind:this={collector} onnotify={deferNotice} onsaved={id => details.show(id, true, savedNotice)} />
-<SaleDetails bind:this={details} onedit={editSale} oncollect={collect} onnotify={notify} />
+<SaleDetails bind:this={details} onedit={editSale} oncollect={collect} oneditpayment={editPayment} onnotify={notify} />
 <Toast sequence={notificationSequence} {message} {tone} ondismiss={() => message = ''} />
 
 <style>

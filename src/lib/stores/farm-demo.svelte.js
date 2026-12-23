@@ -2,13 +2,14 @@ import { createMockMasters } from '$lib/mock/admin.js';
 import { createMockEmployees, createMockAttendance } from '$lib/mock/attendance.js';
 import { isDateKey, validateAttendance } from '$lib/utils/attendance.js';
 import { createMockCustomers, createMockSales } from '$lib/mock/sales.js';
-import { toHundredths, saleTotalPaise, validateSale, validateCollection } from '$lib/utils/sales.js';
+import { toHundredths, saleTotalPaise, validateSale, validateCollection, validateCustomer } from '$lib/utils/sales.js';
 import { createMockFleet } from '$lib/mock/fleet.js';
 import { tripExpenseTypes, driverPaySummary, validateTrip, validateSalaryPayment } from '$lib/utils/fleet.js';
 import { createMockVendors, createMockPurchases } from '$lib/mock/purchases.js';
-import { validatePurchase, validateVendorPayment } from '$lib/utils/purchases.js';
+import { validatePurchase, validateVendorPayment, validateVendor } from '$lib/utils/purchases.js';
 import { createMockReportAdvance } from '$lib/mock/report.js';
-import { validateCashAdvance, validateAdvanceMatch, validateAdvanceExpense, advanceFunding } from '$lib/utils/report.js';
+import { validateCashAdvance, validateAdvanceMatch, validateAdvanceExpense, advanceFunding, validateManualTransaction } from '$lib/utils/report.js';
+import { validateEmployee } from '$lib/utils/people.js';
 
 export class FarmDemo {
   masters = $state(createMockMasters());
@@ -29,6 +30,7 @@ export class FarmDemo {
   vendors = $state(createMockVendors());
   purchases = $state([]);
   vendorPayments = $state([]);
+  manualTransactions = $state([]);
   purchasesInitialized = $state(false);
   nextPurchaseNumber = 7;
   cashAdvances = $state([]);
@@ -38,20 +40,52 @@ export class FarmDemo {
   nextAdvanceNumber = 2;
 
   saveEmployee(draft) {
-    const errors = {};
-    const previous = draft.id ? this.employees.find(employee => employee.id === draft.id) : null;
-    const name = typeof draft.name === 'string' ? draft.name.trim().replace(/\s+/g, ' ') : '';
-    if (draft.id && !previous) errors.record = 'This employee is no longer available.';
-    if (!name) errors.name = 'Enter the employee’s name.';
-    else if (name.length > 80) errors.name = 'Keep the name within 80 characters.';
+    const { errors, values } = validateEmployee(draft, this.employees);
     if (Object.keys(errors).length) return { ok: false, errors };
-    if (previous) { previous.name = name; return { ok: true, record: previous }; }
+    const previous = draft.id ? this.employees.find(employee => employee.id === draft.id) : null;
+    if (previous) { Object.assign(previous, values); return { ok: true, record: previous }; }
     const codes = new Set(this.employees.map(employee => employee.code));
     let number = 1;
     while (codes.has(`EMP-${String(number).padStart(3, '0')}`)) number++;
-    const record = { id: crypto.randomUUID(), code: `EMP-${String(number).padStart(3, '0')}`, name, active: true };
+    const record = { ...values, id: crypto.randomUUID(), code: `EMP-${String(number).padStart(3, '0')}` };
     this.employees.push(record);
     return { ok: true, record };
+  }
+
+  saveCustomer(draft) {
+    const errors = validateCustomer(draft, { customers: this.customers });
+    if (Object.keys(errors).length) return { ok: false, errors };
+    const record = this.customers.find(customer => customer.id === draft.id);
+    record.name = draft.name.trim().replace(/\s+/g, ' ');
+    record.contact = (draft.contact ?? '').trim();
+    return { ok: true, record };
+  }
+
+  saveVendor(draft) {
+    const errors = validateVendor(draft, { vendors: this.vendors });
+    if (Object.keys(errors).length) return { ok: false, errors };
+    const record = this.vendors.find(vendor => vendor.id === draft.id);
+    record.name = draft.name.trim().replace(/\s+/g, ' ');
+    record.contact = (draft.contact ?? '').trim();
+    return { ok: true, record };
+  }
+
+  saveManualTransaction(draft) {
+    const errors = validateManualTransaction(draft, this);
+    if (Object.keys(errors).length) return { ok: false, errors };
+    const values = { date: draft.date, direction: draft.direction, partyId: draft.partyId, categoryId: draft.categoryId || '', paymentModeId: draft.paymentModeId, amountPaise: toHundredths(draft.amount), notes: draft.notes.trim() };
+    const previous = draft.id ? this.manualTransactions.find(row => row.id === draft.id) : null;
+    if (previous) { Object.assign(previous, values); return { ok: true, record: previous }; }
+    const record = { ...values, id: crypto.randomUUID(), source: 'manual' };
+    this.manualTransactions.push(record);
+    return { ok: true, record };
+  }
+
+  removeManualTransaction(id) {
+    const index = this.manualTransactions.findIndex(row => row.id === id);
+    if (index < 0) return { ok: false, error: 'This transaction is no longer available.' };
+    this.manualTransactions.splice(index, 1);
+    return { ok: true };
   }
 
   initializeReport(date) {
@@ -149,8 +183,13 @@ export class FarmDemo {
 
   recordVendorPayment(draft) {
     const funding = advanceFunding(draft, this, draft.amount);
-    const errors = { ...validateVendorPayment(draft, { purchases: this.purchases, payments: this.vendorPayments, paymentModes: this.masters.payments }), ...funding.errors };
+    const errors = { ...validateVendorPayment(draft, { purchases: this.purchases, payments: this.vendorPayments, paymentModes: this.masters.payments, advanceMatches: this.advanceMatches, cashAdvances: this.cashAdvances }), ...(draft.id ? {} : funding.errors) };
     if (Object.keys(errors).length) return { ok: false, errors };
+    const previous = draft.id ? this.vendorPayments.find(payment => payment.id === draft.id) : null;
+    if (previous) {
+      Object.assign(previous, { date: draft.date, amountPaise: toHundredths(draft.amount), paymentModeId: draft.paymentModeId, notes: (draft.notes ?? '').trim() });
+      return { ok: true, record: previous };
+    }
     const record = { id: crypto.randomUUID(), purchaseId: draft.purchaseId, date: draft.date, amountPaise: toHundredths(draft.amount), paymentModeId: draft.paymentModeId, notes: (draft.notes ?? '').trim() };
     this.vendorPayments.push(record);
     this.applyAdvanceFunding(draft, record, funding.amountPaise);
@@ -207,6 +246,11 @@ export class FarmDemo {
   recordDriverSalary(draft) {
     const errors = validateSalaryPayment(draft, { drivers: this.masters.drivers, trips: this.trips, payments: this.driverSalaryPayments, paymentModes: this.masters.payments });
     if (Object.keys(errors).length) return { ok: false, errors };
+    const previous = draft.id ? this.driverSalaryPayments.find(payment => payment.id === draft.id) : null;
+    if (previous) {
+      Object.assign(previous, { date: draft.date, amountPaise: toHundredths(draft.amount), paymentModeId: draft.paymentModeId, notes: (draft.notes ?? '').trim() });
+      return { ok: true, record: previous };
+    }
     const record = { id: crypto.randomUUID(), driverId: draft.driverId, date: draft.date, amountPaise: toHundredths(draft.amount), paymentModeId: draft.paymentModeId, notes: (draft.notes ?? '').trim() };
     this.driverSalaryPayments.push(record);
     return { ok: true, record };
@@ -248,6 +292,11 @@ export class FarmDemo {
   recordSalePayment(draft) {
     const errors = validateCollection(draft, { sales: this.sales, payments: this.salePayments, paymentModes: this.masters.payments });
     if (Object.keys(errors).length) return { ok: false, errors };
+    const previous = draft.id ? this.salePayments.find(payment => payment.id === draft.id) : null;
+    if (previous) {
+      Object.assign(previous, { date: draft.date, amountPaise: toHundredths(draft.amount), paymentModeId: draft.paymentModeId, notes: (draft.notes ?? '').trim() });
+      return { ok: true, record: previous };
+    }
     const record = { id: crypto.randomUUID(), saleId: draft.saleId, date: draft.date, amountPaise: toHundredths(draft.amount), paymentModeId: draft.paymentModeId, notes: (draft.notes ?? '').trim() };
     this.salePayments.push(record);
     return { ok: true, record };

@@ -101,6 +101,31 @@ test('cloud store executes the real migration through an RPC-shaped PostgreSQL t
       assert.equal(buildLedger(farm).transactions.reduce((n, row) => n + row.cashInPaise, 0), 30000);
     });
 
+    await t.test('people tags, manual transactions and in-place edits round-trip through the real RPC', async () => {
+      const { farm } = await open();
+      const person = await farm.saveEmployee({ name: 'Hari', tags: 'e', details: 'Staff member' });
+      assert.equal(person.ok, true); assert.equal(person.record.tags, 'E');
+      const manual = await farm.saveManualTransaction({ date: '2026-11-20', direction: 'in', partyId: person.record.id, amount: '5000', paymentModeId: 'pay-cash', notes: 'Feed money received' });
+      assert.equal(manual.ok, true); assert.equal(manual.record.source, 'manual');
+      assert.equal(farm.manualTransactions.length, 1); assert.equal(farm.manualTransactions[0].partyId, person.record.id);
+      const manualRow = buildLedger(farm).transactions.find(row => row.id === `manual:${manual.record.id}`);
+      assert.equal(manualRow.party, 'E.Hari'); assert.equal(manualRow.cashInPaise, 500000); assert.equal(manualRow.kind, 'income');
+      const updatedManual = await farm.saveManualTransaction({ id: manual.record.id, date: '2026-11-21', direction: 'out', partyId: person.record.id, amount: '1200', paymentModeId: 'pay-gpay', categoryId: 'expense-fuel', notes: 'Feed purchase paid' });
+      assert.equal(updatedManual.ok, true); assert.equal(updatedManual.record.id, manual.record.id); assert.equal(updatedManual.record.direction, 'out');
+      assert.equal(buildLedger(farm).transactions.find(row => row.id === `manual:${manual.record.id}`).cashOutPaise, 120000);
+      assert.equal((await farm.removeManualTransaction(manual.record.id)).ok, true);
+      assert.equal(farm.manualTransactions.length, 0);
+
+      const savedSale = await farm.saveSale(sale);
+      assert.equal(savedSale.ok, true);
+      const renamed = await farm.saveCustomer({ id: savedSale.record.customerId, name: 'Renamed customer', contact: 'New contact' });
+      assert.equal(renamed.ok, true); assert.equal(farm.customers.find(customer => customer.id === savedSale.record.customerId).name, 'Renamed customer');
+      const collection = farm.salePayments.find(payment => payment.saleId === savedSale.record.id);
+      const edited = await farm.recordSalePayment({ id: collection.id, saleId: savedSale.record.id, date: sale.date, amount: '200', paymentModeId: 'pay-cash', notes: 'Edited collection' });
+      assert.equal(edited.ok, true); assert.equal(edited.record.id, collection.id);
+      assert.equal(farm.salePayments.find(payment => payment.id === collection.id).amountPaise, 20000);
+    });
+
     await t.test('lost response retains a durable request and confirmation never duplicates a sale or receipt', async () => {
       const { farm, client, disk } = await open(); client.loseNext = true;
       assert.equal((await farm.saveSale(sale)).ok, false);

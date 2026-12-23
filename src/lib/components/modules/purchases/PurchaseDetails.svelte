@@ -3,6 +3,7 @@
   import Modal from '$lib/components/ui/Modal.svelte';
   import Button from '$lib/components/ui/Button.svelte';
   import Icon from '$lib/components/ui/Icon.svelte';
+  import Input from '$lib/components/ui/Input.svelte';
   import Badge from '$lib/components/ui/Badge.svelte';
   import EmptyState from '$lib/components/ui/EmptyState.svelte';
   import PaymentStatus from '$lib/components/modules/sales/PaymentStatus.svelte';
@@ -10,10 +11,12 @@
   import { purchaseBalance, purchaseTypeName } from '$lib/utils/purchases.js';
   import { assessAdvanceMatches } from '$lib/utils/report.js';
   import { formatDate, formatPaise } from '$lib/utils/format.js';
-  let { onedit = () => {}, onpay = () => {}, onrepeat = () => {}, onnotify = () => {} } = $props();
+  let { onedit = () => {}, onpay = () => {}, onrepeat = () => {}, oneditpayment = () => {}, onnotify = () => {} } = $props();
   const demo = getFarmDemo();
+  const uid = $props.id();
   let removeError = $state('');
   let open = $state(false); let confirmOpen = $state(false); let purchaseId = $state(''); let pendingId = $state('');
+  let vendorOpen = $state(false); let vendorName = $state(''); let vendorContact = $state(''); let vendorErrors = $state({});
   let record = $derived(demo.purchases.find(item => item.id === purchaseId));
   let vendor = $derived(demo.vendors.find(item => item.id === record?.vendorId));
   let balance = $derived(record ? purchaseBalance(record, demo.vendorPayments) : null);
@@ -29,6 +32,15 @@
   async function edit() { const id = purchaseId; open = false; await tick(); onedit(id); }
   async function pay() { const id = purchaseId; open = false; await tick(); onpay(id); }
   async function repeat() { const id = purchaseId; open = false; await tick(); onrepeat(id); }
+  async function editPayment(id) { const current = purchaseId; open = false; await tick(); oneditpayment(current, id); }
+  function openVendor() { if (!vendor) return; vendorName = vendor.name; vendorContact = vendor.contact ?? ''; vendorErrors = {}; vendorOpen = true; }
+  async function saveVendor(event) {
+    event.preventDefault();
+    if (!vendor) return;
+    const result = await demo.saveVendor({ id: vendor.id, name: vendorName, contact: vendorContact });
+    if (!result.ok) { vendorErrors = result.errors; return; }
+    vendorOpen = false; onnotify('Vendor details updated.');
+  }
   async function requestRemove(id) { removeError = ''; pendingId = id; open = false; await tick(); confirmOpen = true; }
   function restore() { pendingId = ''; if (record) open = true; }
   async function removePayment() { const removed = await demo.removeVendorPayment(pendingId); if (removed?.ok === false) { removeError = removed.error; return; } confirmOpen = false; onnotify(removed ? 'Payment removed. Vendor payable updated.' : 'This payment is no longer available.', removed ? 'success' : 'error'); }
@@ -38,12 +50,12 @@
   {#if record && balance}
     <div class="detail-status"><PaymentStatus status={balance.status} pigIcon /><span>{formatDate(record.date)}</span></div>
     <h3 class="item-name">{record.item}</h3><p class="purchase-hint">{purchaseTypeName(record.kind)}{#if record.kind === 'operating'} · {categoryName(record.categoryId)}{/if}</p>
-    {#if vendor?.contact}<p class="purchase-hint contact">{vendor.contact}</p>{/if}
+    {#if vendor}<p class="purchase-hint contact">{vendor.contact || 'No contact details'}{' · '}<button class="vendor-edit-link" onclick={openVendor}>Edit vendor</button></p>{/if}
     {#if record.recurring}<div class="recurring"><Badge>Recurring expense</Badge><p class="purchase-hint">This record covers one occurrence. No future charges are generated.</p><button class="purchase-text-button" onclick={repeat}>Log another occurrence</button></div>{/if}
     {#if record.reference}<p class="reference purchase-hint">Reference: {record.reference}</p>{/if}
     <div class="purchase-calculation"><div><span>Total amount</span><strong>{formatPaise(record.amountPaise)}</strong></div><div><span>Amount paid</span><strong>{formatPaise(balance.paidPaise)}</strong></div><div class="balance"><span>Outstanding payable</span><strong>{formatPaise(balance.duePaise)}</strong></div></div>
     {#if record.notes}<section class="detail-section"><h3>Entry notes</h3><p class="entry-notes">{record.notes}</p></section>{/if}
-    <section class="detail-section"><h3>Vendor payments ({payments.length})</h3>{#if payments.length}<ul>{#each payments as payment (payment.id)}{@const funded = funding.get(`purchases:${payment.id}`) ?? 0}<li><div><strong>{formatDate(payment.date)}</strong><span>{funded === payment.amountPaise ? 'Advance balance' : modeName(payment.paymentModeId)}</span></div><strong class="purchase-money">{formatPaise(payment.amountPaise)}</strong><button class="icon-button remove-payment" aria-label={`Remove payment of ${formatPaise(payment.amountPaise)} on ${formatDate(payment.date)}`} onclick={() => requestRemove(payment.id)}><Icon name="X" size={14} /></button>{#if funded > 0}<p>{formatPaise(funded)} from advance{#if funded < payment.amountPaise}{' · '}{formatPaise(payment.amountPaise - funded)} as a new payment{/if}</p>{/if}{#if payment.notes}<p>{payment.notes}</p>{/if}</li>{/each}</ul>{:else}<EmptyState title="Payment pending" description="No vendor payments are recorded for this entry." />{/if}</section>
+    <section class="detail-section"><h3>Vendor payments ({payments.length})</h3>{#if payments.length}<ul>{#each payments as payment (payment.id)}{@const funded = funding.get(`purchases:${payment.id}`) ?? 0}<li><div><strong>{formatDate(payment.date)}</strong><span>{funded === payment.amountPaise ? 'Advance balance' : modeName(payment.paymentModeId)}</span></div><strong class="purchase-money">{formatPaise(payment.amountPaise)}</strong><div class="payment-actions"><button class="icon-button edit-payment" disabled={demo.canWrite === false} aria-label={`Edit payment of ${formatPaise(payment.amountPaise)} on ${formatDate(payment.date)}`} onclick={() => editPayment(payment.id)}><Icon name="Pencil" size={14} /></button><button class="icon-button remove-payment" disabled={demo.canWrite === false} aria-label={`Remove payment of ${formatPaise(payment.amountPaise)} on ${formatDate(payment.date)}`} onclick={() => requestRemove(payment.id)}><Icon name="X" size={14} /></button></div>{#if funded > 0}<p>{formatPaise(funded)} from advance{#if funded < payment.amountPaise}{' · '}{formatPaise(payment.amountPaise - funded)} as a new payment{/if}</p>{/if}{#if payment.notes}<p>{payment.notes}</p>{/if}</li>{/each}</ul>{:else}<EmptyState title="Payment pending" description="No vendor payments are recorded for this entry." />{/if}</section>
   {:else}<p class="purchase-hint">This entry is no longer available.</p>{/if}
   {#snippet footer()}{#if record}<Button variant="outline" onclick={edit}>Edit entry</Button>{#if !completed && balance?.duePaise > 0}<Button variant="outline" onclick={pay}>Record payment</Button>{/if}{/if}<Button disabled={Boolean(demo.saving)} onclick={done}>Done</Button>{/snippet}
 </Modal>
@@ -54,11 +66,21 @@
   {#snippet footer()}<Button disabled={Boolean(demo.saving)} variant="outline" onclick={() => confirmOpen = false}>Keep payment</Button><Button loading={Boolean(demo.saving)} disabled={demo.canWrite === false} variant="danger" onclick={removePayment}>Remove payment</Button>{/snippet}
 </Modal>
 
+<Modal busy={Boolean(demo.saving)} bind:open={vendorOpen} title="Edit vendor" description={vendor?.name ?? 'Vendor details'}>
+  <form id={`${uid}-vendor-form`} class="purchase-form" onsubmit={saveVendor} novalidate>
+    <Input label="Vendor name" bind:value={vendorName} required maxlength={80} error={vendorErrors.name} />
+    <Input label="Contact details (optional)" bind:value={vendorContact} maxlength={80} error={vendorErrors.contact} />
+    {#if vendorErrors.record}<p class="purchase-error" role="alert" tabindex="-1">{vendorErrors.record}</p>{/if}
+  </form>
+  {#snippet footer()}<Button disabled={Boolean(demo.saving)} variant="outline" onclick={() => vendorOpen = false}>Cancel</Button><Button loading={Boolean(demo.saving)} disabled={demo.canWrite === false} type="submit" form={`${uid}-vendor-form`}><Icon name="Check" size={15} />Save vendor</Button>{/snippet}
+</Modal>
+
 <style>
   .detail-status { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin-bottom: 16px; }
   .detail-status > span { color: var(--muted); font-size: var(--phone-label, 12px); }
   .item-name { font-size: 14px; margin-bottom: 5px; overflow-wrap: anywhere; }
   .contact { margin: 8px 0 18px; }
+  .vendor-edit-link { padding: 0; border: 0; background: transparent; color: var(--forest); font-size: var(--phone-caption, 11px); text-decoration: underline; cursor: pointer; }
   .recurring { margin: 16px 0; }
   .recurring p { margin-top: 8px; }
   .reference { margin-bottom: 16px; }
@@ -66,12 +88,14 @@
   .detail-section h3 { font-size: var(--phone-body, 13px); margin-bottom: 12px; }
   .entry-notes { color: var(--muted); font-size: var(--phone-label, 12px); line-height: 1.8; overflow-wrap: anywhere; white-space: pre-wrap; }
   ul { list-style: none; padding: 0; margin: 0; }
-  li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px; align-items: center; gap: 6px 10px; padding: 12px 0; border-bottom: 1px solid var(--border); font-size: var(--phone-label, 12px); }
+  li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 88px; align-items: center; gap: 6px 10px; padding: 12px 0; border-bottom: 1px solid var(--border); font-size: var(--phone-label, 12px); }
+  .payment-actions { display: flex; align-items: center; justify-content: flex-end; gap: 2px; }
   li:last-child { border: 0; }
   li > div strong, li > div span { display: block; }
   li > div strong { font-weight: 500; }
   li > div span { color: var(--muted); font-size: var(--phone-caption, 11px); margin-top: 3px; }
   li > p { grid-column: 1 / -1; color: var(--muted); font-size: var(--phone-caption, 11px); white-space: pre-wrap; overflow-wrap: anywhere; }
-  .remove-payment { border: 0; box-shadow: none; color: var(--muted); }
+  .remove-payment, .edit-payment { border: 0; box-shadow: none; color: var(--muted); }
+  .edit-payment:hover { color: var(--forest); background: var(--sage); }
   .remove-payment:hover { color: var(--danger); }
 </style>

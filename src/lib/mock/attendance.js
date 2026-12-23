@@ -2,12 +2,12 @@ import { shiftDate } from '../utils/attendance.js';
 
 export function createMockEmployees() {
   return [
-    { id: 'employee-01', code: 'EMP-001', name: 'Akhil Menon', active: true },
-    { id: 'employee-02', code: 'EMP-002', name: 'Meera Das', active: true },
-    { id: 'employee-03', code: 'EMP-003', name: 'Suresh Babu', active: true },
-    { id: 'employee-04', code: 'EMP-004', name: 'Latha Pillai', active: true },
-    { id: 'employee-05', code: 'EMP-005', name: 'Nithin Raj', active: true },
-    { id: 'employee-06', code: 'EMP-006', name: 'Devika Mohan', active: true }
+    { id: 'employee-01', code: 'EMP-001', name: 'Akhil Menon', tags: 'E', details: '', active: true },
+    { id: 'employee-02', code: 'EMP-002', name: 'Meera Das', tags: 'E', details: '', active: true },
+    { id: 'employee-03', code: 'EMP-003', name: 'Suresh Babu', tags: 'EH', details: 'North Indian / Hindi', active: true },
+    { id: 'employee-04', code: 'EMP-004', name: 'Latha Pillai', tags: 'E', details: '', active: true },
+    { id: 'employee-05', code: 'EMP-005', name: 'Nithin Raj', tags: 'E', details: '', active: true },
+    { id: 'employee-06', code: 'EMP-006', name: 'Devika Mohan', tags: 'E', details: '', active: true }
   ];
 }
 

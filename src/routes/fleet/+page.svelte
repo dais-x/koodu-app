@@ -1,5 +1,6 @@
 <script>
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
+  import { page } from '$app/state';
   import '$lib/styles/fleet.css';
   import Button from '$lib/components/ui/Button.svelte';
   import Icon from '$lib/components/ui/Icon.svelte';
@@ -27,7 +28,13 @@
   let expenseTotal = $derived(demo.tripExpenses.reduce((sum, expense) => sum + expense.amountPaise, 0));
   let payable = $derived(demo.masters.drivers.reduce((sum, driver) => sum + driverPaySummary(driver.id, demo.trips, demo.driverSalaryPayments).duePaise, 0));
   let unset = $derived(demo.trips.filter(trip => trip.salaryPaise === null).length);
-  onMount(() => { demo.initializeFleet(localDateKey()); ready = true; });
+  onMount(() => {
+    demo.initializeFleet(localDateKey()); ready = true;
+    const salary = page.url.searchParams.get('salary');
+    if (salary) { const payment = demo.driverSalaryPayments.find(item => item.id === salary); if (payment) void tick().then(() => salaryEditor.show(payment.driverId, payment.id)); }
+    const trip = page.url.searchParams.get('trip');
+    if (trip && demo.trips.some(item => item.id === trip)) void tick().then(() => tripEditor.show(trip));
+  });
   let notificationSequence = $state(0);
   let savedNotice = '';
   function deferNotice(text, type = 'success') { if (type === 'error') notify(text, type); else savedNotice = text; }
@@ -36,6 +43,7 @@
   function viewTrip(id) { tripDetails.show(id); }
   function viewDriver(id) { payDetails.show(id); }
   function payDriver(id) { salaryEditor.show(id); }
+  function editPayment(driverId, paymentId) { salaryEditor.show(driverId, paymentId); }
   function vehicleTrips(id) { vehicleFilter = id; view = 'trips'; }
 </script>
 
@@ -52,7 +60,7 @@
 <TripEditor bind:this={tripEditor} onnotify={deferNotice} onsaved={id => tripDetails.show(id, true, savedNotice)} />
 <TripDetails bind:this={tripDetails} onedit={editTrip} onnotify={notify} />
 <SalaryPaymentEditor bind:this={salaryEditor} onnotify={deferNotice} onsaved={id => payDetails.show(id, true, savedNotice)} />
-<DriverPayDetails bind:this={payDetails} onpay={payDriver} onedittrip={editTrip} onnotify={notify} />
+<DriverPayDetails bind:this={payDetails} onpay={payDriver} onedittrip={editTrip} oneditpayment={editPayment} onnotify={notify} />
 <Toast sequence={notificationSequence} {message} {tone} ondismiss={() => message = ''} />
 
 <style>

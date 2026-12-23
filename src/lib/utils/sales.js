@@ -53,16 +53,31 @@ export function validateSale(draft, { sales, payments, customers, paymentModes }
   return errors;
 }
 
+export function validateCustomer(draft, { customers }) {
+  const errors = {};
+  const existing = draft.id ? customers.find(customer => customer.id === draft.id) : null;
+  if (!draft.id || !existing) errors.record = 'This customer is no longer available.';
+  const name = typeof draft.name === 'string' ? draft.name.trim().replace(/\s+/g, ' ') : '';
+  if (!name) errors.name = 'Enter the customer name.';
+  else if (name.length > 80) errors.name = 'Use no more than 80 characters.';
+  else if (customers.some(customer => customer.id !== draft.id && customer.name.trim().replace(/\s+/g, ' ').toLowerCase() === name.toLowerCase())) errors.name = 'This customer already exists. Edit the existing record instead.';
+  if ((draft.contact ?? '').length > 80) errors.contact = 'Keep contact details within 80 characters.';
+  return errors;
+}
+
 export function validateCollection(draft, { sales, payments, paymentModes }) {
   const errors = {};
-  const sale = sales.find(item => item.id === draft.saleId);
+  const existing = draft.id ? payments.find(payment => payment.id === draft.id) : null;
+  if (draft.id && !existing) errors.record = 'This collection is no longer available.';
+  const saleId = existing?.saleId ?? draft.saleId;
+  const sale = sales.find(item => item.id === saleId);
   if (!sale) errors.record = 'This sale is no longer available.';
   if (!isDateKey(draft.date)) errors.date = 'Choose a valid collection date.';
   else if (sale && draft.date < sale.date) errors.date = 'Collection date cannot be before the sale date.';
   const amount = toHundredths(draft.amount);
   if (!amount) errors.amount = 'Enter an amount above zero, with up to 2 decimal places.';
-  else if (sale && amount > saleBalance(sale, payments).duePaise) errors.amount = 'This amount exceeds the outstanding balance.';
-  if (!paymentModes.some(mode => mode.id === draft.paymentModeId && mode.active)) errors.paymentModeId = 'Choose an active payment mode.';
+  else if (sale && amount > saleBalance(sale, payments.filter(payment => payment.id !== draft.id)).duePaise) errors.amount = 'This amount exceeds the outstanding balance.';
+  if (!paymentModes.some(mode => mode.id === draft.paymentModeId && (mode.active || existing?.paymentModeId === draft.paymentModeId))) errors.paymentModeId = 'Choose an active payment mode.';
   if ((draft.notes ?? '').length > 250) errors.notes = 'Keep collection notes within 250 characters.';
   return errors;
 }

@@ -14,6 +14,7 @@
   import AttendanceDetails from '$lib/components/modules/attendance/AttendanceDetails.svelte';
   import { getFarmDemo } from '$lib/stores/context.js';
   import { localDateKey, isDateKey } from '$lib/utils/attendance.js';
+  import { isAttendanceEmployee } from '$lib/utils/people.js';
   const demo = getFarmDemo();
   const views = [{ value: 'daily', label: 'Daily attendance' }, { value: 'history', label: 'History' }, { value: 'employee', label: 'Employee report' }];
   let view = $state('daily');
@@ -23,7 +24,7 @@
   let tone = $state('success');
   let editor;
   let details;
-  let employees = $derived(demo.employees.filter(employee => employee.active));
+  let employees = $derived(demo.employees.filter(isAttendanceEmployee));
   let present = $derived(demo.attendance.filter(record => record.date === selectedDate && employees.some(employee => employee.id === record.employeeId)).length);
   let remaining = $derived(employees.length - present);
 

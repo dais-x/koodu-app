@@ -5,6 +5,7 @@
   import StatusBadge from '$lib/components/ui/StatusBadge.svelte';
   import { getFarmDemo } from '$lib/stores/context.js';
   import { formatDate } from '$lib/utils/format.js';
+  import { personLabel } from '$lib/utils/people.js';
   let { onedit = () => {}, onnotify = () => {} } = $props();
   const demo = getFarmDemo();
   let open = $state(false);
@@ -29,7 +30,7 @@
   async function askRemove() { removeError = ''; open = false; await tick(); confirmOpen = true; }
 
   async function remove() {
-    const name = employee?.name ?? 'Employee';
+    const name = employee ? personLabel(employee) : 'Employee';
     const removed = await demo.removeAttendance(recordId);
     if (removed?.ok === false) { removeError = removed.error; return; }
     confirmOpen = false;
@@ -38,7 +39,7 @@
 </script>
 
 <Modal busy={Boolean(demo.saving)} bind:open title="Attendance details" description="Employee, primary task and work accomplished.">
-  {#if record}<dl><div><dt>Employee</dt><dd>{employee?.name}<span>{employee?.code}</span></dd></div><div><dt>Date</dt><dd>{formatDate(record.date)}</dd></div><div><dt>Primary task</dt><dd>{task?.name ?? 'Unknown task'}{#if task && !task.active}<span>Inactive task type</span>{/if}</dd></div><div><dt>Status</dt><dd><StatusBadge active activeLabel="Checked in" /></dd></div></dl><section class="notes"><h3>Work accomplished</h3><p>{record.notes || 'No accomplishment notes added yet.'}</p></section>{:else}<p class="missing">This check-in is no longer available.</p>{/if}
+  {#if record}<dl><div><dt>Employee</dt><dd>{employee ? personLabel(employee) : 'Unknown employee'}<span>{employee?.code}</span></dd></div><div><dt>Date</dt><dd>{formatDate(record.date)}</dd></div><div><dt>Primary task</dt><dd>{task?.name ?? 'Unknown task'}{#if task && !task.active}<span>Inactive task type</span>{/if}</dd></div><div><dt>Status</dt><dd><StatusBadge active activeLabel="Checked in" /></dd></div></dl><section class="notes"><h3>Work accomplished</h3><p>{record.notes || 'No accomplishment notes added yet.'}</p></section>{:else}<p class="missing">This check-in is no longer available.</p>{/if}
   {#snippet footer()}{#if record}<Button variant="danger" disabled={demo.canWrite === false} onclick={askRemove}>Check out / undo</Button>{/if}<Button disabled={Boolean(demo.saving)} variant="outline" onclick={() => open = false}>Close</Button>{#if record}<Button onclick={edit}>Edit record</Button>{/if}{/snippet}
 </Modal>
 

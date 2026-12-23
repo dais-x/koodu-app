@@ -1,9 +1,12 @@
 import { isDateKey } from './attendance.js';
 import { toHundredths } from './sales.js';
 import { purchaseTypeName } from './purchases.js';
+import { personLabel } from './people.js';
 
-export const reportSources = [{ value: 'sales', label: 'Sales receipts' }, { value: 'purchases', label: 'Vendor payments' }, { value: 'fleet', label: 'Trip expenses' }, { value: 'salary', label: 'Driver salary' }, { value: 'advance-expenses', label: 'Spending from advances' }, { value: 'advances', label: 'Cash advances' }];
+export const reportSources = [{ value: 'sales', label: 'Sales receipts' }, { value: 'purchases', label: 'Vendor payments' }, { value: 'fleet', label: 'Trip expenses' }, { value: 'salary', label: 'Driver salary' }, { value: 'advance-expenses', label: 'Spending from advances' }, { value: 'advances', label: 'Cash advances' }, { value: 'manual', label: 'Manual entries' }];
 export const sourceName = source => reportSources.find(item => item.value === source)?.label ?? source;
+export const advanceMatchSources = ['purchases', 'fleet', 'salary'];
+export const normalizeParty = value => String(value ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
 const indexById = records => new Map(records.map(record => [record.id, record]));
 const unique = rows => [...new Map(rows.map(row => [row.id, row])).values()];
 
@@ -30,7 +33,14 @@ export function sourceTransactions(state) {
       categoryId: expense.categoryId || 'advance-spending', categoryName: categories.get(expense.categoryId)?.name ?? 'General expense',
       reference: advance?.code ?? 'Advance', title: expense.description, party: expense.paidTo || advance?.partyName || 'Advance holder', paymentModeId: '', href: '/expenses' };
   });
-  return unique([...income, ...procurement, ...fleet, ...salary, ...spending]);
+  const people = indexById(state.employees ?? []);
+  const manual = (state.manualTransactions ?? []).map(row => ({
+    ...row, id: `manual:${row.id}`, originalId: row.id, source: 'manual', kind: row.direction === 'in' ? 'income' : 'expense', direction: row.direction,
+    categoryId: row.categoryId || 'manual-entry',
+    categoryName: row.categoryId ? categories.get(row.categoryId)?.name ?? 'General expense' : row.direction === 'in' ? 'Other income' : 'Other expense',
+    reference: 'Manual entry', title: row.notes, party: personLabel(people.get(row.partyId)) || 'Unknown person', href: '/expenses'
+  }));
+  return unique([...income, ...procurement, ...fleet, ...salary, ...spending, ...manual]);
 }
 
 // Matching annotates funding; it never creates or changes the source payment/expense.
@@ -86,11 +96,13 @@ export function balanceRegister(transactions, date) {
   return { rows, openingPaise, closingPaise: balancePaise };
 }
 
-export function filterDailyTransactions(rows, { date, query = '', kind = 'all', source = 'all', categoryId = 'all', paymentModeId = 'all' }) {
+export function filterDailyTransactions(rows, { date, query = '', kind = 'all', source = 'all', categoryId = 'all', paymentModeId = 'all', person = 'all' }) {
   if (!isDateKey(date)) return [];
   const search = query.toLowerCase().trim();
+  const personKey = normalizeParty(person);
   return rows.filter(row => row.date === date && (kind === 'all' || row.kind === kind) && (source === 'all' || row.source === source) && (categoryId === 'all' || row.categoryId === categoryId)
     && (paymentModeId === 'all' || (row.paymentModeId || 'unspecified') === paymentModeId)
+    && (person === 'all' || normalizeParty(row.party) === personKey)
     && `${row.reference} ${row.title} ${row.party} ${row.categoryName} ${row.notes ?? ''}`.toLowerCase().includes(search))
     .sort((a, b) => a.source.localeCompare(b.source) || a.reference.localeCompare(b.reference) || a.id.localeCompare(b.id));
 }
@@ -115,6 +127,23 @@ export function outstandingAsOf(state, date) {
   const sales = state.sales.filter(sale => sale.date <= date).map(sale => Math.max(0, sale.totalPaise - (received.get(sale.id) ?? 0)));
   const purchases = state.purchases.filter(record => record.date <= date).map(record => Math.max(0, record.amountPaise - (paid.get(record.id) ?? 0)));
   return { customerPaise: sales.reduce((sum, value) => sum + value, 0), vendorPaise: purchases.reduce((sum, value) => sum + value, 0), salesCount: sales.filter(value => value > 0).length, purchaseCount: purchases.filter(value => value > 0).length };
+}
+
+export function validateManualTransaction(draft, state) {
+  const errors = {};
+  const previous = draft.id ? (state.manualTransactions ?? []).find(row => row.id === draft.id) : null;
+  if (draft.id && !previous) errors.record = 'This transaction is no longer available.';
+  if (!isDateKey(draft.date)) errors.date = 'Choose a valid transaction date.';
+  if (!['in', 'out'].includes(draft.direction)) errors.direction = 'Choose money in or money out.';
+  if (!state.employees.some(employee => employee.id === draft.partyId && (employee.active || previous?.partyId === employee.id))) errors.partyId = 'Choose an active person.';
+  const amount = toHundredths(draft.amount);
+  if (!amount) errors.amount = 'Enter an amount above zero, with up to 2 decimal places.';
+  if (!state.masters.payments.some(mode => mode.id === draft.paymentModeId && (mode.active || previous?.paymentModeId === mode.id))) errors.paymentModeId = 'Choose an active payment mode.';
+  if (draft.categoryId && !state.masters.expenses.some(category => category.id === draft.categoryId && (category.active || previous?.categoryId === category.id))) errors.categoryId = 'Choose an active category.';
+  const text = typeof draft.notes === 'string' ? draft.notes.trim() : '';
+  if (!text) errors.notes = 'Enter what this transaction was for.';
+  else if (draft.notes.length > 250) errors.notes = 'Keep transaction text within 250 characters.';
+  return errors;
 }
 
 export function validateCashAdvance(draft, state) {
@@ -152,7 +181,7 @@ export function validateAdvanceMatch(draft, state) {
   if (draft.id && (!existing || existing.advanceId !== draft.advanceId)) errors.record = 'This expense match is no longer available.';
   const advance = state.cashAdvances.find(item => item.id === draft.advanceId);
   const transactions = sourceTransactions(state);
-  const expense = transactions.find(row => row.id === draft.transactionId && row.kind === 'expense');
+  const expense = transactions.find(row => row.id === draft.transactionId && row.kind === 'expense' && advanceMatchSources.includes(row.source));
   const assessment = assessAdvanceMatches(state, transactions, draft.id);
   if (!advance || advance.direction !== 'out') errors.record = 'Only an outgoing advance can fund an expense.';
   if (!expense) errors.transactionId = 'Choose an existing expense or payment.';

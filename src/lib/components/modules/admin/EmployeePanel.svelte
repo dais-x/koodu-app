@@ -3,43 +3,51 @@
   import Icon from '$lib/components/ui/Icon.svelte';
   import Button from '$lib/components/ui/Button.svelte';
   import Input from '$lib/components/ui/Input.svelte';
+  import Textarea from '$lib/components/ui/Textarea.svelte';
+  import Checkbox from '$lib/components/ui/Checkbox.svelte';
   import Badge from '$lib/components/ui/Badge.svelte';
   import StatusBadge from '$lib/components/ui/StatusBadge.svelte';
   import Modal from '$lib/components/ui/Modal.svelte';
   import ResponsiveTable from '$lib/components/ui/ResponsiveTable.svelte';
   import { getFarmDemo } from '$lib/stores/context.js';
+  import { personLabel } from '$lib/utils/people.js';
   let { onnotify = () => {} } = $props();
   const demo = getFarmDemo(); const uid = $props.id();
-  const columns = [{ key: 'employee', label: 'Employee' }, { key: 'status', label: 'Status' }, { key: 'actions', label: 'Actions' }];
-  let query = $state(''); let open = $state(false); let id = $state(''); let name = $state(''); let errors = $state({});
+  const columns = [{ key: 'employee', label: 'Person' }, { key: 'status', label: 'Status' }, { key: 'actions', label: 'Actions' }];
+  let query = $state(''); let open = $state(false); let id = $state(''); let name = $state(''); let tags = $state('E'); let details = $state(''); let active = $state(true); let errors = $state({});
   let record = $derived(demo.employees.find(employee => employee.id === id));
-  let rows = $derived(demo.employees.filter(employee => `${employee.name} ${employee.code}`.toLowerCase().includes(query.trim().toLowerCase())));
+  let rows = $derived(demo.employees.filter(employee => `${personLabel(employee)} ${employee.name} ${employee.code} ${employee.tags ?? ''} ${employee.details ?? ''}`.toLowerCase().includes(query.trim().toLowerCase())));
   let activeCount = $derived(demo.employees.filter(employee => employee.active).length);
-  function edit(employee = null) { id = employee?.id ?? ''; name = employee?.name ?? ''; errors = {}; open = true; }
+  function edit(employee = null) { id = employee?.id ?? ''; name = employee?.name ?? ''; tags = employee?.tags ?? 'E'; details = employee?.details ?? ''; active = employee?.active !== false; errors = {}; open = true; }
   async function save(event) {
     event.preventDefault(); const form = event.currentTarget;
-    const result = await demo.saveEmployee({ id, name });
+    const result = await demo.saveEmployee({ id: id || undefined, name, tags, details, active });
     if (!result.ok) { errors = result.errors; await tick(); form.querySelector('[aria-invalid="true"], [role="alert"]')?.focus(); return; }
-    open = false; query = ''; onnotify(`${result.record.name} ${id ? 'updated' : 'added to the attendance roster'}.`);
+    open = false; query = ''; onnotify(`${personLabel(result.record)} ${id ? 'updated' : 'added to the people directory'}.`);
+  }
+  async function toggle(employee) {
+    const result = await demo.saveEmployee({ ...employee, active: !employee.active });
+    if (!result.ok) { onnotify(result.errors?.record || 'Unable to update this person.', 'error'); return; }
+    onnotify(`${personLabel(result.record)} ${result.record.active ? 'activated' : 'deactivated'}.`);
   }
 </script>
 
 <section class="panel" aria-labelledby={`${uid}-heading`}>
-  <div class="panel-heading"><div><h2 id={`${uid}-heading`}>Employees</h2><p>Add staff to the attendance roster and keep their names up to date.</p></div><Badge tone="success">{activeCount} active</Badge></div>
-  <div class="admin-toolbar"><div class="admin-search"><Input label="Search employees" type="search" bind:value={query} placeholder="Name or employee code…" /></div><div class="toolbar-action"><Button disabled={demo.canManage === false || Boolean(demo.saving)} mobileAction="Add employee" onclick={() => edit()}><Icon name="Plus" size={16} />Add employee</Button></div></div>
-  <ResponsiveTable {rows} {columns} caption="Employee register" emptyTitle="No employees found" emptyDescription="Try another name or employee code, or add an employee using the button above.">
+  <div class="panel-heading"><div><h2 id={`${uid}-heading`}>People & employees</h2><p>Manage people, their tag prefix and details. People tagged E appear in attendance.</p></div><Badge tone="success">{activeCount} active</Badge></div>
+  <div class="admin-toolbar"><div class="admin-search"><Input label="Search people" type="search" bind:value={query} placeholder="Name, tag, details or code…" /></div><div class="toolbar-action"><Button disabled={demo.canManage === false || Boolean(demo.saving)} mobileAction="Add person" onclick={() => edit()}><Icon name="Plus" size={16} />Add person</Button></div></div>
+  <ResponsiveTable {rows} {columns} caption="People directory" emptyTitle="No people found" emptyDescription="Try another name or tag, or add a person using the button above.">
     {#snippet cellContent(employee, column)}
-      {#if column.key === 'employee'}<span class="admin-record-name">{employee.name}</span><span class="admin-record-description">{employee.code}</span>
+      {#if column.key === 'employee'}<span class="admin-record-name">{personLabel(employee)}</span><span class="admin-record-description">{employee.code}{#if employee.details} · {employee.details}{/if}</span>
       {:else if column.key === 'status'}<StatusBadge active={employee.active} />
-      {:else}<div class="admin-row-actions"><button disabled={demo.canManage === false || Boolean(demo.saving)} onclick={() => edit(employee)} aria-label={`Edit ${employee.name}, ${employee.code}`}><Icon name="Pencil" size={13} />Edit</button></div>{/if}
+      {:else}<div class="admin-row-actions"><button disabled={demo.canManage === false || Boolean(demo.saving)} onclick={() => edit(employee)} aria-label={`Edit ${personLabel(employee)}, ${employee.code}`}><Icon name="Pencil" size={13} />Edit</button><button disabled={demo.canManage === false || Boolean(demo.saving)} onclick={() => toggle(employee)} aria-label={`${employee.active ? 'Deactivate' : 'Activate'} ${personLabel(employee)}`}><Icon name="Power" size={13} />{employee.active ? 'Deactivate' : 'Activate'}</button></div>{/if}
     {/snippet}
   </ResponsiveTable>
-  <div class="admin-table-footer"><span role="status">Showing {rows.length} of {demo.employees.length} employees</span>{#if query}<button onclick={() => query = ''}>Reset search</button>{:else}<a href="/attendance">Open attendance</a>{/if}</div>
+  <div class="admin-table-footer"><span role="status">Showing {rows.length} of {demo.employees.length} people</span>{#if query}<button onclick={() => query = ''}>Reset search</button>{:else}<a href="/attendance">Open attendance</a>{/if}</div>
 </section>
 
-<Modal busy={Boolean(demo.saving)} bind:open title={id ? 'Edit employee' : 'Add employee'} description={record?.code ?? 'New staff appear in attendance immediately.'}>
-  <form id={`${uid}-form`} class="admin-form" onsubmit={save} novalidate><Input label="Employee name" bind:value={name} required maxlength={80} placeholder="Enter the employee’s name" error={errors.name} autocomplete="off" /><p class="admin-form-note">{id ? 'Attendance records stay linked to this employee.' : 'A unique employee code is assigned automatically when you save.'}</p>{#if errors.record}<p class="employee-error" role="alert" tabindex="-1">{errors.record}</p>{/if}</form>
-  {#snippet footer()}<Button disabled={Boolean(demo.saving)} variant="outline" onclick={() => open = false}>Cancel</Button><Button loading={Boolean(demo.saving)} disabled={demo.canManage === false} type="submit" form={`${uid}-form`}><Icon name="Check" size={15} />{id ? 'Save changes' : 'Add employee'}</Button>{/snippet}
+<Modal busy={Boolean(demo.saving)} bind:open title={id ? 'Edit person' : 'Add person'} description={record?.code ?? 'New people are assigned a unique code when you save.'}>
+  <form id={`${uid}-form`} class="admin-form" onsubmit={save} novalidate><Input label="Name" bind:value={name} required maxlength={80} placeholder="Enter the person’s name" error={errors.name} autocomplete="off" /><Input label="Tag prefix" bind:value={tags} required maxlength={6} placeholder="E, EH or F" hint="1–6 capital letters shown as prefix (e.g. E = employee, H = Hindi). Include E to show in attendance." error={errors.tags} /><Textarea label="Details (optional)" bind:value={details} maxlength={500} placeholder="Tag meanings or additional notes" error={errors.details} /><Checkbox label="Active" bind:checked={active} /><p class="admin-form-note">{id ? 'Attendance records stay linked to this person.' : 'The code and created date are assigned automatically.'}</p>{#if errors.record}<p class="employee-error" role="alert" tabindex="-1">{errors.record}</p>{/if}</form>
+  {#snippet footer()}<Button disabled={Boolean(demo.saving)} variant="outline" onclick={() => open = false}>Cancel</Button><Button loading={Boolean(demo.saving)} disabled={demo.canManage === false} type="submit" form={`${uid}-form`}><Icon name="Check" size={15} />{id ? 'Save changes' : 'Add person'}</Button>{/snippet}
 </Modal>
 
 <style>

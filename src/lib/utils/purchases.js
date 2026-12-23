@@ -45,17 +45,39 @@ export function validatePurchase(draft, { purchases, payments, vendors, categori
   return errors;
 }
 
-export function validateVendorPayment(draft, { purchases, payments, paymentModes }) {
+export function validateVendor(draft, { vendors }) {
   const errors = {};
-  const record = purchases.find(item => item.id === draft.purchaseId);
+  const existing = draft.id ? vendors.find(vendor => vendor.id === draft.id) : null;
+  if (!draft.id || !existing) errors.record = 'This vendor is no longer available.';
+  const name = typeof draft.name === 'string' ? draft.name.trim().replace(/\s+/g, ' ') : '';
+  if (!name) errors.name = 'Enter the vendor name.';
+  else if (name.length > 80) errors.name = 'Keep the vendor name within 80 characters.';
+  else if (vendors.some(vendor => vendor.id !== draft.id && vendor.name.trim().replace(/\s+/g, ' ').toLowerCase() === name.toLowerCase())) errors.name = 'This vendor already exists. Edit the existing record instead.';
+  if ((draft.contact ?? '').length > 80) errors.contact = 'Keep contact details within 80 characters.';
+  return errors;
+}
+
+export function validateVendorPayment(draft, { purchases, payments, paymentModes, advanceMatches = [], cashAdvances = [] }) {
+  const errors = {};
+  const existing = draft.id ? payments.find(payment => payment.id === draft.id) : null;
+  if (draft.id && !existing) errors.record = 'This vendor payment is no longer available.';
+  const purchaseId = existing?.purchaseId ?? draft.purchaseId;
+  const record = purchases.find(item => item.id === purchaseId);
   if (!record) errors.record = 'This purchase or expense is no longer available.';
   if (!isDateKey(draft.date)) errors.date = 'Choose a valid payment date.';
   else if (record && draft.date < record.date) errors.date = 'Payment date cannot be before the entry date.';
   const amount = toHundredths(draft.amount);
   if (!amount) errors.amount = 'Enter an amount above zero, with up to 2 decimal places.';
-  else if (record && amount > purchaseBalance(record, payments).duePaise) errors.amount = 'This payment exceeds the outstanding payable.';
-  if (!paymentModes.some(mode => mode.id === draft.paymentModeId && mode.active)) errors.paymentModeId = 'Choose an active payment mode.';
+  else if (record && amount > purchaseBalance(record, payments.filter(payment => payment.id !== draft.id)).duePaise) errors.amount = 'This payment exceeds the outstanding payable.';
+  if (!paymentModes.some(mode => mode.id === draft.paymentModeId && (mode.active || existing?.paymentModeId === draft.paymentModeId))) errors.paymentModeId = 'Choose an active payment mode.';
   if ((draft.notes ?? '').length > 250) errors.notes = 'Keep payment notes within 250 characters.';
+  if (existing) {
+    const links = advanceMatches.filter(match => match.transactionId === `purchases:${existing.id}`);
+    const linkedAdvances = links.map(match => cashAdvances.find(advance => advance.id === match.advanceId)).filter(Boolean);
+    if (isDateKey(draft.date) && linkedAdvances.some(advance => draft.date < advance.date)) errors.date = 'Payment date cannot be before its linked advance date.';
+    const funded = links.reduce((sum, match) => sum + match.amountPaise, 0);
+    if (amount !== null && amount < funded) errors.amount = 'Payment cannot be below the amount funded by an advance. Edit the advance link first.';
+  }
   return errors;
 }
 

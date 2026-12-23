@@ -1,3 +1,5 @@
+import { personLabel } from './people.js';
+
 export function localDateKey(date = new Date()) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
@@ -22,7 +24,8 @@ export function validateAttendance(record, { employees, tasks, records }) {
     errors.record = 'The employee and date cannot be changed. Remove this check-in and add the correct one.';
   }
   if (!isDateKey(record.date)) errors.date = 'Choose a valid attendance date.';
-  if (!employees.some(employee => employee.id === record.employeeId && employee.active)) errors.employeeId = 'Choose an employee.';
+  const employee = employees.find(item => item.id === record.employeeId);
+  if (!employee || !employee.active || !(employee.tags ?? 'E').toUpperCase().includes('E')) errors.employeeId = 'Choose an employee.';
   const task = tasks.find(item => item.id === record.taskId);
   if (!task || (!task.active && previous?.taskId !== record.taskId)) errors.taskId = 'Choose an active primary task type.';
   if (records.some(item => item.id !== record.id && item.date === record.date && item.employeeId === record.employeeId)) {
@@ -44,7 +47,7 @@ export function filterAttendanceHistory({ records, employees, tasks, from = '', 
   return records.map(record => {
     const employee = employees.find(item => item.id === record.employeeId);
     const task = tasks.find(item => item.id === record.taskId);
-    return { ...record, employeeName: employee?.name ?? 'Unknown employee', employeeCode: employee?.code ?? '', taskName: task?.name ?? 'Unknown task' };
+    return { ...record, employeeName: employee ? personLabel(employee) : 'Unknown employee', employeeCode: employee?.code ?? '', taskName: task?.name ?? 'Unknown task' };
   }).filter(record => (!from || record.date >= from) && (!to || record.date <= to) && (taskId === 'all' || record.taskId === taskId)
     && `${record.employeeName} ${record.employeeCode} ${record.taskName} ${record.notes}`.toLowerCase().includes(search))
     .sort((a, b) => b.date.localeCompare(a.date) || a.employeeName.localeCompare(b.employeeName));

@@ -3,18 +3,24 @@
   import Modal from '$lib/components/ui/Modal.svelte';
   import Button from '$lib/components/ui/Button.svelte';
   import Icon from '$lib/components/ui/Icon.svelte';
+  import Input from '$lib/components/ui/Input.svelte';
   import EmptyState from '$lib/components/ui/EmptyState.svelte';
   import PaymentStatus from './PaymentStatus.svelte';
   import { getFarmDemo } from '$lib/stores/context.js';
   import { saleBalance } from '$lib/utils/sales.js';
   import { formatPaise, formatDate, formatWeight } from '$lib/utils/format.js';
-  let { onedit = () => {}, oncollect = () => {}, onnotify = () => {} } = $props();
+  let { onedit = () => {}, oncollect = () => {}, oneditpayment = () => {}, onnotify = () => {} } = $props();
   const demo = getFarmDemo();
+  const uid = $props.id();
   let open = $state(false);
   let saleId = $state('');
   let confirmOpen = $state(false);
   let pendingPaymentId = $state('');
   let removeError = $state('');
+  let customerOpen = $state(false);
+  let customerName = $state('');
+  let customerContact = $state('');
+  let customerErrors = $state({});
   let sale = $derived(demo.sales.find(item => item.id === saleId));
   let customer = $derived(demo.customers.find(item => item.id === sale?.customerId));
   let balance = $derived(sale ? saleBalance(sale, demo.salePayments) : null);
@@ -28,6 +34,15 @@
   export function show(id, saved = false, message = '') { saleId = id; completed = saved; completionMessage = message; open = true; }
   async function edit() { const id = saleId; open = false; await tick(); onedit(id); }
   async function collect() { const id = saleId; open = false; await tick(); oncollect(id); }
+  async function editPayment(id) { const currentSale = saleId; open = false; await tick(); oneditpayment(currentSale, id); }
+  function openCustomer() { if (!customer) return; customerName = customer.name; customerContact = customer.contact ?? ''; customerErrors = {}; customerOpen = true; }
+  async function saveCustomer(event) {
+    event.preventDefault();
+    if (!customer) return;
+    const result = await demo.saveCustomer({ id: customer.id, name: customerName, contact: customerContact });
+    if (!result.ok) { customerErrors = result.errors; return; }
+    customerOpen = false; onnotify('Customer details updated.');
+  }
   async function requestRemove(id) { removeError = ''; pendingPaymentId = id; open = false; await tick(); confirmOpen = true; }
   function restoreDetails() { pendingPaymentId = ''; if (sale) open = true; }
   async function removeCollection() {
@@ -41,12 +56,12 @@
 <Modal busy={Boolean(demo.saving)} bind:open title={sale ? `${sale.code} · Sale details` : 'Sale details'} description={customer?.name ?? 'Customer sale record'}>
   {#if sale && balance}
     <div class="detail-status"><PaymentStatus status={balance.status} pigIcon /><span>{formatDate(sale.date)}</span></div>
-    {#if customer?.contact}<p class="customer-contact">{customer.contact}</p>{/if}
+    {#if customer}<p class="customer-contact">{customer.contact || 'No contact details'}{' · '}<button class="customer-edit-link" onclick={openCustomer}>Edit customer</button></p>{/if}
     <dl class="weight-details"><div><dt>Total weight</dt><dd>{formatWeight(sale.weightKg)}</dd></div><div><dt>Price per kg</dt><dd>{formatPaise(sale.ratePaise)}</dd></div></dl>
     <div class="sales-calculation"><div><span>Sale total</span><strong>{formatPaise(sale.totalPaise)}</strong></div><div><span>Amount received</span><strong>{formatPaise(balance.receivedPaise)}</strong></div><div class="balance"><span>Outstanding balance</span><strong>{formatPaise(balance.duePaise)}</strong></div></div>
     {#if sale.notes}<div class="sale-note"><h3>Sale note</h3><p>{sale.notes}</p></div>{/if}
     <section class="collections" aria-labelledby="sale-collections-heading"><h3 id="sale-collections-heading">Collections <span>({payments.length})</span></h3>
-      {#if payments.length}<ul>{#each payments as payment (payment.id)}<li><div><strong>{formatDate(payment.date)}</strong><span>{modeName(payment.paymentModeId)}</span></div><strong class="sales-money">{formatPaise(payment.amountPaise)}</strong><button class="icon-button remove-collection" aria-label={`Remove collection of ${formatPaise(payment.amountPaise)} on ${formatDate(payment.date)}`} onclick={() => requestRemove(payment.id)}><Icon name="X" size={14} /></button>{#if payment.notes}<p>{payment.notes}</p>{/if}</li>{/each}</ul>{:else}<EmptyState title="Payment pending" description="No collections have been recorded for this sale." />{/if}
+      {#if payments.length}<ul>{#each payments as payment (payment.id)}<li><div><strong>{formatDate(payment.date)}</strong><span>{modeName(payment.paymentModeId)}</span></div><strong class="sales-money">{formatPaise(payment.amountPaise)}</strong><div class="payment-actions"><button class="icon-button edit-collection" disabled={demo.canWrite === false} aria-label={`Edit collection of ${formatPaise(payment.amountPaise)} on ${formatDate(payment.date)}`} onclick={() => editPayment(payment.id)}><Icon name="Pencil" size={14} /></button><button class="icon-button remove-collection" disabled={demo.canWrite === false} aria-label={`Remove collection of ${formatPaise(payment.amountPaise)} on ${formatDate(payment.date)}`} onclick={() => requestRemove(payment.id)}><Icon name="X" size={14} /></button></div>{#if payment.notes}<p>{payment.notes}</p>{/if}</li>{/each}</ul>{:else}<EmptyState title="Payment pending" description="No collections have been recorded for this sale." />{/if}
     </section>
     <p class="sales-hint">Only recorded collections count as received. Outstanding amounts remain due.</p>
   {:else}<p class="sales-hint">This sale is no longer available.</p>{/if}
@@ -59,10 +74,20 @@
   {#snippet footer()}<Button disabled={Boolean(demo.saving)} variant="outline" onclick={() => confirmOpen = false}>Keep collection</Button><Button loading={Boolean(demo.saving)} disabled={demo.canWrite === false} variant="danger" onclick={removeCollection}>Remove collection</Button>{/snippet}
 </Modal>
 
+<Modal busy={Boolean(demo.saving)} bind:open={customerOpen} title="Edit customer" description={customer?.name ?? 'Customer details'}>
+  <form id={`${uid}-customer-form`} class="sales-form" onsubmit={saveCustomer} novalidate>
+    <Input label="Customer name" bind:value={customerName} required maxlength={80} error={customerErrors.name} />
+    <Input label="Contact details (optional)" bind:value={customerContact} maxlength={80} placeholder="Phone or a short contact reference" error={customerErrors.contact} />
+    {#if customerErrors.record}<p class="sales-form-error" role="alert" tabindex="-1">{customerErrors.record}</p>{/if}
+  </form>
+  {#snippet footer()}<Button disabled={Boolean(demo.saving)} variant="outline" onclick={() => customerOpen = false}>Cancel</Button><Button loading={Boolean(demo.saving)} disabled={demo.canWrite === false} type="submit" form={`${uid}-customer-form`}><Icon name="Check" size={15} />Save customer</Button>{/snippet}
+</Modal>
+
 <style>
   .detail-status { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
   .detail-status > span { font-size: var(--phone-label, 12px); color: var(--muted); }
   .customer-contact { color: var(--muted); font-size: var(--phone-label, 12px); margin-bottom: 18px; overflow-wrap: anywhere; }
+  .customer-edit-link { padding: 0; border: 0; background: transparent; color: var(--forest); font-size: var(--phone-caption, 11px); text-decoration: underline; cursor: pointer; }
   .weight-details { display: flex; flex-wrap: wrap; gap: 14px 32px; margin: 0 0 18px; font-size: var(--phone-label, 12px); }
   .weight-details dt { color: var(--muted); }
   .weight-details dd { margin: 4px 0 0; font-weight: 500; font-variant-numeric: tabular-nums; }
@@ -73,11 +98,13 @@
   .collections h3 { font-size: var(--phone-body, 13px); }
   .collections h3 span { color: var(--muted); font-weight: 400; }
   ul { list-style: none; padding: 0; margin: 8px 0 16px; }
-  li { display: grid; grid-template-columns: minmax(0, 1fr) auto 44px; align-items: center; gap: 6px 10px; padding: 12px 0; border-bottom: 1px solid var(--border); font-size: var(--phone-label, 12px); }
+  li { display: grid; grid-template-columns: minmax(0, 1fr) auto 88px; align-items: center; gap: 6px 10px; padding: 12px 0; border-bottom: 1px solid var(--border); font-size: var(--phone-label, 12px); }
+  .payment-actions { display: flex; align-items: center; justify-content: flex-end; gap: 2px; }
   li:last-child { border-bottom: 0; }
   li > div strong { display: block; font-weight: 500; }
   li > div span { display: block; font-size: var(--phone-caption, 11px); color: var(--muted); margin-top: 3px; }
   li > p { grid-column: 1 / -1; font-size: var(--phone-caption, 11px); color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
-  .remove-collection { border: 0; box-shadow: none; color: var(--muted); }
+  .remove-collection, .edit-collection { border: 0; box-shadow: none; color: var(--muted); }
+  .edit-collection:hover { color: var(--forest); background: var(--sage); }
   .remove-collection:hover { color: var(--danger); background: var(--danger-surface); }
 </style>

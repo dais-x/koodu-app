@@ -2,6 +2,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildLedger, sourceTransactions, filterDailyTransactions, dailyTotals, outstandingAsOf, availableAdvances } from '../src/lib/utils/report.js';
+import { isAttendanceEmployee, personLabel } from '../src/lib/utils/people.js';
+import { filterSales, saleBalance } from '../src/lib/utils/sales.js';
+import { filterPurchases, purchaseBalance } from '../src/lib/utils/purchases.js';
+import { driverPaySummary } from '../src/lib/utils/fleet.js';
 
 export function reportCases(FarmDemo) {
   const date = '2026-11-27';
@@ -192,5 +196,100 @@ export function reportCases(FarmDemo) {
     assert.equal(buildLedger(state).transactions.length, rows.length);
     state.driverSalaryPayments.push({ id: state.salePayments[0].id, driverId: 'driver-arun', date, amountPaise: 100, paymentModeId: 'pay-cash' });
     assert.equal(buildLedger(state).transactions.length, rows.length + 1);
+  });
+
+  test('people tags and details validate, edit in place and control attendance eligibility', () => {
+    const state = seeded();
+    const finance = state.saveEmployee({ name: 'Babu', tags: 'f', details: 'Finance lead' }).record;
+    assert.equal(finance.tags, 'F'); assert.equal(finance.details, 'Finance lead'); assert.equal(finance.active, true);
+    assert.ok(state.saveEmployee({ name: 'Bad tags', tags: 'E!' }).errors.tags);
+    assert.ok(state.saveEmployee({ name: 'Too long tags', tags: 'ABCDEFG' }).errors.tags);
+    assert.ok(state.saveEmployee({ name: 'Too much detail', details: 'x'.repeat(501) }).errors.details);
+    assert.ok(state.saveAttendance({ date, employeeId: finance.id, taskId: 'task-farming', notes: '' }).errors.employeeId);
+    const staff = state.saveEmployee({ name: 'Suresh', tags: 'eh', details: 'Employee, Hindi' }).record;
+    assert.equal(staff.tags, 'EH');
+    assert.equal(state.saveAttendance({ date, employeeId: staff.id, taskId: 'task-farming', notes: 'Checked the pens.' }).ok, true);
+    const edited = state.saveEmployee({ id: staff.id, name: 'Suresh Babu', tags: 'EH', details: 'Updated details', active: true });
+    assert.equal(edited.ok, true); assert.equal(edited.record.id, staff.id);
+    assert.equal(edited.record.name, 'Suresh Babu'); assert.equal(edited.record.details, 'Updated details');
+    assert.equal(personLabel(edited.record), 'EH.Suresh Babu');
+    const inactive = state.saveEmployee({ id: staff.id, name: 'Suresh Babu', tags: 'EH', details: '', active: false });
+    assert.equal(inactive.ok, true); assert.equal(inactive.record.active, false);
+    assert.equal(isAttendanceEmployee(inactive.record), false);
+  });
+
+  test('manual transactions record credits and debits with a person and appear in the register and person filter', () => {
+    const state = seeded();
+    const before = day(state);
+    const credit = state.saveManualTransaction({ date, direction: 'in', partyId: 'employee-01', amount: 5000, paymentModeId: 'pay-cash', notes: 'Feed money received' });
+    assert.equal(credit.ok, true);
+    assert.equal(credit.record.amountPaise, 500000); assert.equal(credit.record.direction, 'in');
+    const debit = state.saveManualTransaction({ date, direction: 'out', partyId: 'employee-03', amount: 1000, paymentModeId: 'pay-gpay', categoryId: 'expense-fuel', notes: 'Feed purchase paid' });
+    assert.equal(debit.ok, true);
+    const ledger = buildLedger(state);
+    const manualCredit = ledger.transactions.find(row => row.id === `manual:${credit.record.id}`);
+    const manualDebit = ledger.transactions.find(row => row.id === `manual:${debit.record.id}`);
+    assert.equal(manualCredit.kind, 'income'); assert.equal(manualCredit.party, 'E.Akhil Menon'); assert.equal(manualCredit.cashInPaise, 500000);
+    assert.equal(manualDebit.kind, 'expense'); assert.equal(manualDebit.party, 'EH.Suresh Babu'); assert.equal(manualDebit.cashOutPaise, 100000);
+    assert.equal(day(state).inflowPaise, before.inflowPaise + 500000);
+    assert.equal(day(state).outflowPaise, before.outflowPaise + 100000);
+    assert.equal(dailyTotals(ledger.transactions).inflowPaise, dailyTotals(ledger.transactions).advanceInPaise + dailyTotals(ledger.transactions).incomePaise);
+    assert.equal(filterDailyTransactions(ledger.transactions, { date, person: 'e.akhil menon' }).length, 1);
+    assert.equal(filterDailyTransactions(ledger.transactions, { date, person: 'EH.Suresh Babu' })[0].notes, 'Feed purchase paid');
+    assert.equal(filterDailyTransactions(ledger.transactions, { date, source: 'manual' }).length, 2);
+    const updated = state.saveManualTransaction({ id: debit.record.id, date, direction: 'out', partyId: 'employee-03', amount: 1200, paymentModeId: 'pay-gpay', categoryId: 'expense-fuel', notes: 'Updated feed purchase' });
+    assert.equal(updated.ok, true); assert.equal(updated.record.id, debit.record.id); assert.equal(updated.record.amountPaise, 120000);
+    assert.ok(state.saveManualTransaction({ date, direction: 'in', partyId: 'employee-01', amount: 0, paymentModeId: 'pay-cash', notes: 'Bad' }).errors.amount);
+    assert.ok(state.saveManualTransaction({ date, direction: 'in', partyId: 'employee-01', amount: 10, paymentModeId: 'pay-cash', notes: '' }).errors.notes);
+    assert.ok(state.saveManualTransaction({ date, direction: 'sideways', partyId: 'employee-01', amount: 10, paymentModeId: 'pay-cash', notes: 'Bad' }).errors.direction);
+    assert.equal(state.removeManualTransaction(debit.record.id).ok, true);
+    assert.equal(state.removeManualTransaction(debit.record.id).ok, false);
+    assert.equal(state.manualTransactions.length, 1);
+  });
+
+  test('collections and customer names can be edited in place with payment protection', () => {
+    const state = new FarmDemo(); state.initializeSales(date);
+    const collection = state.salePayments.find(payment => payment.id === 'collection-02');
+    const sale = state.sales.find(record => record.id === collection.saleId);
+    const edited = state.recordSalePayment({ id: collection.id, saleId: sale.id, date: sale.date, amount: 25000, paymentModeId: 'pay-gpay', notes: 'Updated collection.' });
+    assert.equal(edited.ok, true); assert.equal(edited.record.id, collection.id);
+    assert.equal(edited.record.amountPaise, 2500000); assert.equal(saleBalance(sale, state.salePayments).duePaise, 1847500);
+    assert.ok(state.recordSalePayment({ id: collection.id, saleId: sale.id, date: sale.date, amount: 43475.01, paymentModeId: 'pay-gpay', notes: '' }).errors.amount);
+    assert.ok(state.recordSalePayment({ id: collection.id, saleId: sale.id, date: '2026-11-24', amount: 1000, paymentModeId: 'pay-gpay', notes: '' }).errors.date);
+    assert.equal(state.saveCustomer({ id: 'customer-01', name: 'Renamed Meats', contact: 'Phone 1' }).ok, true);
+    assert.equal(filterSales({ sales: state.sales, payments: state.salePayments, customers: state.customers, query: 'Renamed' }).length, 2);
+    assert.ok(state.saveCustomer({ id: 'customer-01', name: 'Malabar Traders' }).errors.name);
+    assert.ok(state.saveCustomer({ id: 'missing', name: 'Nobody' }).errors.record);
+  });
+
+  test('vendor payments and vendor names can be edited in place, preserving advance links', () => {
+    const state = new FarmDemo(); state.initializePurchases(date);
+    const payment = state.vendorPayments.find(record => record.id === 'vendor-payment-02');
+    const purchase = state.purchases.find(record => record.id === payment.purchaseId);
+    const edited = state.recordVendorPayment({ id: payment.id, purchaseId: purchase.id, date: '2026-11-27', amount: 12000, paymentModeId: 'pay-gpay', notes: 'Updated vendor payment.' });
+    assert.equal(edited.ok, true); assert.equal(edited.record.id, payment.id);
+    assert.equal(edited.record.amountPaise, 1200000); assert.equal(purchaseBalance(purchase, state.vendorPayments).duePaise, 1250000);
+    assert.ok(state.recordVendorPayment({ id: payment.id, purchaseId: purchase.id, date: '2026-11-27', amount: 24500.01, paymentModeId: 'pay-gpay', notes: '' }).errors.amount);
+    assert.ok(state.recordVendorPayment({ id: payment.id, purchaseId: purchase.id, date: '2026-11-25', amount: 1000, paymentModeId: 'pay-gpay', notes: '' }).errors.date);
+    assert.equal(state.saveVendor({ id: 'vendor-feed', name: 'Renamed Feed', contact: 'Phone 2' }).ok, true);
+    assert.equal(filterPurchases({ purchases: state.purchases, payments: state.vendorPayments, vendors: state.vendors, query: 'Renamed' }).length, 2);
+    assert.ok(state.saveVendor({ id: 'vendor-feed', name: 'Riverbend Supplies' }).errors.name);
+    const advance = state.saveCashAdvance({ date: '2026-11-19', direction: 'out', partyName: 'Linked person', purpose: 'Supplies', amount: 300, paymentModeId: 'pay-cash' }).record;
+    const linked = state.recordVendorPayment({ purchaseId: 'purchase-03', date: '2026-11-27', amount: 500, paymentModeId: 'pay-cash', advanceId: advance.id });
+    assert.equal(linked.ok, true);
+    assert.equal(state.advanceMatches.find(match => match.transactionId === `purchases:${linked.record.id}`).amountPaise, 30000);
+    assert.equal(state.recordVendorPayment({ id: linked.record.id, purchaseId: 'purchase-03', date: '2026-11-27', amount: 400, paymentModeId: 'pay-cash', notes: 'Reduced' }).ok, true);
+    assert.ok(state.recordVendorPayment({ id: linked.record.id, purchaseId: 'purchase-03', date: '2026-11-27', amount: 200, paymentModeId: 'pay-cash', notes: '' }).errors.amount);
+    assert.ok(state.recordVendorPayment({ id: linked.record.id, purchaseId: 'purchase-03', date: '2026-11-18', amount: 400, paymentModeId: 'pay-cash', notes: '' }).errors.date);
+  });
+
+  test('salary payments can be edited in place without exceeding agreed trip pay', () => {
+    const state = new FarmDemo(); state.initializeFleet(date);
+    const payment = state.driverSalaryPayments.find(record => record.id === 'salary-payment-01');
+    const edited = state.recordDriverSalary({ id: payment.id, driverId: payment.driverId, date, amount: 900, paymentModeId: 'pay-cash', notes: 'Updated salary payment.' });
+    assert.equal(edited.ok, true); assert.equal(edited.record.id, payment.id); assert.equal(edited.record.amountPaise, 90000);
+    assert.equal(driverPaySummary('driver-arun', state.trips, state.driverSalaryPayments).duePaise, 75000);
+    assert.ok(state.recordDriverSalary({ id: payment.id, driverId: payment.driverId, date, amount: 1650.01, paymentModeId: 'pay-cash', notes: '' }).errors.amount);
+    assert.ok(state.recordDriverSalary({ id: payment.id, driverId: payment.driverId, date: 'bad-date', amount: 900, paymentModeId: 'pay-cash', notes: '' }).errors.date);
   });
 }

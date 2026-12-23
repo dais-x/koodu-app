@@ -47,12 +47,15 @@ export function validateTrip(draft, { trips, vehicles, drivers, salaryPayments }
 
 export function validateSalaryPayment(draft, { drivers, trips, payments, paymentModes }) {
   const errors = {};
-  if (!drivers.some(driver => driver.id === draft.driverId)) errors.record = 'This driver is no longer available.';
+  const existing = draft.id ? payments.find(payment => payment.id === draft.id) : null;
+  if (draft.id && !existing) errors.record = 'This salary payment is no longer available.';
+  const driverId = existing?.driverId ?? draft.driverId;
+  if (!drivers.some(driver => driver.id === driverId)) errors.record = 'This driver is no longer available.';
   if (!isDateKey(draft.date)) errors.date = 'Choose a valid payment date.';
   const amount = toHundredths(draft.amount);
   if (!amount) errors.amount = 'Enter an amount above zero, with up to 2 decimal places.';
-  else if (amount > driverPaySummary(draft.driverId, trips, payments).duePaise) errors.amount = 'This amount exceeds the known salary payable. Set any missing agreed trip pay first.';
-  if (!paymentModes.some(mode => mode.id === draft.paymentModeId && mode.active)) errors.paymentModeId = 'Choose an active payment mode.';
+  else if (driverId && amount > driverPaySummary(driverId, trips, payments.filter(payment => payment.id !== draft.id)).duePaise) errors.amount = 'This amount exceeds the known salary payable. Set any missing agreed trip pay first.';
+  if (!paymentModes.some(mode => mode.id === draft.paymentModeId && (mode.active || existing?.paymentModeId === draft.paymentModeId))) errors.paymentModeId = 'Choose an active payment mode.';
   if ((draft.notes ?? '').length > 250) errors.notes = 'Keep payment notes within 250 characters.';
   return errors;
 }

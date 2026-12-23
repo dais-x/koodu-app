@@ -10,6 +10,7 @@
   import Brand from '$lib/components/layout/Brand.svelte';
   import { getFarmDemo } from '$lib/stores/context.js';
   import { localDateKey, shiftDate } from '$lib/utils/attendance.js';
+  import { personLabel } from '$lib/utils/people.js';
   import { employeeReportPeriods, employeeReportRange, employeeAttendanceRows, employeeWorkSummary } from '$lib/utils/attendance-report.js';
   import { formatDate } from '$lib/utils/format.js';
   import { printEmployeeReport } from '$lib/native/print.js';
@@ -18,7 +19,7 @@
   const columns = [{ key: 'date', label: 'Attendance date' }, { key: 'task', label: 'Primary task' }, { key: 'notes', label: 'Work accomplished' }];
   let employeeId = $state(''); let period = $state('week'); let today = $state('');
   let from = $state(''); let to = $state(''); let printDate = $state('');
-  let employees = $derived(demo.employees.map(employee => ({ value: employee.id, label: `${employee.name} · ${employee.code}${employee.active ? '' : ' (inactive)'}` })).sort((a, b) => a.label.localeCompare(b.label)));
+  let employees = $derived(demo.employees.filter(employee => String(employee.tags ?? 'E').toUpperCase().includes('E')).map(employee => ({ value: employee.id, label: `${personLabel(employee)} · ${employee.code}${employee.active ? '' : ' (inactive)'}` })).sort((a, b) => a.label.localeCompare(b.label)));
   let employee = $derived(demo.employees.find(record => record.id === employeeId));
   let range = $derived(employeeReportRange(period, today, from, to));
   let rows = $derived(range.error ? [] : employeeAttendanceRows({ records: demo.attendance, employees: demo.employees, tasks: demo.masters.tasks, employeeId, from: range.from, to: range.to }));
@@ -46,13 +47,13 @@
   {#if employee && !range.error}
     <div class="employee-report-header">
       <div class="employee-print-brand"><Brand small /><div class="employee-print-title"><p>ATTENDANCE & WORK LOG</p><h2>Employee report</h2><span>Farm management, simplified.</span></div></div>
-      <div class="employee-report-overview"><div class="employee-identity"><span class="employee-print-label">EMPLOYEE</span><h3>{employee.name}</h3><p>{employee.code}{#if !employee.active} · Inactive employee{/if}</p></div><div class="employee-period-block"><span class="employee-print-label">REPORTING PERIOD</span><p class="report-period">{periodLabel} · {formatDate(range.from)} – {formatDate(range.to)}</p><p class="employee-print-generated">Generated on {formatDate(printDate)}</p></div></div>
+      <div class="employee-report-overview"><div class="employee-identity"><span class="employee-print-label">EMPLOYEE</span><h3>{personLabel(employee)}</h3><p>{employee.code}{#if employee.details} · {employee.details}{/if}{#if !employee.active} · Inactive employee{/if}</p></div><div class="employee-period-block"><span class="employee-print-label">REPORTING PERIOD</span><p class="report-period">{periodLabel} · {formatDate(range.from)} – {formatDate(range.to)}</p><p class="employee-print-generated">Generated on {formatDate(printDate)}</p></div></div>
     </div>
     <div class="employee-work-summary" aria-label="Summary for the selected employee and period"><div><span>Days present</span><strong>{summary.daysPresent}</strong></div><div><span>Days with work notes</span><strong>{summary.daysWithNotes}</strong></div><div><span>Task types worked</span><strong>{summary.taskTypes}</strong></div></div>
     <div class="employee-print-log-heading"><h3>Attendance & work log</h3><span>{rows.length} recorded {rows.length === 1 ? 'check-in' : 'check-ins'} · Latest first</span></div>
-    <div class="employee-work-records"><ResponsiveTable {rows} {columns} cardsOnTablet caption={`Attendance and work for ${employee.name}, ${formatDate(range.from)} to ${formatDate(range.to)}`} emptyTitle="No attendance in this period" emptyDescription="Choose another reporting period or date range to review this employee’s recorded work.">
+    <div class="employee-work-records"><ResponsiveTable {rows} {columns} cardsOnTablet caption={`Attendance and work for ${personLabel(employee)}, ${formatDate(range.from)} to ${formatDate(range.to)}`} emptyTitle="No attendance in this period" emptyDescription="Choose another reporting period or date range to review this employee’s recorded work.">
       {#snippet cellContent(record, column)}
-        {#if column.key === 'date'}<span class="work-date">{formatDate(record.date)}</span><div class="employee-report-actions"><Button variant="ghost" onclick={() => ondetails(record.id)} aria-label={`View ${employee.name} on ${formatDate(record.date)}`}>View</Button><Button variant="ghost" onclick={() => onedit(record.id)} aria-label={`Edit ${employee.name} on ${formatDate(record.date)}`}>Edit</Button></div>
+        {#if column.key === 'date'}<span class="work-date">{formatDate(record.date)}</span><div class="employee-report-actions"><Button variant="ghost" onclick={() => ondetails(record.id)} aria-label={`View ${personLabel(employee)} on ${formatDate(record.date)}`}>View</Button><Button variant="ghost" onclick={() => onedit(record.id)} aria-label={`Edit ${personLabel(employee)} on ${formatDate(record.date)}`}>Edit</Button></div>
         {:else if column.key === 'task'}{record.taskName}
         {:else}<p class="full-work-notes">{record.notes || 'No work notes recorded.'}</p>{/if}
       {/snippet}

@@ -8,6 +8,7 @@
   import { getFarmDemo } from '$lib/stores/context.js';
   import { formatDate } from '$lib/utils/format.js';
   import { isDateKey } from '$lib/utils/attendance.js';
+  import { isAttendanceEmployee, personLabel } from '$lib/utils/people.js';
   let { onnotify = () => {} } = $props();
   const demo = getFarmDemo();
   const uid = $props.id();
@@ -19,7 +20,7 @@
   let notes = $state('');
   let errors = $state({});
   let existing = $derived(demo.attendance.find(record => record.id === editingId));
-  let employeeOptions = $derived(demo.employees.filter(employee => employee.active && !demo.attendance.some(record => record.date === date && record.employeeId === employee.id && record.id !== editingId)).map(employee => ({ value: employee.id, label: `${employee.name} · ${employee.code}` })));
+  let employeeOptions = $derived(demo.employees.filter(employee => isAttendanceEmployee(employee) && !demo.attendance.some(record => record.date === date && record.employeeId === employee.id && record.id !== editingId)).map(employee => ({ value: employee.id, label: `${personLabel(employee)} · ${employee.code}` })));
   let taskOptions = $derived(demo.masters.tasks.filter(task => task.active || task.id === existing?.taskId).map(task => ({ value: task.id, label: `${task.name}${task.active ? '' : ' (inactive)'}` })));
 
   export function show({ date: selectedDate = '', employeeId: selectedEmployee = '', recordId = '' } = {}) {
@@ -44,7 +45,8 @@
       form.querySelector('[aria-invalid="true"]')?.focus();
       return;
     }
-    const name = demo.employees.find(employee => employee.id === employeeId)?.name;
+    const employee = demo.employees.find(item => item.id === employeeId);
+    const name = employee ? personLabel(employee) : 'Employee';
     open = false;
     onnotify(editingId ? `${name}’s attendance updated.` : `${name} checked in.`);
   }

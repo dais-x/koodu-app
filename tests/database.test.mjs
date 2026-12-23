@@ -231,6 +231,75 @@ test('Koodu migration and authenticated database operations', async t => {
       assert.equal((await one("select has_function_privilege('authenticated','koodu_private.mutate_core(uuid,bigint,uuid,text,jsonb)','execute') as allowed")).allowed, false);
     });
 
+    await t.test('people tags, manual transactions, person mapping and edits are enforced', async () => {
+      const f = await farm();
+      const staff = (await mutate(f, 'saveEmployee', { name: 'Hari', tags: 'e', details: 'Staff member' })).result.record;
+      assert.equal(staff.tags, 'E'); assert.equal(staff.details, 'Staff member'); assert.equal(staff.active, true);
+      const finance = (await mutate(f, 'saveEmployee', { name: 'Babu', tags: 'F', details: 'Finance' })).result.record;
+      assert.equal(finance.tags, 'F');
+      await rejects(() => mutate(f, 'saveAttendance', { employeeId: finance.id, date: '2026-11-20', taskId: 'task-farming', notes: '' }), '23514');
+      assert.deepEqual((await snapshot(f)).attendance, []);
+      await mutate(f, 'saveAttendance', { employeeId: staff.id, date: '2026-11-20', taskId: 'task-farming', notes: 'Work done' });
+      assert.equal((await snapshot(f)).attendance.length, 1);
+      const editedStaff = (await mutate(f, 'saveEmployee', { id: staff.id, name: 'Hari S', tags: 'eh', details: 'Employee, Hindi', active: true })).result.record;
+      assert.equal(editedStaff.tags, 'EH'); assert.equal(editedStaff.details, 'Employee, Hindi');
+      await rejects(() => mutate(f, 'saveEmployee', { name: 'Bad tags', tags: 'E!' }), '22023');
+
+      const manual = (await mutate(f, 'saveManualTransaction', { date: '2026-11-20', direction: 'in', partyId: staff.id, amount: '5000', paymentModeId: 'pay-cash', notes: 'Feed money received' })).result.record;
+      assert.equal(manual.source, 'manual'); assert.equal(manual.direction, 'in'); assert.equal(manual.party_id, staff.id); assert.equal(manual.amount_paise, 500000); assert.equal(manual.notes, 'Feed money received');
+      let state = mapSnapshot(await snapshot(f));
+      let ledger = buildLedger(state);
+      const row = ledger.transactions.find(item => item.id === `manual:${manual.id}`);
+      assert.equal(row.kind, 'income'); assert.equal(row.direction, 'in'); assert.equal(row.party, 'EH.Hari S'); assert.equal(row.cashInPaise, 500000); assert.equal(row.notes, 'Feed money received');
+      assert.equal(dailyTotals(ledger.transactions).inflowPaise, 500000);
+      const updated = (await mutate(f, 'saveManualTransaction', { id: manual.id, date: '2026-11-21', direction: 'out', partyId: staff.id, amount: '1200', paymentModeId: 'pay-gpay', categoryId: 'expense-fuel', notes: 'Feed purchase paid' })).result.record;
+      assert.equal(updated.id, manual.id); assert.equal(updated.direction, 'out'); assert.equal(updated.amount_paise, 120000); assert.equal(updated.date, '2026-11-21');
+      state = mapSnapshot(await snapshot(f)); ledger = buildLedger(state);
+      assert.equal(dailyTotals(ledger.transactions).outflowPaise, 120000);
+      await rejects(() => mutate(f, 'saveManualTransaction', { date: '2026-11-20', direction: 'in', partyId: staff.id, amount: '100', paymentModeId: 'pay-cash', notes: '' }), '23514');
+      await rejects(() => mutate(f, 'saveManualTransaction', { date: '2026-11-20', direction: 'sideways', partyId: staff.id, amount: '100', paymentModeId: 'pay-cash', notes: 'Bad direction' }), '22023');
+      await mutate(f, 'saveEmployee', { id: finance.id, name: 'Babu', tags: 'F', details: 'Finance', active: false });
+      await rejects(() => mutate(f, 'saveManualTransaction', { date: '2026-11-20', direction: 'out', partyId: finance.id, amount: '100', paymentModeId: 'pay-cash', notes: 'Inactive person' }), '23514');
+      await mutate(f, 'removeManualTransaction', { id: manual.id });
+      state = mapSnapshot(await snapshot(f));
+      assert.equal(state.manualTransactions.length, 0);
+      assert.equal(dailyTotals(buildLedger(state).transactions).outflowPaise, 0);
+    });
+
+    await t.test('existing collections, vendor payments and salary payments can be edited with guards', async () => {
+      const f = await farm();
+      const s = await sale(f, { amountReceived: '100', paymentModeId: 'pay-cash' });
+      const collection = (await snapshot(f)).financial_transactions.find(item => item.source === 'sales');
+      const editedCollection = (await mutate(f, 'recordSalePayment', { id: collection.id, saleId: s.id, date: '2026-11-21', amount: '200', paymentModeId: 'pay-gpay', notes: 'Corrected collection' })).result.record;
+      assert.equal(editedCollection.id, collection.id); assert.equal(editedCollection.amount_paise, 20000); assert.equal(editedCollection.date, '2026-11-21'); assert.equal(editedCollection.notes, 'Corrected collection');
+      await rejects(() => mutate(f, 'recordSalePayment', { id: collection.id, saleId: s.id, date: '2026-11-21', amount: '301', paymentModeId: 'pay-gpay', notes: '' }), '23514');
+      await rejects(() => mutate(f, 'recordSalePayment', { id: collection.id, saleId: s.id, date: '2026-11-19', amount: '100', paymentModeId: 'pay-gpay', notes: '' }), '23514');
+
+      const p = await purchase(f, { amountPaid: '0' });
+      const advance = (await mutate(f, 'saveCashAdvance', { date: '2026-11-19', direction: 'out', partyName: 'Linked person', purpose: 'Supplies', amount: '300', paymentModeId: 'pay-cash' })).result.record;
+      const payment = (await mutate(f, 'recordVendorPayment', { purchaseId: p.id, date: '2026-11-20', amount: '500', paymentModeId: 'pay-cash', advanceId: advance.id })).result.record;
+      assert.equal((await snapshot(f)).advance_matches.length, 1);
+      const editedPayment = (await mutate(f, 'recordVendorPayment', { id: payment.id, purchaseId: p.id, date: '2026-11-21', amount: '400', paymentModeId: 'pay-gpay', notes: 'Corrected vendor payment' })).result.record;
+      assert.equal(editedPayment.id, payment.id); assert.equal(editedPayment.amount_paise, 40000); assert.equal(editedPayment.date, '2026-11-21'); assert.equal(editedPayment.notes, 'Corrected vendor payment');
+      await rejects(() => mutate(f, 'recordVendorPayment', { id: payment.id, purchaseId: p.id, date: '2026-11-21', amount: '200', paymentModeId: 'pay-gpay', notes: '' }), '23514');
+      await rejects(() => mutate(f, 'recordVendorPayment', { id: payment.id, purchaseId: p.id, date: '2026-11-18', amount: '400', paymentModeId: 'pay-gpay', notes: '' }), '23514');
+
+      const driver = await master(f, 'drivers', 'Edit driver');
+      const vehicle = (await mutate(f, 'saveMaster', { collection: 'vehicles', registration: 'KL 01 CD 3456', name: 'Truck', driverId: driver.id })).result.record;
+      await mutate(f, 'saveTrip', { date: '2026-11-20', vehicleId: vehicle.id, driverId: driver.id, destination: 'Delivery', salary: '500', fuel: '0', food: '0', tolls: '0', other: '0' });
+      const salary = (await mutate(f, 'recordDriverSalary', { driverId: driver.id, date: '2026-11-20', amount: '400', paymentModeId: 'pay-cash' })).result.record;
+      const editedSalary = (await mutate(f, 'recordDriverSalary', { id: salary.id, driverId: driver.id, date: '2026-11-21', amount: '300', paymentModeId: 'pay-gpay', notes: 'Corrected salary' })).result.record;
+      assert.equal(editedSalary.id, salary.id); assert.equal(editedSalary.amount_paise, 30000); assert.equal(editedSalary.payment_mode_id, 'pay-gpay'); assert.equal(editedSalary.notes, 'Corrected salary');
+      await rejects(() => mutate(f, 'recordDriverSalary', { id: salary.id, driverId: driver.id, date: '2026-11-21', amount: '501', paymentModeId: 'pay-gpay', notes: '' }), '23514');
+
+      const customerId = (await snapshot(f)).sales[0].customer_id;
+      const renamedCustomer = (await mutate(f, 'saveCustomer', { id: customerId, name: 'Renamed customer', contact: 'New contact' })).result.record;
+      assert.equal(renamedCustomer.name, 'Renamed customer'); assert.equal(renamedCustomer.contact, 'New contact');
+      const vendorId = (await snapshot(f)).purchases[0].vendor_id;
+      const renamedVendor = (await mutate(f, 'saveVendor', { id: vendorId, name: 'Renamed vendor', contact: 'Vendor contact' })).result.record;
+      assert.equal(renamedVendor.name, 'Renamed vendor'); assert.equal(renamedVendor.contact, 'Vendor contact');
+    });
+
     await t.test('all exposed business tables have RLS and only the intended RPCs are executable', async () => {
       await db.exec('reset role');
       const tables = (await db.query("select c.relname,c.relrowsecurity from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='r'")).rows;

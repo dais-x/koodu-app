@@ -6,14 +6,29 @@
   import { getFarmDemo } from '$lib/stores/context.js';
   import { buildLedger, sourceName } from '$lib/utils/report.js';
   import { formatDate, formatPaise } from '$lib/utils/format.js';
-  let { onadvance = () => {} } = $props();
+  let { onadvance = () => {}, onedit = () => {}, onnotify = () => {} } = $props();
   const demo = getFarmDemo(); let open = $state(false); let id = $state('');
+  let confirmOpen = $state(false); let removeError = $state('');
   let ledger = $derived(buildLedger(demo)); let row = $derived(ledger.transactions.find(item => item.id === id));
   let matches = $derived(ledger.assessment.matches.filter(match => match.transactionId === id && match.appliedPaise > 0));
   let mode = $derived(row?.source === 'advance-expenses' ? 'From advance balance' : demo.masters.payments.find(item => item.id === row?.paymentModeId)?.name ?? (row?.paymentModeId ? 'Unknown mode' : 'Not recorded'));
   let directAdvance = $derived(row?.source === 'advance-expenses' ? demo.cashAdvances.find(item => item.id === row.advanceId) : null);
-  export function show(transactionId) { id = transactionId; open = true; }
+  let editHref = $derived.by(() => {
+    if (!row || !['sales', 'purchases', 'salary', 'fleet'].includes(row.source)) return '';
+    if (row.source === 'sales') return `/sales?collection=${encodeURIComponent(row.originalId)}`;
+    if (row.source === 'purchases') return `/purchases?payment=${encodeURIComponent(row.originalId)}`;
+    if (row.source === 'salary') return `/fleet?salary=${encodeURIComponent(row.originalId)}`;
+    return row.tripId ? `/fleet?trip=${encodeURIComponent(row.tripId)}` : '';
+  });
+  export function show(transactionId) { id = transactionId; removeError = ''; open = true; }
   async function advance(advanceId) { open = false; await tick(); onadvance(advanceId); }
+  async function edit() { if (!row) return; const current = row; open = false; await tick(); onedit(current); }
+  function askRemove() { removeError = ''; confirmOpen = true; }
+  async function removeManual() {
+    const result = await demo.removeManualTransaction(row.originalId);
+    if (result?.ok === false) { removeError = result.error || 'This transaction is no longer available.'; return; }
+    confirmOpen = false; open = false; onnotify('Transaction removed. Balance updated.');
+  }
 </script>
 
 <Modal busy={Boolean(demo.saving)} bind:open title={row?.reference ?? 'Transaction details'} description={row ? `${sourceName(row.source)} · ${formatDate(row.date)}` : 'Source transaction'}>
@@ -26,10 +41,16 @@
     </dl>
     {#if matches.length}<section class="report-detail-section"><h3>Advance funding</h3>{#each matches as match (match.id)}<div class="funding"><button class="report-text-link" onclick={() => advance(match.advanceId)}>{match.advance.code} · {formatDate(match.advance.date)}</button><span>{formatPaise(match.appliedPaise)}</span></div>{/each}<p class="report-hint">The advance is counted on its own date. This expense adds only the amount paid separately.</p></section>{/if}
     {#if directAdvance}<section class="report-detail-section"><h3>Paid from advance</h3><button class="report-text-link" onclick={() => advance(directAdvance.id)}>{directAdvance.code} · {directAdvance.partyName}</button><p class="report-hint">This spending reduces the advance balance. The money was already counted when the advance was given.</p></section>{/if}
-    {#if row.notes}<section class="report-detail-section"><h3>Notes</h3><p class="report-notes">{row.notes}</p></section>{/if}
+    {#if row.notes && row.source !== 'manual'}<section class="report-detail-section"><h3>Notes</h3><p class="report-notes">{row.notes}</p></section>{/if}
     <p class="report-hint source-note">Review or change this record in its source module.{#if row.source === 'fleet'} Trip payment modes were not captured in Fleet.{/if}</p>
   {:else}<p class="report-hint">This source transaction is no longer available.</p>{/if}
-  {#snippet footer()}<Button disabled={Boolean(demo.saving)} variant="outline" onclick={() => open = false}>Close</Button>{#if directAdvance}<Button onclick={() => advance(directAdvance.id)}>View advance</Button>{:else if row}<a class="source-link" href={row.href}>Open {row.source === 'sales' ? 'Sales' : row.source === 'purchases' ? 'Purchases' : 'Fleet'}</a>{/if}{/snippet}
+  {#snippet footer()}{#if row?.source === 'manual'}<button class="report-remove-link" disabled={demo.canWrite === false || Boolean(demo.saving)} onclick={askRemove}>Remove</button>{/if}<Button disabled={Boolean(demo.saving)} variant="outline" onclick={() => open = false}>Close</Button>{#if directAdvance}<Button onclick={() => advance(directAdvance.id)}>View advance</Button>{/if}{#if row && ['manual', 'advance-expenses'].includes(row.source)}<Button disabled={demo.canWrite === false} onclick={edit}>{row.source === 'manual' ? 'Edit transaction' : 'Edit expense'}</Button>{:else if row && editHref}<a class="source-link" href={editHref}>Edit in {row.source === 'sales' ? 'Sales' : row.source === 'purchases' ? 'Purchases' : 'Fleet'}</a>{/if}{/snippet}
+</Modal>
+
+<Modal busy={Boolean(demo.saving)} bind:open={confirmOpen} title="Remove this transaction?" description={row ? `${formatPaise(row.amountPaise)} · ${formatDate(row.date)} · ${row.party}` : 'Confirm removal'}>
+  <p class="report-hint">This removes the manual transaction and recalculates the running cash balance.</p>
+  {#if removeError}<p class="request-error" role="alert">{removeError}</p>{/if}
+  {#snippet footer()}<Button disabled={Boolean(demo.saving)} variant="outline" onclick={() => confirmOpen = false}>Keep transaction</Button><Button loading={Boolean(demo.saving)} disabled={demo.canWrite === false} variant="danger" onclick={removeManual}>Remove transaction</Button>{/snippet}
 </Modal>
 
 <style>
