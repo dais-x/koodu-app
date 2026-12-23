@@ -14,16 +14,17 @@
   import PurchaseEditor from '$lib/components/modules/purchases/PurchaseEditor.svelte';
   import PurchaseDetails from '$lib/components/modules/purchases/PurchaseDetails.svelte';
   import VendorPaymentEditor from '$lib/components/modules/purchases/VendorPaymentEditor.svelte';
+  import TableReportModal from '$lib/components/ui/TableReportModal.svelte';
   import { getFarmDemo } from '$lib/stores/context.js';
   import { localDateKey, historyRangeError } from '$lib/utils/attendance.js';
-  import { purchaseTypes, filterPurchases, summarizePurchases } from '$lib/utils/purchases.js';
-  import { formatPaise } from '$lib/utils/format.js';
+  import { purchaseTypes, purchaseTypeName, filterPurchases, summarizePurchases } from '$lib/utils/purchases.js';
+  import { formatDate, formatPaise } from '$lib/utils/format.js';
   const demo = getFarmDemo();
   const views = [{ value: 'history', label: 'Purchase history' }, { value: 'vendors', label: 'Vendor payables' }];
   const statuses = [{ value: 'all', label: 'All statuses' }, { value: 'outstanding', label: 'Outstanding only' }, { value: 'paid', label: 'Paid' }, { value: 'partial', label: 'Partially paid' }, { value: 'pending', label: 'Pending' }];
   const kinds = [{ value: 'all', label: 'All entry types' }, ...purchaseTypes];
   let view = $state('history'); let ready = $state(false); let query = $state(''); let status = $state('all');
-  let from = $state(''); let to = $state(''); let vendorId = $state('all'); let kind = $state('all'); let moreFilters = $state(false);
+  let from = $state(''); let to = $state(''); let vendorId = $state('all'); let kind = $state('all'); let moreFilters = $state(false); let reportOpen = $state(false);
   let message = $state(''); let tone = $state('success');
   let editor; let details; let paymentEditor;
   let vendors = $derived([{ value: 'all', label: 'All vendors' }, ...demo.vendors.map(vendor => ({ value: vendor.id, label: vendor.name }))]);
@@ -61,7 +62,7 @@
   <div class="purchases-summary" aria-label={view === 'history' ? 'Summary for shown entries' : 'Summary for all vendor entries'}><div><span>Purchases & expenses</span><strong>{formatPaise(summary.totalPaise)}</strong></div><div><span>Amount paid</span><strong>{formatPaise(summary.paidPaise)}</strong></div><div><span>Outstanding payables</span><strong class="purchase-warning">{formatPaise(summary.duePaise)}</strong></div><div><span>Operational expenses</span><strong>{formatPaise(summary.operatingPaise)}</strong></div></div>
   <p class="summary-note">{view === 'history' ? 'Summary for shown entries.' : 'Summary for all vendor entries.'} Operational expenses are included in the total. Paid includes all payments against these entries.</p>
   <div class="purchase-views"><SegmentedControl bind:value={view} options={views} label="Purchase view" /></div>
-  {#if view === 'history'}<section class="panel" aria-labelledby="purchase-history-heading"><div class="panel-heading"><div><h2 id="purchase-history-heading">Purchases & expenses</h2><p>Feed, operational supplies and individual recurring expense occurrences.</p></div></div>
+  {#if view === 'history'}<section class="panel" aria-labelledby="purchase-history-heading"><div class="panel-heading"><div><h2 id="purchase-history-heading">Purchases & expenses</h2><p>Feed, operational supplies and individual recurring expense occurrences.</p></div><Button variant="outline" onclick={() => reportOpen = true}><Icon name="Printer" size={16} />Print report</Button></div>
     <div class="main-filters"><Input label="Search entries" type="search" bind:value={query} placeholder="Vendor, item, reference or notes…" /><Select label="Payment status" bind:value={status} options={statuses} /></div>
     <details class="extra-filters" bind:open={moreFilters}><summary>More filters{#if from || to || vendorId !== 'all' || kind !== 'all'} · active{/if}</summary><div><Input label="From entry date" type="date" lang="en-GB" bind:value={from} /><Input label="To entry date" type="date" lang="en-GB" bind:value={to} /><Select label="Vendor / payee" bind:value={vendorId} options={vendors} /><Select label="Entry type" bind:value={kind} options={kinds} /></div></details>
     {#if rangeError}<p class="purchase-error range-error" role="alert">{rangeError}</p>{/if}
@@ -73,6 +74,36 @@
 <PurchaseDetails bind:this={details} onedit={editEntry} onpay={pay} onrepeat={repeatEntry} oneditpayment={editPayment} onnotify={notify} />
 <VendorPaymentEditor bind:this={paymentEditor} onnotify={deferNotice} onsaved={id => details.show(id, true, savedNotice)} />
 <Toast sequence={notificationSequence} {message} {tone} ondismiss={() => message = ''} />
+
+<TableReportModal
+  bind:open={reportOpen}
+  title="Purchases & expenses report"
+  subtitle="Feed, supplies and operational expenses"
+  filters={`Status: ${status} · Type: ${kind}${from || to ? ` · Dates: ${from ? formatDate(from) : 'Start'} – ${to ? formatDate(to) : 'End'}` : ''}${query ? ` · Search: "${query}"` : ''}`}
+  summary={[
+    { label: 'Total amount', value: formatPaise(summary.totalPaise) },
+    { label: 'Paid', value: formatPaise(summary.paidPaise) },
+    { label: 'Outstanding', value: formatPaise(summary.duePaise) },
+    { label: 'Operational', value: formatPaise(summary.operatingPaise) }
+  ]}
+  columns={[
+    { key: 'entry', label: 'Entry' },
+    { key: 'vendor', label: 'Vendor' },
+    { key: 'type', label: 'Type' },
+    { key: 'amount', label: 'Amount', align: 'right' },
+    { key: 'paid', label: 'Paid', align: 'right' },
+    { key: 'due', label: 'Due', align: 'right' }
+  ]}
+  rows={rows.map(r => ({
+    id: r.id,
+    entry: `${r.code} · ${formatDate(r.date)}\n${r.item}`,
+    vendor: r.vendor?.name ?? 'Unknown',
+    type: purchaseTypeName(r.kind),
+    amount: formatPaise(r.amountPaise),
+    paid: formatPaise(r.paidPaise),
+    due: formatPaise(r.duePaise)
+  }))}
+/>
 
 <style>
   .purchases-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 18px; margin-bottom: 24px; }

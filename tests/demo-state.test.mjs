@@ -7,9 +7,10 @@ import { compileModule } from 'svelte/compiler';
 import { formatDate, formatMoney, formatWeight } from '../src/lib/utils/format.js';
 import { filterAttendanceHistory, historyRangeError, isDateKey, shiftDate } from '../src/lib/utils/attendance.js';
 import { monthDays, monthWeeks, shiftMonth, dateInMonth, attendanceCounts } from '../src/lib/utils/attendance-calendar.js';
-import { employeeReportRange, employeeAttendanceRows, employeeWorkSummary } from '../src/lib/utils/attendance-report.js';
+import { employeeReportRange, employeeAttendanceRows, employeeWorkSummary, employeeReportLedger } from '../src/lib/utils/attendance-report.js';
+import { employeeTransactions, transactionSummary, financePersonOptions, validateAadhar, maskAadhar, formatAadhar } from '../src/lib/utils/people.js';
 import { saleBalance, saleTotalPaise, toHundredths, filterSales, summarizeSales } from '../src/lib/utils/sales.js';
-import { driverPaySummary, tripCostPaise, filterTrips, employeeTrips, tripCrew } from '../src/lib/utils/fleet.js';
+import { driverPaySummary, tripCostPaise, filterTrips, employeeTrips, tripCrew, tripLocations, summarizeTripExpenses } from '../src/lib/utils/fleet.js';
 import { purchaseBalance, filterPurchases, summarizePurchases, vendorPayables } from '../src/lib/utils/purchases.js';
 import { reportCases } from './report-cases.mjs';
 import './balance-register-cases.mjs';
@@ -135,24 +136,24 @@ test('Admin employee creation supplies unique codes and immediately supports att
   const saved = demo.saveEmployee({ name: '  New   team member  ' });
   assert.equal(saved.ok, true);
   assert.equal(saved.record.name, 'New team member');
-  assert.equal(saved.record.code, 'EMP-010');
+  assert.equal(saved.record.code, 'EMP-012');
   assert.equal(saved.record.active, true);
-  assert.equal(other.employees.length, 9);
+  assert.equal(other.employees.length, 11);
   const second = demo.saveEmployee({ name: 'New team member' });
   assert.equal(second.ok, true);
-  assert.equal(second.record.code, 'EMP-011');
+  assert.equal(second.record.code, 'EMP-013');
   assert.notEqual(second.record.id, saved.record.id);
   const checked = demo.saveAttendance({ date: '2026-11-27', employeeId: saved.record.id, taskId: 'task-farming', notes: 'Prepared feed.' });
   assert.equal(checked.ok, true);
   assert.equal(attendanceCounts(demo.attendance).get('2026-11-27'), 4);
   const edited = demo.saveEmployee({ id: saved.record.id, name: 'Updated team member' });
   assert.equal(edited.ok, true);
-  assert.equal(edited.record.code, 'EMP-010');
+  assert.equal(edited.record.code, 'EMP-012');
   assert.equal(edited.record.id, saved.record.id);
   const history = filterAttendanceHistory({ records: demo.attendance, employees: demo.employees, tasks: demo.masters.tasks, query: 'Updated team member' });
   assert.equal(history.length, 1);
   assert.equal(history[0].id, checked.record.id);
-  assert.equal(history[0].employeeCode, 'EMP-010');
+  assert.equal(history[0].employeeCode, 'EMP-012');
 });
 
 test('invalid employee additions and edits leave the shared roster unchanged', () => {
@@ -653,9 +654,8 @@ test('demo reference validation, driver deactivation and removal results match c
   assert.equal(demo.saveMaster('vehicles', { ...vehicle, registration: demo.masters.vehicles[1].registration }).ok, false);
   assert.equal(demo.saveMaster('vehicles', { ...vehicle, driverId: 'driver-missing' }).ok, false);
   const arun = demo.employees.find(person => person.id === 'driver-arun');
-  assert.equal(demo.saveEmployee({ ...arun, active: false }).ok, false);
-  assert.equal(demo.toggleMaster('vehicles', vehicle.id).ok, true);
   assert.equal(demo.saveEmployee({ ...arun, active: false }).ok, true);
+  assert.equal(demo.toggleMaster('vehicles', vehicle.id).ok, true);
   const record = demo.purchases.find(item => item.id === 'purchase-01');
   const rejected = demo.savePurchase({ ...purchaseDraft(record), advanceId: 'advance-01' });
   assert.equal(rejected.ok, false);
@@ -694,4 +694,89 @@ test('trip roles validate distinct active people and employee profiles include e
   assert.equal(active.ok, true);
   assert.equal(active.record.coDriverId, '');
   assert.equal(active.record.loaderId, 'employee-06');
+});
+
+test('employee report ledger includes Leave days, multi-work items, school duty petrol and cascading dues', () => {
+  const demo = new FarmDemo();
+  demo.initializeAttendance('2026-11-27');
+  // employee-01 has attendance on 2026-11-27 (wage 700 paid 700) and 2026-11-26 (wage 700 paid 0, school duty petrol 250 paid 100)
+  const withPetrol = employeeReportLedger({
+    records: demo.attendance,
+    employees: demo.employees,
+    tasks: demo.masters.tasks,
+    employeeId: 'employee-01',
+    from: '2026-11-25',
+    to: '2026-11-27',
+    includePetrolInWage: true
+  });
+  assert.equal(withPetrol.rows.length, 3);
+  assert.equal(withPetrol.rows[0].status, 'leave');
+  assert.equal(withPetrol.rows[0].taskName, 'Leave');
+  assert.equal(withPetrol.rows[1].schoolDuty, true);
+  assert.equal(withPetrol.rows[1].runningWageDuePaise, 70000);
+  assert.equal(withPetrol.rows[1].runningPetrolDuePaise, 15000);
+  assert.equal(withPetrol.rows[1].runningTotalDuePaise, 85000);
+  assert.equal(withPetrol.rows[2].runningTotalDuePaise, 85000);
+  assert.equal(withPetrol.summary.daysPresent, 2);
+  assert.equal(withPetrol.summary.daysLeave, 1);
+  assert.equal(withPetrol.summary.totalPayablePaise, 85000);
+
+  const withoutPetrol = employeeReportLedger({
+    records: demo.attendance,
+    employees: demo.employees,
+    tasks: demo.masters.tasks,
+    employeeId: 'employee-01',
+    from: '2026-11-25',
+    to: '2026-11-27',
+    includePetrolInWage: false
+  });
+  assert.equal(withoutPetrol.summary.totalPayablePaise, 70000);
+
+  // EH employee uses monthly wage
+  const ehLedger = employeeReportLedger({
+    records: demo.attendance,
+    employees: demo.employees,
+    tasks: demo.masters.tasks,
+    employeeId: 'employee-03',
+    from: '2026-11-26',
+    to: '2026-11-27',
+    includePetrolInWage: true
+  });
+  assert.equal(ehLedger.summary.wageType, 'monthly');
+  assert.equal(ehLedger.summary.monthlyWagePaise, 1800000);
+  assert.equal(ehLedger.summary.totalPayablePaise, 1800000);
+});
+
+test('finance contacts, Aadhar validation, employee transactions and trip location filter work cleanly', () => {
+  const demo = new FarmDemo();
+  demo.initializeAttendance('2026-11-27');
+  demo.initializeFleet('2026-11-27');
+  demo.initializeReport('2026-11-27');
+
+  const options = financePersonOptions(demo.employees);
+  assert.ok(options[0].label.startsWith('F.'));
+  assert.ok(options[0].label.includes('Finance'));
+
+  assert.equal(validateAadhar('1234 5678 9012'), '');
+  assert.ok(validateAadhar('12345'));
+  assert.equal(formatAadhar('123456789012'), '1234 5678 9012');
+  assert.equal(maskAadhar('123456789012'), '•••• •••• 9012');
+  const savedEH = demo.saveEmployee({ id: 'employee-03', name: 'Suresh Babu', tags: 'EH', aadharNumber: '1234 5678 9012' });
+  assert.equal(savedEH.ok, true);
+  assert.equal(savedEH.record.aadharNumber, '123456789012');
+
+  const txRows = employeeTransactions('employee-01', demo);
+  assert.ok(txRows.some(r => r.source === 'wage'));
+  assert.ok(txRows.some(r => r.source === 'petrol'));
+  assert.ok(transactionSummary(txRows).paidPaise > 0);
+
+  const locs = tripLocations(demo.trips);
+  assert.ok(locs.includes('Perumbavoor market'));
+  const filtered = filterTrips({ trips: demo.trips, expenses: demo.tripExpenses, vehicles: demo.masters.vehicles, employees: demo.employees, location: 'Perumbavoor market' });
+  assert.equal(filtered.length, 1);
+  const expSummary = summarizeTripExpenses(filtered, demo.tripExpenses);
+  assert.equal(expSummary.fuelPaise, 110000);
+  assert.equal(expSummary.foodPaise, 15000);
+  assert.equal(expSummary.tollsPaise, 8000);
+  assert.equal(expSummary.totalExpensePaise, 133000);
 });

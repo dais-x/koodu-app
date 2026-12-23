@@ -11,7 +11,7 @@
   import { getAccount } from '$lib/stores/account.svelte.js';
   import { getFarmDemo } from '$lib/stores/context.js';
   const account = getAccount(); const farm = getFarmDemo();
-  let { children, active = 'attendance', currentPage = 'Employee attendance' } = $props();
+  let { children, active = 'attendance', currentPage = 'Employees' } = $props();
   let collapsed = $state(false);
   let drawer;
   let action = $state.raw(null);

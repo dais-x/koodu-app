@@ -7,34 +7,38 @@
   import StatusBadge from '$lib/components/ui/StatusBadge.svelte';
   import Modal from '$lib/components/ui/Modal.svelte';
   import ResponsiveTable from '$lib/components/ui/ResponsiveTable.svelte';
+  import TableReportModal from '$lib/components/ui/TableReportModal.svelte';
   import { getFarmDemo } from '$lib/stores/context.js';
-  import { personLabel } from '$lib/utils/people.js';
   let { onnotify = () => {} } = $props();
   const demo = getFarmDemo();
   const uid = $props.id();
-  const columns = [{ key: 'registration', label: 'Vehicle' }, { key: 'driver', label: 'Assigned driver' }, { key: 'status', label: 'Status' }, { key: 'actions', label: 'Actions' }];
+  const columns = [{ key: 'registration', label: 'Vehicle' }, { key: 'trips', label: 'Trips logged', align: 'right' }, { key: 'status', label: 'Status' }, { key: 'actions', label: 'Actions' }];
   const statuses = [{ value: 'all', label: 'All statuses' }, { value: 'active', label: 'Active' }, { value: 'inactive', label: 'Inactive' }];
   let query = $state('');
   let status = $state('all');
   let formOpen = $state(false);
+  let reportOpen = $state(false);
   let editingId = $state('');
   let registration = $state('');
   let name = $state('');
-  let driverId = $state('unassigned');
   let errors = $state({});
   let confirmOpen = $state(false);
   let pending = $state(null);
-  const driverName = id => { const person = demo.employees.find(employee => employee.id === id); return person ? personLabel(person) : 'Unassigned'; };
   let vehicles = $derived(demo.masters.vehicles);
-  let filtered = $derived(vehicles.filter(vehicle => `${vehicle.registration} ${vehicle.name} ${driverName(vehicle.driverId)}`.toLowerCase().includes(query.toLowerCase().trim()) && (status === 'all' || vehicle.active === (status === 'active'))));
-  let drivers = $derived([{ value: 'unassigned', label: 'Assign later' }, ...demo.employees.filter(person => person.active || person.id === driverId).map(person => ({ value: person.id, label: `${personLabel(person)} · ${person.code}${person.active ? '' : ' (inactive)'}` }))]);
+  let filtered = $derived(vehicles.filter(vehicle => `${vehicle.registration} ${vehicle.name}`.toLowerCase().includes(query.toLowerCase().trim()) && (status === 'all' || vehicle.active === (status === 'active'))));
   let activeCount = $derived(vehicles.filter(vehicle => vehicle.active).length);
+  let reportRows = $derived(filtered.map(v => ({
+    id: v.id,
+    registration: v.registration,
+    name: v.name || '—',
+    trips: String(demo.trips.filter(t => t.vehicleId === v.id).length),
+    status: v.active ? 'Active' : 'Inactive'
+  })));
 
   function startEdit(vehicle = null) {
     editingId = vehicle?.id ?? '';
     registration = vehicle?.registration ?? '';
     name = vehicle?.name ?? '';
-    driverId = vehicle?.driverId || 'unassigned';
     errors = {};
     formOpen = true;
   }
@@ -47,7 +51,7 @@
       registration: !cleaned ? 'Enter the vehicle registration.' : !/^[A-Z0-9 -]{5,20}$/.test(cleaned) ? 'Use 5–20 letters, numbers, spaces or hyphens.' : vehicles.some(vehicle => vehicle.id !== editingId && canonical(vehicle.registration) === canonical(cleaned)) ? 'This vehicle is already registered. Edit its existing record.' : ''
     };
     if (errors.registration) { event.currentTarget.querySelector('input')?.focus(); return; }
-    const result = await demo.saveMaster('vehicles', { id: editingId || undefined, registration: cleaned, name: name.trim(), driverId: driverId === 'unassigned' ? '' : driverId });
+    const result = await demo.saveMaster('vehicles', { id: editingId || undefined, registration: cleaned, name: name.trim(), driverId: '' });
     if (result?.ok === false) { errors = { registration: result.error || result.errors?.record }; return; }
     formOpen = false;
     query = '';
@@ -73,30 +77,51 @@
 </script>
 
 <section class="panel" aria-labelledby={`${uid}-heading`}>
-  <div class="panel-heading"><div><h2 id={`${uid}-heading`}>Vehicle register</h2><p>Add your vehicles and choose their regular driver from People.</p></div><Badge tone="success">{activeCount} active</Badge></div>
-  <div class="admin-toolbar"><div class="admin-search"><Input label="Search vehicles or drivers" type="search" bind:value={query} placeholder="Registration, vehicle or driver…" /></div><div class="admin-filter"><Select label="Status" bind:value={status} options={statuses} /></div><div class="toolbar-action"><Button disabled={demo.canManage === false || Boolean(demo.saving)} mobileAction="Add vehicle" onclick={() => startEdit()}><Icon name="Plus" size={16} />Add vehicle</Button></div></div>
+  <div class="panel-heading">
+    <div><h2 id={`${uid}-heading`}>Vehicle register</h2><p>Add your farm vehicles. Drivers, co-drivers and loaders are chosen per trip, not fixed to a vehicle.</p></div>
+    <div class="head-right"><Badge tone="success">{activeCount} active</Badge><Button variant="outline" onclick={() => reportOpen = true}><Icon name="Printer" size={16} />Print report</Button></div>
+  </div>
+  <div class="admin-toolbar"><div class="admin-search"><Input label="Search vehicles" type="search" bind:value={query} placeholder="Registration or vehicle label…" /></div><div class="admin-filter"><Select label="Status" bind:value={status} options={statuses} /></div><div class="toolbar-action"><Button disabled={demo.canManage === false || Boolean(demo.saving)} mobileAction="Add vehicle" onclick={() => startEdit()}><Icon name="Plus" size={16} />Add vehicle</Button></div></div>
   <ResponsiveTable rows={filtered} {columns} caption="Vehicle register" emptyTitle="No vehicles found" emptyDescription="Try a different search, reset filters, or add a vehicle.">
     {#snippet cellContent(vehicle, column)}
       {#if column.key === 'registration'}<span class="admin-record-name">{vehicle.registration}</span><span class="admin-record-description">{vehicle.name || 'No vehicle label added'}</span>
-      {:else if column.key === 'driver'}<span class:unassigned={!vehicle.driverId}>{driverName(vehicle.driverId)}</span>{#if vehicle.driverId && !demo.employees.find(person => person.id === vehicle.driverId)?.active}<span class="admin-record-description">Inactive driver · update assignment</span>{/if}
+      {:else if column.key === 'trips'}<span>{demo.trips.filter(t => t.vehicleId === vehicle.id).length} trips</span>
       {:else if column.key === 'status'}<StatusBadge active={vehicle.active} />
-      {:else}<div class="admin-row-actions"><button disabled={demo.canManage === false || Boolean(demo.saving)} onclick={() => startEdit(vehicle)} aria-label={`Edit ${vehicle.registration}`}><Icon name="Pencil" size={13} />Edit / assign</button><button disabled={demo.canManage === false || Boolean(demo.saving)} onclick={() => requestToggle(vehicle)} aria-label={`${vehicle.active ? 'Deactivate' : 'Activate'} ${vehicle.registration}`}><Icon name="Power" size={13} />{vehicle.active ? 'Deactivate' : 'Activate'}</button></div>{/if}
+      {:else}<div class="admin-row-actions"><button disabled={demo.canManage === false || Boolean(demo.saving)} onclick={() => startEdit(vehicle)} aria-label={`Edit ${vehicle.registration}`}><Icon name="Pencil" size={13} />Edit</button><button disabled={demo.canManage === false || Boolean(demo.saving)} onclick={() => requestToggle(vehicle)} aria-label={`${vehicle.active ? 'Deactivate' : 'Activate'} ${vehicle.registration}`}><Icon name="Power" size={13} />{vehicle.active ? 'Deactivate' : 'Activate'}</button></div>{/if}
     {/snippet}
   </ResponsiveTable>
-  <div class="admin-table-footer"><span role="status">Showing {filtered.length} of {vehicles.length} vehicles</span>{#if query || status !== 'all'}<button onclick={() => { query = ''; status = 'all'; }}>Reset filters</button>{:else}<span>Drivers are managed in People &amp; employees.</span>{/if}</div>
+  <div class="admin-table-footer"><span role="status">Showing {filtered.length} of {vehicles.length} vehicles</span>{#if query || status !== 'all'}<button onclick={() => { query = ''; status = 'all'; }}>Reset filters</button>{:else}<span>Any active driver can be assigned when logging a trip.</span>{/if}</div>
 </section>
 
-<Modal busy={Boolean(demo.saving)} bind:open={formOpen} title={editingId ? 'Edit vehicle & assignment' : 'Add vehicle'} description="Register a vehicle and choose its regular driver from People.">
-  <form id={`${uid}-form`} class="admin-form" onsubmit={save} novalidate><Input label="Registration number" bind:value={registration} placeholder="e.g. KL 07 CN 4821" required maxlength={20} error={errors.registration} hint="Use the registration shown on the vehicle." /><Input label="Vehicle label (optional)" bind:value={name} placeholder="e.g. Farm pickup" maxlength={60} /><Select label="Assigned driver" bind:value={driverId} options={drivers} /><p class="admin-form-note">Choose a person or select “Assign later”. You can change this anytime.</p></form>
+<Modal busy={Boolean(demo.saving)} bind:open={formOpen} title={editingId ? 'Edit vehicle' : 'Add vehicle'} description="Register a vehicle. Crew members are selected individually on each trip.">
+  <form id={`${uid}-form`} class="admin-form" onsubmit={save} novalidate><Input label="Registration number" bind:value={registration} placeholder="e.g. KL 07 CN 4821" required maxlength={20} error={errors.registration} hint="Use the registration shown on the vehicle." /><Input label="Vehicle label (optional)" bind:value={name} placeholder="e.g. Farm pickup" maxlength={60} /><p class="admin-form-note">Vehicles are not bound to a single driver. Pick the driver, co-driver and loader for each trip.</p></form>
   {#snippet footer()}<Button disabled={Boolean(demo.saving)} variant="outline" onclick={() => formOpen = false}>Cancel</Button><Button loading={Boolean(demo.saving)} disabled={demo.canManage === false} type="submit" form={`${uid}-form`}><Icon name="Check" size={15} />{editingId ? 'Save changes' : 'Add vehicle'}</Button>{/snippet}
 </Modal>
 
 <Modal busy={Boolean(demo.saving)} bind:open={confirmOpen} title={`Deactivate ${pending?.registration ?? 'vehicle'}?`} description="The vehicle stays in your register.">
-  <p class="admin-confirm-copy">This changes the vehicle’s status to inactive. Its details and driver assignment are kept, and you can activate it again.</p>
+  <p class="admin-confirm-copy">This changes the vehicle’s status to inactive. Its trip history is kept, and you can activate it again.</p>
   {#if errors.record}<p class="request-error" role="alert">{errors.record}</p>{/if}
   {#snippet footer()}<Button disabled={Boolean(demo.saving)} variant="outline" onclick={() => confirmOpen = false}>Keep active</Button><Button loading={Boolean(demo.saving)} disabled={demo.canManage === false} variant="danger" onclick={deactivate}>Deactivate vehicle</Button>{/snippet}
 </Modal>
 
+<TableReportModal
+  bind:open={reportOpen}
+  title="Vehicle register report"
+  subtitle="Vehicles in Farm setup"
+  filters={`Status: ${status}${query ? ` · Search: "${query}"` : ''}`}
+  summary={[
+    { label: 'Vehicles shown', value: String(filtered.length) },
+    { label: 'Active', value: String(filtered.filter(v => v.active).length) }
+  ]}
+  columns={[
+    { key: 'registration', label: 'Registration' },
+    { key: 'name', label: 'Label' },
+    { key: 'trips', label: 'Trips', align: 'right' },
+    { key: 'status', label: 'Status' }
+  ]}
+  rows={reportRows}
+/>
+
 <style>
-  .unassigned { color: var(--warning); }
+  .head-right { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 </style>

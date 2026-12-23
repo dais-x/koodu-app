@@ -34,15 +34,25 @@ export function mapSnapshot(raw) {
       tasks: list('tasks'), payments: list('payment_modes'), expenses: list('expense_categories'),
       vehicles: list('vehicles').map(row => ({ ...row, driverId: row.driverId ?? '' }))
     },
-    employees: list('employees'), attendance: list('attendance'), customers: list('customers'), sales: list('sales'),
+    employees: list('employees').map(row => ({ ...row, defaultWagePaise: row.defaultWagePaise ?? 0, aadharNumber: row.aadharNumber ?? '' })),
+    attendance: list('attendance').map(row => ({
+      ...row,
+      workItems: Array.isArray(row.workItems) ? row.workItems : (row.notes ? String(row.notes).split(/\r?\n/).map(item => item.trim()).filter(Boolean) : []),
+      wagePaise: row.wagePaise ?? 0,
+      wagePaidPaise: row.wagePaidPaise ?? 0,
+      schoolDuty: Boolean(row.schoolDuty),
+      petrolExpensePaise: row.petrolExpensePaise ?? 0,
+      petrolPaidPaise: row.petrolPaidPaise ?? 0
+    })),
+    customers: list('customers'), sales: list('sales'),
     trips: list('trips').map(row => ({ ...row, coDriverId: row.coDriverId ?? '', loaderId: row.loaderId ?? '' })), vendors: list('vendors'), purchases: list('purchases').map(row => ({ ...row, categoryId: row.categoryId ?? '' })),
     salePayments: transactions.filter(row => row.source === 'sales'),
     vendorPayments: transactions.filter(row => row.source === 'purchases'),
     driverSalaryPayments: transactions.filter(row => row.source === 'salary'),
     tripExpenses: transactions.filter(row => row.source === 'fleet').map(row => ({ ...row, kind: row.expenseKind })),
     manualTransactions: transactions.filter(row => row.source === 'manual'),
-    cashAdvances: list('cash_advances'),
-    advanceExpenses: list('advance_expenses').map(row => ({ ...row, categoryId: row.categoryId ?? '' })),
+    cashAdvances: list('cash_advances').map(row => ({ ...row, partyId: row.partyId ?? '' })),
+    advanceExpenses: list('advance_expenses').map(row => ({ ...row, categoryId: row.categoryId ?? '', paidToId: row.paidToId ?? '' })),
     advanceMatches: list('advance_matches').map(row => ({ ...row, transactionId: row.transactionRef })),
     farm: mapRecord(raw.farm), role: raw.role, revision: raw.farm.revision
   };

@@ -72,7 +72,11 @@ export function assessAdvanceMatches(state, transactions = sourceTransactions(st
 export function buildLedger(state) {
   const sources = sourceTransactions(state);
   const assessment = assessAdvanceMatches(state, sources);
-  const advances = state.cashAdvances.map(advance => ({ ...advance, id: `advances:${advance.id}`, originalId: advance.id, source: 'advances', kind: 'advance', categoryId: advance.direction === 'out' ? 'advance-given' : 'advance-received', categoryName: advance.direction === 'out' ? 'Advance given' : 'Advance received', reference: advance.code, title: advance.purpose, party: advance.partyName, href: '/expenses' }));
+  const advances = state.cashAdvances.map(advance => {
+    const partyPerson = advance.partyId ? state.employees?.find(item => item.id === advance.partyId) : null;
+    const party = partyPerson ? personLabel(partyPerson) : advance.partyName;
+    return { ...advance, party, id: `advances:${advance.id}`, originalId: advance.id, source: 'advances', kind: 'advance', categoryId: advance.direction === 'out' ? 'advance-given' : 'advance-received', categoryName: advance.direction === 'out' ? 'Advance given' : 'Advance received', reference: advance.code, title: advance.purpose, href: '/expenses' };
+  });
   const transactions = unique([...sources, ...advances]).map(row => {
     const fundedPaise = row.kind === 'expense' ? assessment.usedExpense.get(row.id) ?? 0 : 0;
     return { ...row, fundedPaise, cashInPaise: row.direction === 'in' ? row.amountPaise : 0, cashOutPaise: row.direction === 'out' ? row.amountPaise - fundedPaise : 0 };

@@ -1,11 +1,11 @@
 <script>
   // Empty number inputs bind to undefined; do not force a string fallback.
-  let { label, value = $bindable(), error = '', hint = '', required = false, type = 'text', ...rest } = $props();
+  let { label, hideLabel = false, value = $bindable(), error = '', hint = '', required = false, type = 'text', ...rest } = $props();
   const uid = $props.id();
 </script>
 
 <div class="field" data-invalid={error ? '' : undefined}>
-  <label for={uid}>{label}{#if required}<span aria-hidden="true"> *</span>{/if}</label>
+  <label for={uid} class:sr-only={hideLabel}>{label}{#if required}<span aria-hidden="true"> *</span>{/if}</label>
   <input id={uid} {type} {required} bind:value aria-invalid={error ? 'true' : undefined} aria-describedby={error || hint ? `${uid}-help` : undefined} {...rest} />
   {#if error || hint}<p id={`${uid}-help`} class={['help', { error }]}>{error || hint}</p>{/if}
 </div>

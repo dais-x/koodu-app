@@ -7,6 +7,7 @@
   import StatusBadge from '$lib/components/ui/StatusBadge.svelte';
   import Modal from '$lib/components/ui/Modal.svelte';
   import ResponsiveTable from '$lib/components/ui/ResponsiveTable.svelte';
+  import TableReportModal from '$lib/components/ui/TableReportModal.svelte';
   import { getFarmDemo } from '$lib/stores/context.js';
   let { section, onnotify = () => {} } = $props();
   const demo = getFarmDemo();
@@ -21,6 +22,7 @@
   let error = $state('');
   let pending = $state(null);
   let confirmOpen = $state(false);
+  let reportOpen = $state(false);
   let records = $derived(demo.masters[section.id]);
   let filtered = $derived(records.filter(record => `${record.name} ${record.description}`.toLowerCase().includes(query.toLowerCase().trim()) && (status === 'all' || record.active === (status === 'active'))));
   let activeCount = $derived(records.filter(record => record.active).length);
@@ -72,7 +74,7 @@
 </script>
 
 <section class="panel" aria-labelledby={`${uid}-heading`}>
-  <div class="panel-heading"><div><h2 id={`${uid}-heading`}>{section.label}</h2><p>{section.description}</p></div><Badge tone="success">{activeCount} active</Badge></div>
+  <div class="panel-heading"><div><h2 id={`${uid}-heading`}>{section.label}</h2><p>{section.description}</p></div><div class="head-right"><Badge tone="success">{activeCount} active</Badge><Button variant="outline" onclick={() => reportOpen = true}><Icon name="Printer" size={16} />Print report</Button></div></div>
   <div class="admin-toolbar"><div class="admin-search"><Input label={`Search ${section.label.toLowerCase()}`} type="search" bind:value={query} placeholder={`Search ${section.label.toLowerCase()}…`} /></div><div class="admin-filter"><Select label="Status" bind:value={status} options={statusOptions} /></div><div class="toolbar-action"><Button disabled={demo.canManage === false || Boolean(demo.saving)} mobileAction={`Add ${section.singular}`} onclick={() => startEdit()}><Icon name="Plus" size={16} />Add {section.singular}</Button></div></div>
   <ResponsiveTable rows={filtered} {columns} caption={section.label} emptyTitle={`No ${section.label.toLowerCase()} found`} emptyDescription={records.length ? 'Try another search or reset your filters.' : `Add your first ${section.singular} using the button above.`}>
     {#snippet cellContent(record, column)}
@@ -94,3 +96,24 @@
   {#if error}<p class="request-error" role="alert">{error}</p>{/if}
   {#snippet footer()}<Button disabled={Boolean(demo.saving)} variant="outline" onclick={() => confirmOpen = false}>Keep active</Button><Button loading={Boolean(demo.saving)} disabled={demo.canManage === false} variant="danger" onclick={deactivate}>Deactivate</Button>{/snippet}
 </Modal>
+
+<TableReportModal
+  bind:open={reportOpen}
+  title={`${section.label} report`}
+  subtitle={section.description}
+  filters={`Status: ${status}${query ? ` · Search: "${query}"` : ''}`}
+  summary={[
+    { label: 'Shown', value: String(filtered.length) },
+    { label: 'Active', value: String(filtered.filter(r => r.active).length) }
+  ]}
+  columns={[
+    { key: 'name', label: 'Name' },
+    { key: 'description', label: 'Description' },
+    { key: 'status', label: 'Status' }
+  ]}
+  rows={filtered.map(r => ({ id: r.id, name: r.name, description: r.description || '—', status: r.active ? 'Active' : 'Inactive' }))}
+/>
+
+<style>
+  .head-right { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+</style>

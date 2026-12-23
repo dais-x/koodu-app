@@ -1,0 +1,107 @@
+/* Print rules apply only while a TableReportModal dialog is actually open. */
+@media print {
+  @page kooduTableReport { margin: 0; }
+  body:has(dialog.table-report-dialog[open]) { page: kooduTableReport; background: white; min-width: 0; color: black; overflow: visible !important; }
+  body:has(dialog.table-report-dialog[open]) > :not(:has(dialog.table-report-dialog[open])),
+  body:has(dialog.table-report-dialog[open]) :is(.sidebar, .topbar, .skip-link, .toast-region, .mobile-action-bar, main, .dialog-header, .dialog-footer) { display: none !important; }
+  body:has(dialog.table-report-dialog[open]) dialog.table-report-dialog[open] {
+    display: block !important;
+    position: static !important;
+    inset: auto !important;
+    width: 100% !important;
+    max-width: none !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: white !important;
+    overflow: visible !important;
+  }
+  body:has(dialog.table-report-dialog[open]) dialog.table-report-dialog::backdrop { display: none !important; }
+  body dialog.table-report-dialog[open] .table-report-printable {
+    page: kooduTableReport;
+    padding: 12mm;
+    background: white;
+    color: #202820;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  body dialog.table-report-dialog[open] .trp-brand {
+    position: relative;
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    padding: 16px 0 18px;
+    border-top: 3px solid #345c48;
+  }
+  body dialog.table-report-dialog[open] .trp-brand::after {
+    content: '';
+    position: absolute;
+    top: -3px;
+    right: 0;
+    height: 3px;
+    width: 24%;
+    background: #e8a5af;
+  }
+  body dialog.table-report-dialog[open] .trp-meta {
+    display: flex !important;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 12px 16px;
+    margin-bottom: 16px;
+    border: 1px solid #e1e5df;
+    border-left: 3px solid #e8a5af;
+    border-radius: 4px;
+    break-inside: avoid;
+  }
+  body dialog.table-report-dialog[open] .trp-summary {
+    display: grid !important;
+    gap: 10px;
+    margin-bottom: 16px;
+    break-inside: avoid;
+  }
+  body dialog.table-report-dialog[open] .trp-summary > div {
+    padding: 10px 12px;
+    border: 1px solid #e1e5df;
+    border-top: 2px solid #345c48;
+    border-radius: 4px;
+    background: #f4f7f2;
+  }
+  body dialog.table-report-dialog[open] table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 9.5px;
+    border: 1px solid #e1e5df;
+  }
+  body dialog.table-report-dialog[open] thead { display: table-header-group; }
+  body dialog.table-report-dialog[open] tr { break-inside: avoid; }
+  body dialog.table-report-dialog[open] th {
+    background: #e8efe6 !important;
+    color: #284837 !important;
+    font-size: 9px;
+    font-weight: 600;
+    padding: 8px;
+    border-bottom: 1px solid #e1e5df;
+  }
+  body dialog.table-report-dialog[open] td {
+    padding: 8px;
+    border-bottom: 1px solid #e1e5df;
+    vertical-align: top;
+    color: #202820;
+    overflow-wrap: anywhere;
+  }
+  body dialog.table-report-dialog[open] tbody tr:nth-child(even) td { background: #fafbf9; }
+  body dialog.table-report-dialog[open] .trp-footer {
+    display: flex !important;
+    justify-content: space-between;
+    margin-top: 16px;
+    padding-top: 10px;
+    border-top: 2px solid #345c48;
+    font-size: 8px;
+    color: #555;
+    break-inside: avoid;
+  }
+}

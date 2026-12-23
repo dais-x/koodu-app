@@ -8,7 +8,7 @@
   import Button from '$lib/components/ui/Button.svelte';
   import { getFarmDemo } from '$lib/stores/context.js';
   import { localDateKey } from '$lib/utils/attendance.js';
-  import { personLabel } from '$lib/utils/people.js';
+  import { financePersonOptions } from '$lib/utils/people.js';
   let { onnotify = () => {} } = $props();
   const farm = getFarmDemo();
   const uid = $props.id();
@@ -18,7 +18,7 @@
   let partyId = $state(''); let paymentModeId = $state(''); let categoryId = $state('');
   let notes = $state(''); let errors = $state({});
   let original = $derived(farm.manualTransactions.find(record => record.id === id));
-  let people = $derived(farm.employees.filter(person => person.active || person.id === original?.partyId).map(person => ({ value: person.id, label: `${personLabel(person)} · ${person.code}` })));
+  let people = $derived(financePersonOptions(farm.employees, original?.partyId));
   let modes = $derived(farm.masters.payments.filter(mode => mode.active || mode.id === original?.paymentModeId).map(mode => ({ value: mode.id, label: `${mode.name}${mode.active ? '' : ' (inactive)'}` })));
   let categories = $derived([{ value: '', label: 'General / no category' }, ...farm.masters.expenses.filter(category => category.active || category.id === original?.categoryId).map(category => ({ value: category.id, label: `${category.name}${category.active ? '' : ' (inactive)'}` }))]);
 

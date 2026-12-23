@@ -18,7 +18,6 @@
   const uid = $props.id();
   let open = $state(false);
   let editingId = $state('');
-  let presetDriverId = $state('');
   let date = $state('');
   let vehicleId = $state('');
   let driverId = $state('');
@@ -48,7 +47,7 @@
   export function show(id = '', preset = {}) {
     const trip = demo.trips.find(item => item.id === id);
     if (id && !trip) { onnotify('This trip is no longer available.', 'error'); return; }
-    editingId = trip?.id ?? ''; presetDriverId = trip ? '' : (preset.driverId ?? ''); date = trip?.date ?? localDateKey();
+    editingId = trip?.id ?? ''; date = trip?.date ?? localDateKey();
     vehicleId = trip?.vehicleId ?? preset.vehicleId ?? '';
     driverId = trip?.driverId ?? preset.driverId ?? '';
     coDriverId = trip?.coDriverId ?? preset.coDriverId ?? '';
@@ -62,9 +61,6 @@
 
   function chooseVehicle(event) {
     vehicleId = event.currentTarget.value;
-    if (presetDriverId) return;
-    const assignedId = demo.masters.vehicles.find(vehicle => vehicle.id === vehicleId)?.driverId;
-    driverId = demo.employees.some(person => person.id === assignedId && person.active) ? assignedId : '';
   }
 
   async function save(event) {

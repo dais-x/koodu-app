@@ -36,8 +36,12 @@
   body .employee-work-report :is(th, td) { color: var(--text); background: white; padding: 11px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
   body .employee-work-report th { background: var(--sage); color: var(--forest-dark); font-size: var(--phone-caption, 9px); font-weight: 600; }
   body .employee-work-report tbody tr:nth-child(even) td { background: #fafbf9; }
-  body .employee-work-report :is(th, td):first-child { width: 20%; }
-  body .employee-work-report :is(th, td):nth-child(2) { width: 24%; }
+  body .employee-work-report :is(th, td):first-child { width: 14%; }
+  body .employee-work-report :is(th, td):nth-child(2) { width: 16%; }
+  body .employee-work-report :is(th, td):nth-child(3) { width: 26%; }
+  body .employee-work-report :is(th, td):nth-child(4) { width: 15%; }
+  body .employee-work-report :is(th, td):nth-child(5) { width: 15%; }
+  body .employee-work-report :is(th, td):nth-child(6) { width: 14%; }
   body .employee-work-report .full-work-notes { white-space: pre-wrap; overflow: visible; overflow-wrap: anywhere; }
   body .employee-work-report .employee-print-system-note { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin: 24px 0 20px; padding: 14px 16px; border: 1px solid var(--border); border-left: 3px solid var(--forest); border-radius: 4px; background: #f4f7f2; break-inside: avoid; }
   body .employee-work-report .employee-print-system-note strong { display: block; font-size: var(--phone-caption, 10px); font-weight: 600; color: var(--forest); }

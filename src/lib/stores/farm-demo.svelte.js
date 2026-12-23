@@ -1,6 +1,6 @@
 import { createMockMasters } from '$lib/mock/admin.js';
 import { createMockEmployees, createMockAttendance } from '$lib/mock/attendance.js';
-import { isDateKey, validateAttendance } from '$lib/utils/attendance.js';
+import { isDateKey, normalizeWorkItems, validateAttendance } from '$lib/utils/attendance.js';
 import { createMockCustomers, createMockSales } from '$lib/mock/sales.js';
 import { toHundredths, saleTotalPaise, validateSale, validateCollection, validateCustomer } from '$lib/utils/sales.js';
 import { createMockFleet } from '$lib/mock/fleet.js';
@@ -47,9 +47,6 @@ export class FarmDemo {
     if (Object.keys(errors).length) return { ok: false, errors };
     const previous = draft.id ? this.employees.find(employee => employee.id === draft.id) : null;
     if (previous) {
-      if (previous.active && values.active === false && this.assignedVehicles(previous.id).length) {
-        return { ok: false, errors: { record: 'Reassign active vehicles before deactivating this driver.' } };
-      }
       Object.assign(previous, values);
       return { ok: true, record: previous };
     }
@@ -109,7 +106,7 @@ export class FarmDemo {
   saveCashAdvance(draft) {
     const errors = validateCashAdvance(draft, this);
     if (Object.keys(errors).length) return { ok: false, errors };
-    const values = { date: draft.date, direction: draft.direction, partyName: draft.partyName.trim(), purpose: draft.purpose.trim(), amountPaise: toHundredths(draft.amount), paymentModeId: draft.paymentModeId, notes: (draft.notes ?? '').trim() };
+    const values = { date: draft.date, direction: draft.direction, partyId: draft.partyId ?? '', partyName: draft.partyName.trim(), purpose: draft.purpose.trim(), amountPaise: toHundredths(draft.amount), paymentModeId: draft.paymentModeId, notes: (draft.notes ?? '').trim() };
     const previous = this.cashAdvances.find(advance => advance.id === draft.id);
     if (previous) { Object.assign(previous, values); return { ok: true, record: previous }; }
     const record = { ...values, id: crypto.randomUUID(), code: `ADV-${String(this.nextAdvanceNumber++).padStart(4, '0')}` };
@@ -144,7 +141,7 @@ export class FarmDemo {
   saveAdvanceExpense(draft) {
     const errors = validateAdvanceExpense(draft, this);
     if (Object.keys(errors).length) return { ok: false, errors };
-    const values = { advanceId: draft.advanceId, date: draft.date, description: draft.description.trim(), paidTo: (draft.paidTo ?? '').trim(), categoryId: draft.categoryId || '', amountPaise: toHundredths(draft.amount), notes: (draft.notes ?? '').trim() };
+    const values = { advanceId: draft.advanceId, date: draft.date, description: draft.description.trim(), paidToId: draft.paidToId ?? '', paidTo: (draft.paidTo ?? '').trim(), categoryId: draft.categoryId || '', amountPaise: toHundredths(draft.amount), notes: (draft.notes ?? '').trim() };
     const previous = this.advanceExpenses.find(expense => expense.id === draft.id);
     if (previous) { Object.assign(previous, values); return { ok: true, record: previous }; }
     const record = { ...values, id: crypto.randomUUID() }; this.advanceExpenses.push(record);
@@ -335,12 +332,37 @@ export class FarmDemo {
     const errors = validateAttendance(record, { employees: this.employees, tasks: this.masters.tasks, records: this.attendance });
     if (Object.keys(errors).length) return { ok: false, errors };
     const existing = this.attendance.find(item => item.id === record.id);
+    const sameWorkItems = existing && Array.isArray(record.workItems) && Array.isArray(existing.workItems)
+      && record.workItems.length === existing.workItems.length
+      && record.workItems.every((item, idx) => item === existing.workItems[idx]);
+    const notesChanged = existing && typeof record.notes === 'string' && record.notes !== existing.notes;
+    const useWorkItems = Array.isArray(record.workItems) && !(notesChanged && sameWorkItems);
+    const workItems = useWorkItems
+      ? normalizeWorkItems(record.workItems)
+      : normalizeWorkItems(undefined, record.notes ?? '');
+    const notes = useWorkItems ? workItems.join('\n') : String(record.notes ?? '').trim();
+    const wagePaise = record.wage !== undefined
+      ? (record.wage === '' || record.wage === null ? 0 : toHundredths(record.wage) ?? 0)
+      : (record.wagePaise ?? existing?.wagePaise ?? 0);
+    const wagePaidPaise = record.wagePaid !== undefined
+      ? (record.wagePaid === '' || record.wagePaid === null ? 0 : toHundredths(record.wagePaid) ?? 0)
+      : (record.wagePaidPaise ?? existing?.wagePaidPaise ?? 0);
+    const schoolDuty = record.schoolDuty !== undefined ? Boolean(record.schoolDuty) : Boolean(existing?.schoolDuty);
+    const petrolExpensePaise = schoolDuty
+      ? (record.petrolExpense !== undefined
+        ? (record.petrolExpense === '' || record.petrolExpense === null ? 0 : toHundredths(record.petrolExpense) ?? 0)
+        : (record.petrolExpensePaise ?? existing?.petrolExpensePaise ?? 0))
+      : 0;
+    const petrolPaidPaise = schoolDuty
+      ? (record.petrolPaid !== undefined
+        ? (record.petrolPaid === '' || record.petrolPaid === null ? 0 : toHundredths(record.petrolPaid) ?? 0)
+        : (record.petrolPaidPaise ?? existing?.petrolPaidPaise ?? 0))
+      : 0;
     if (existing) {
-      existing.taskId = record.taskId;
-      existing.notes = record.notes.trim();
+      Object.assign(existing, { taskId: record.taskId, notes, workItems, wagePaise, wagePaidPaise, schoolDuty, petrolExpensePaise, petrolPaidPaise });
       return { ok: true, record: existing };
     }
-    const saved = { id: crypto.randomUUID(), date: record.date, employeeId: record.employeeId, taskId: record.taskId, notes: record.notes.trim() };
+    const saved = { id: crypto.randomUUID(), date: record.date, employeeId: record.employeeId, taskId: record.taskId, notes, workItems, wagePaise, wagePaidPaise, schoolDuty, petrolExpensePaise, petrolPaidPaise };
     this.attendance.push(saved);
     return { ok: true, record: saved };
   }

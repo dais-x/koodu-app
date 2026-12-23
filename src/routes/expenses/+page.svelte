@@ -17,16 +17,17 @@
   import AdvanceMatchEditor from '$lib/components/modules/report/AdvanceMatchEditor.svelte';
   import AdvanceExpenseEditor from '$lib/components/modules/report/AdvanceExpenseEditor.svelte';
   import ManualTransactionEditor from '$lib/components/modules/report/ManualTransactionEditor.svelte';
+  import TableReportModal from '$lib/components/ui/TableReportModal.svelte';
   import { getFarmDemo } from '$lib/stores/context.js';
   import { localDateKey, isDateKey, shiftDate } from '$lib/utils/attendance.js';
-  import { buildLedger, balanceRegister, filterDailyTransactions, dailyTotals, outstandingAsOf, reportSources, normalizeParty } from '$lib/utils/report.js';
+  import { buildLedger, balanceRegister, filterDailyTransactions, dailyTotals, outstandingAsOf, reportSources, sourceName, normalizeParty } from '$lib/utils/report.js';
   import { formatDate, formatPaise } from '$lib/utils/format.js';
   const demo = getFarmDemo();
   const views = [{ value: 'daily', label: 'Balance register' }, { value: 'advances', label: 'Advances & balances' }];
   const kinds = [{ value: 'all', label: 'All transactions' }, { value: 'income', label: 'Income' }, { value: 'expense', label: 'Expenses' }, { value: 'advance', label: 'Cash advances' }];
   const sources = [{ value: 'all', label: 'All sources' }, ...reportSources];
   let view = $state('daily'); let ready = $state(false); let date = $state(''); let query = $state(''); let kind = $state('all');
-  let source = $state('all'); let categoryId = $state('all'); let paymentModeId = $state('all'); let person = $state('all'); let moreFilters = $state(false);
+  let source = $state('all'); let categoryId = $state('all'); let paymentModeId = $state('all'); let person = $state('all'); let moreFilters = $state(false); let reportOpen = $state(false);
   let message = $state(''); let tone = $state('success');
   let transactionDetails; let advanceDetails; let advanceEditor; let matchEditor; let expenseEditor; let transactionEditor;
   let advanceList = $state();
@@ -72,7 +73,7 @@
     <p class="summary-note">Whole-day totals for {isDateKey(date) ? formatDate(date) : 'the selected date'}. Balances include all recorded entries, even when the list is filtered. This is a recorded cash balance, not a bank balance.</p>
     <details class="cash-explained"><summary>How this day’s cash flow adds up</summary><div class="cash-columns"><dl class="report-breakdown"><div><dt>Sales receipts</dt><dd>{formatPaise(summary.incomePaise)}</dd></div><div><dt>Advances received</dt><dd>{formatPaise(summary.advanceInPaise)}</dd></div></dl><dl class="report-breakdown"><div><dt>Recorded expenses / payments</dt><dd>{formatPaise(summary.expensePaise)}</dd></div><div><dt>Already funded by advances</dt><dd>− {formatPaise(summary.fundedExpensePaise)}</dd></div><div><dt>Direct expense payments</dt><dd>{formatPaise(summary.directExpensePaise)}</dd></div><div><dt>Advances given today</dt><dd>+ {formatPaise(summary.advanceOutPaise)}</dd></div></dl></div><p class="report-hint">Only actual receipts and payments count. Advance funding is counted once, on the advance date. Agreed salaries and unpaid invoices do not count as cash movement.</p></details>
     {#if ledger.assessment.issues.length}<div class="report-callout warning review-notice" role="status">{ledger.assessment.issues.length} expense {ledger.assessment.issues.length === 1 ? 'match needs' : 'matches need'} review after a source record changed. Only available amounts are applied. <button class="report-text-link" onclick={() => view = 'advances'}>Review cash advances</button></div>{/if}
-    <section class="panel" aria-labelledby="daily-transactions-heading"><div class="panel-heading"><div><h2 id="daily-transactions-heading">Running balance register</h2><p>Credits add to the balance. Debits reduce it. Advance spending is counted once.</p></div></div>
+    <section class="panel" aria-labelledby="daily-transactions-heading"><div class="panel-heading"><div><h2 id="daily-transactions-heading">Running balance register</h2><p>Credits add to the balance. Debits reduce it. Advance spending is counted once.</p></div><Button variant="outline" onclick={() => reportOpen = true}><Icon name="Printer" size={16} />Print report</Button></div>
       <div class="main-filters"><Input label="Search transactions" type="search" bind:value={query} placeholder="Person, expense, reference or notes…" /><Select label="Person" bind:value={person} options={personOptions} /><Select label="Transaction type" bind:value={kind} options={kinds} /></div>
       <details class="extra-filters" bind:open={moreFilters}><summary>More filters{#if source !== 'all' || categoryId !== 'all' || paymentModeId !== 'all'} · active{/if}</summary><div><Select label="Source module" bind:value={source} options={sources} /><Select label="Category" bind:value={categoryId} options={categories} /><Select label="Payment mode" bind:value={paymentModeId} options={modes} /></div></details>
       <div class="register-boundary"><span>Opening balance · {isDateKey(date) ? formatDate(date) : 'Select a date'}</span><strong>{formatPaise(register.openingPaise)}</strong></div>
@@ -90,6 +91,36 @@
 <AdvanceExpenseEditor bind:this={expenseEditor} onnotify={notify} />
 <AdvanceMatchEditor bind:this={matchEditor} onnotify={notify} ondone={showAdvance} />
 <Toast sequence={notificationSequence} {message} {tone} ondismiss={() => message = ''} />
+
+<TableReportModal
+  bind:open={reportOpen}
+  title="Running balance register"
+  subtitle={isDateKey(date) ? `Date: ${formatDate(date)}` : 'Daily cash balance register'}
+  filters={`Person: ${person === 'all' ? 'All' : person} · Type: ${kind}${query ? ` · Search: "${query}"` : ''}`}
+  summary={[
+    { label: 'Opening balance', value: formatPaise(register.openingPaise) },
+    { label: 'Credits (+)', value: `+${formatPaise(summary.inflowPaise)}` },
+    { label: 'Debits (−)', value: `−${formatPaise(summary.outflowPaise)}` },
+    { label: 'Closing balance', value: formatPaise(register.closingPaise) }
+  ]}
+  columns={[
+    { key: 'transaction', label: 'Transaction' },
+    { key: 'party', label: 'Person / party' },
+    { key: 'source', label: 'Source' },
+    { key: 'debit', label: 'Debit (−)', align: 'right' },
+    { key: 'credit', label: 'Credit (+)', align: 'right' },
+    { key: 'balance', label: 'Balance', align: 'right' }
+  ]}
+  rows={rows.map(r => ({
+    id: r.id,
+    transaction: `${r.reference} · ${r.title}`,
+    party: r.party,
+    source: sourceName(r.source),
+    debit: r.cashOutPaise ? `−${formatPaise(r.cashOutPaise)}` : '—',
+    credit: r.cashInPaise ? `+${formatPaise(r.cashInPaise)}` : '—',
+    balance: formatPaise(r.balancePaise)
+  }))}
+/>
 
 <style>
   .report-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 18px; margin-bottom: 24px; }

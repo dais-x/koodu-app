@@ -124,7 +124,6 @@ test('Koodu migration and authenticated database operations', async t => {
     await t.test('driver assignment, trip costs and salary payable share transaction boundaries', async () => {
       const f = await farm(); const driver = await employee(f);
       const vehicle = (await mutate(f, 'saveMaster', { collection: 'vehicles', registration: 'KL 01 AB 1234', name: 'Pickup', driverId: driver.id })).result.record;
-      await rejects(() => mutate(f, 'saveEmployee', { id: driver.id, name: driver.name, tags: driver.tags, details: driver.details, active: false }), '23514');
       const draft = { date: '2026-11-20', vehicleId: vehicle.id, driverId: driver.id, coDriverId: driver.id, loaderId: '', destination: 'Delivery', salary: '500', fuel: '100', food: '0', tolls: '0', other: '0' };
       await rejects(() => mutate(f, 'saveTrip', draft), '23514');
       const helper = (await mutate(f, 'saveEmployee', { name: 'Trip loader' })).result.record;
@@ -163,7 +162,39 @@ test('Koodu migration and authenticated database operations', async t => {
       const second = (await mutate(f, 'saveTrip', { ...base, date: '2026-11-21', coDriverId: '', loaderId: loader2.id })).result.record;
       assert.equal(second.co_driver_id, null); assert.equal(second.loader_id, loader2.id);
       await rejects(() => mutate(f, 'saveMaster', { collection: 'drivers', name: 'Dead master', description: '' }), '22023');
-      await rejects(() => mutate(f, 'saveEmployee', { id: driver.id, name: driver.name, tags: driver.tags, details: driver.details, active: false }), '23514');
+      const deactivated = (await mutate(f, 'saveEmployee', { id: driver.id, name: driver.name, tags: driver.tags, details: driver.details, active: false })).result.record;
+      assert.equal(deactivated.active, false);
+    });
+
+    await t.test('employees store wage/Aadhar, attendance saves multi-work/wage/petrol, advances link party_id', async () => {
+      const f = await farm();
+      const eh = (await mutate(f, 'saveEmployee', { name: 'Ravi EH', tags: 'EH', details: 'Monthly', defaultWage: '18000', aadharNumber: '1234 5678 9012' })).result.record;
+      assert.equal(eh.default_wage_paise, 1800000);
+      assert.equal(eh.aadhar_number, '123456789012');
+      await rejects(() => mutate(f, 'saveEmployee', { id: eh.id, name: 'Ravi EH', tags: 'EH', aadharNumber: '12345' }), '23514');
+      const fin = (await mutate(f, 'saveEmployee', { name: 'Kiran Finance', tags: 'F', details: 'Cashier' })).result.record;
+      const att = (await mutate(f, 'saveAttendance', {
+        date: '2026-11-22', employeeId: eh.id, taskId: 'task-school-duty',
+        workItems: ['Morning drop', 'Evening pickup'],
+        wage: '500', wagePaid: '200',
+        schoolDuty: true, petrolExpense: '250', petrolPaid: '100'
+      })).result.record;
+      assert.deepEqual(att.work_items, ['Morning drop', 'Evening pickup']);
+      assert.equal(att.wage_paise, 50000);
+      assert.equal(att.wage_paid_paise, 20000);
+      assert.equal(att.school_duty, true);
+      assert.equal(att.petrol_expense_paise, 25000);
+      assert.equal(att.petrol_paid_paise, 10000);
+      await rejects(() => mutate(f, 'saveAttendance', { id: att.id, taskId: 'task-school-duty', wage: '100', wagePaid: '200' }), '23514');
+      const adv = (await mutate(f, 'saveCashAdvance', {
+        date: '2026-11-22', direction: 'out', partyId: fin.id, partyName: 'F.Kiran Finance',
+        purpose: 'Field cash', amount: '1000', paymentModeId: 'pay-cash'
+      })).result.record;
+      assert.equal(adv.party_id, fin.id);
+      const exp = (await mutate(f, 'saveAdvanceExpense', {
+        advanceId: adv.id, date: '2026-11-22', description: 'Fuel', amount: '200', paidToId: fin.id, paidTo: 'F.Kiran Finance'
+      })).result.record;
+      assert.equal(exp.paid_to_id, fin.id);
     });
 
     await t.test('advance matching cannot duplicate cash spending or over-allocate funds', async () => {

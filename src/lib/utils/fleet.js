@@ -123,9 +123,41 @@ export function validateSalaryPayment(draft, { employees, trips, payments, payme
   return errors;
 }
 
-export function filterTrips({ trips, expenses, vehicles, employees, from = '', to = '', query = '', vehicleId = 'all', driverId = 'all' }) {
+export function tripLocations(trips = []) {
+  return [...new Set(trips.map(trip => String(trip.destination ?? '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+}
+
+export function summarizeTripExpenses(rows = [], expenses = []) {
+  const tripIds = new Set(rows.map(row => row.id));
+  const summary = {
+    tripCount: rows.length,
+    fuelPaise: 0,
+    foodPaise: 0,
+    tollsPaise: 0,
+    otherPaise: 0,
+    totalExpensePaise: 0,
+    agreedSalaryPaise: 0,
+    unsetCount: 0
+  };
+  for (const trip of rows) {
+    if (trip.salaryPaise === null || trip.salaryPaise === undefined) summary.unsetCount++;
+    else summary.agreedSalaryPaise += trip.salaryPaise;
+  }
+  for (const expense of expenses) {
+    if (!tripIds.has(expense.tripId)) continue;
+    if (expense.kind === 'fuel') summary.fuelPaise += expense.amountPaise;
+    else if (expense.kind === 'food') summary.foodPaise += expense.amountPaise;
+    else if (expense.kind === 'tolls') summary.tollsPaise += expense.amountPaise;
+    else summary.otherPaise += expense.amountPaise;
+    summary.totalExpensePaise += expense.amountPaise;
+  }
+  return summary;
+}
+
+export function filterTrips({ trips, expenses, vehicles, employees, from = '', to = '', query = '', vehicleId = 'all', driverId = 'all', location = 'all' }) {
   if (historyRangeError(from, to)) return [];
   const search = query.toLowerCase().trim();
+  const locKey = location === 'all' ? '' : location.toLowerCase().trim();
   return trips.map(trip => {
     const crew = tripCrew(trip, employees);
     return {
@@ -138,7 +170,10 @@ export function filterTrips({ trips, expenses, vehicles, employees, from = '', t
       expensePaise: tripCostPaise(trip.id, expenses)
     };
   })
-    .filter(trip => (!from || trip.date >= from) && (!to || trip.date <= to) && (vehicleId === 'all' || trip.vehicleId === vehicleId) && (driverId === 'all' || trip.driverId === driverId)
+    .filter(trip => (!from || trip.date >= from) && (!to || trip.date <= to)
+      && (vehicleId === 'all' || trip.vehicleId === vehicleId)
+      && (driverId === 'all' || trip.driverId === driverId)
+      && (!locKey || String(trip.destination ?? '').toLowerCase().trim() === locKey)
       && `${trip.code} ${trip.destination} ${trip.vehicle?.registration ?? ''} ${trip.vehicle?.name ?? ''} ${trip.driver?.name ?? ''} ${trip.coDriver?.name ?? ''} ${trip.loader?.name ?? ''} ${trip.notes}`.toLowerCase().includes(search))
     .sort((a, b) => b.date.localeCompare(a.date) || b.code.localeCompare(a.code));
 }

@@ -2,25 +2,70 @@
   import Input from '$lib/components/ui/Input.svelte';
   import Select from '$lib/components/ui/Select.svelte';
   import Badge from '$lib/components/ui/Badge.svelte';
+  import Button from '$lib/components/ui/Button.svelte';
+  import Icon from '$lib/components/ui/Icon.svelte';
   import ResponsiveTable from '$lib/components/ui/ResponsiveTable.svelte';
+  import TableReportModal from '$lib/components/ui/TableReportModal.svelte';
   import { getFarmDemo } from '$lib/stores/context.js';
-  import { filterTrips } from '$lib/utils/fleet.js';
+  import { filterTrips, summarizeTripExpenses, tripLocations } from '$lib/utils/fleet.js';
   import { historyRangeError } from '$lib/utils/attendance.js';
   import { formatDate, formatPaise } from '$lib/utils/format.js';
   import { personLabel } from '$lib/utils/people.js';
   let { vehicleId = $bindable('all'), ondetails = () => {} } = $props();
   const demo = getFarmDemo();
   const columns = [{ key: 'trip', label: 'Trip / destination' }, { key: 'assignment', label: 'Vehicle & crew' }, { key: 'expenses', label: 'Trip expenses', align: 'right' }, { key: 'salary', label: 'Agreed driver pay', align: 'right' }];
-  let from = $state(''); let to = $state(''); let query = $state(''); let driverId = $state('all');
+  let from = $state(''); let to = $state(''); let query = $state(''); let driverId = $state('all'); let location = $state('all'); let reportOpen = $state(false);
   let vehicles = $derived([{ value: 'all', label: 'All vehicles' }, ...demo.masters.vehicles.map(vehicle => ({ value: vehicle.id, label: vehicle.registration }))]);
   let drivers = $derived([{ value: 'all', label: 'All drivers' }, ...demo.employees.filter(person => demo.trips.some(trip => trip.driverId === person.id)).map(person => ({ value: person.id, label: personLabel(person) }))]);
+  let locations = $derived([{ value: 'all', label: 'All locations' }, ...tripLocations(demo.trips).map(dest => ({ value: dest, label: dest }))]);
   let rangeError = $derived(historyRangeError(from, to));
-  let rows = $derived(filterTrips({ trips: demo.trips, expenses: demo.tripExpenses, vehicles: demo.masters.vehicles, employees: demo.employees, from, to, query, vehicleId, driverId }));
-  function reset() { from = ''; to = ''; query = ''; vehicleId = 'all'; driverId = 'all'; }
+  let rows = $derived(filterTrips({ trips: demo.trips, expenses: demo.tripExpenses, vehicles: demo.masters.vehicles, employees: demo.employees, from, to, query, vehicleId, driverId, location }));
+  let expenseSummary = $derived(summarizeTripExpenses(rows, demo.tripExpenses));
+  const tripCostByKind = (tripId, kind) => demo.tripExpenses.find(e => e.tripId === tripId && e.kind === kind)?.amountPaise ?? 0;
+  let reportRows = $derived(rows.map(trip => ({
+    id: trip.id,
+    trip: `${trip.code}\n${formatDate(trip.date)}`,
+    location: trip.destination,
+    vehicle: trip.vehicle?.registration ?? '—',
+    crew: [
+      trip.driver ? `Driver: ${personLabel(trip.driver)}` : '',
+      trip.coDriver ? `Co-driver: ${personLabel(trip.coDriver)}` : '',
+      trip.loader ? `Loader: ${personLabel(trip.loader)}` : ''
+    ].filter(Boolean).join('\n') || '—',
+    expenses: `Fuel ${formatPaise(tripCostByKind(trip.id, 'fuel'))}\nFood ${formatPaise(tripCostByKind(trip.id, 'food'))}\nTolls ${formatPaise(tripCostByKind(trip.id, 'tolls'))}\nOther ${formatPaise(tripCostByKind(trip.id, 'other'))}\nTotal ${formatPaise(trip.expensePaise)}`,
+    salary: trip.salaryPaise === null ? 'Not set' : formatPaise(trip.salaryPaise)
+  })));
+  let reportSummary = $derived([
+    { label: 'Trips', value: String(expenseSummary.tripCount) },
+    { label: 'Fuel / Food', value: `${formatPaise(expenseSummary.fuelPaise)}`, detail: `Food ${formatPaise(expenseSummary.foodPaise)}` },
+    { label: 'Tolls / Other', value: `${formatPaise(expenseSummary.tollsPaise)}`, detail: `Other ${formatPaise(expenseSummary.otherPaise)}` },
+    { label: 'Total expenses', value: formatPaise(expenseSummary.totalExpensePaise), detail: `Agreed pay ${formatPaise(expenseSummary.agreedSalaryPaise)}` }
+  ]);
+  function reset() { from = ''; to = ''; query = ''; vehicleId = 'all'; driverId = 'all'; location = 'all'; }
 </script>
 
-<section class="panel" aria-labelledby="trip-history-heading"><div class="panel-heading"><div><h2 id="trip-history-heading">Trip history</h2><p>View a trip to review its work, expenses and agreed driver pay.</p></div></div>
-  <div class="trip-filters"><Input label="From date" type="date" lang="en-GB" bind:value={from} /><Input label="To date" type="date" lang="en-GB" bind:value={to} /><Input label="Search trips" type="search" bind:value={query} placeholder="Destination, vehicle, driver or crew…" /><Select label="Vehicle" bind:value={vehicleId} options={vehicles} /><Select label="Driver" bind:value={driverId} options={drivers} /></div>
+<section class="panel" aria-labelledby="trip-history-heading">
+  <div class="panel-heading">
+    <div><h2 id="trip-history-heading">Trip history</h2><p>Filter by location, vehicle, driver or date to inspect all crew roles and expenses.</p></div>
+    <Button variant="outline" onclick={() => reportOpen = true}><Icon name="Printer" size={16} />Print report</Button>
+  </div>
+  <div class="trip-filters">
+    <Input label="From date" type="date" lang="en-GB" bind:value={from} />
+    <Input label="To date" type="date" lang="en-GB" bind:value={to} />
+    <Select label="Location" bind:value={location} options={locations} />
+    <Select label="Vehicle" bind:value={vehicleId} options={vehicles} />
+    <Select label="Driver" bind:value={driverId} options={drivers} />
+    <Input label="Search trips" type="search" bind:value={query} placeholder="Destination, vehicle, driver or crew…" />
+  </div>
+  {#if rows.length}
+    <div class="expense-strip" aria-label="Filtered trip expense breakdown">
+      <div><span>Fuel</span><strong>{formatPaise(expenseSummary.fuelPaise)}</strong></div>
+      <div><span>Driver food</span><strong>{formatPaise(expenseSummary.foodPaise)}</strong></div>
+      <div><span>Tolls</span><strong>{formatPaise(expenseSummary.tollsPaise)}</strong></div>
+      <div><span>Other</span><strong>{formatPaise(expenseSummary.otherPaise)}</strong></div>
+      <div class="strip-total"><span>Total expenses</span><strong>{formatPaise(expenseSummary.totalExpensePaise)}</strong></div>
+    </div>
+  {/if}
   {#if rangeError}<p class="fleet-error range-error" role="alert">{rangeError}</p>{/if}
   <ResponsiveTable {rows} {columns} cardsOnTablet caption="Vehicle trip history" emptyTitle={rangeError ? 'Adjust the date range' : 'No trips found'} emptyDescription={rangeError || 'Try a different search, reset the filters, or log a trip.'}>
     {#snippet cellContent(trip, column)}
@@ -30,12 +75,34 @@
       {:else if trip.salaryPaise === null}<Badge tone="warning">Pay not set</Badge>{:else}<strong class="fleet-money">{formatPaise(trip.salaryPaise)}</strong>{/if}
     {/snippet}
   </ResponsiveTable>
-  <div class="fleet-footer"><span role="status">Showing {rows.length} of {demo.trips.length} trips</span>{#if from || to || query || vehicleId !== 'all' || driverId !== 'all'}<button onclick={reset}>Reset filters</button>{:else}<span>Expenses exclude driver salary.</span>{/if}</div>
+  <div class="fleet-footer"><span role="status">Showing {rows.length} of {demo.trips.length} trips</span>{#if from || to || query || vehicleId !== 'all' || driverId !== 'all' || location !== 'all'}<button onclick={reset}>Reset filters</button>{:else}<span>Expenses exclude driver salary.</span>{/if}</div>
 </section>
 
+<TableReportModal
+  bind:open={reportOpen}
+  title="Trip history & expenses report"
+  subtitle="Crew roles and full expense breakdown per trip"
+  filters={`Location: ${location === 'all' ? 'All' : location}${from || to ? ` · Dates: ${from ? formatDate(from) : 'Start'} – ${to ? formatDate(to) : 'End'}` : ''}${vehicleId !== 'all' ? ` · Vehicle: ${vehicles.find(v => v.value === vehicleId)?.label ?? ''}` : ''}${driverId !== 'all' ? ` · Driver: ${drivers.find(d => d.value === driverId)?.label ?? ''}` : ''}${query ? ` · Search: "${query}"` : ''}`}
+  summary={reportSummary}
+  columns={[
+    { key: 'trip', label: 'Trip' },
+    { key: 'location', label: 'Location' },
+    { key: 'vehicle', label: 'Vehicle' },
+    { key: 'crew', label: 'Crew (Driver / Co / Loader)' },
+    { key: 'expenses', label: 'Expenses', align: 'right' },
+    { key: 'salary', label: 'Agreed pay', align: 'right' }
+  ]}
+  rows={reportRows}
+/>
+
 <style>
-  .trip-filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.6fr); gap: 12px; padding: 20px 24px; }
+  .trip-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 20px 24px; }
+  .expense-strip { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1px; margin: 0 24px 18px; border: 1px solid var(--border); border-radius: 8px; background: var(--border); overflow: hidden; }
+  .expense-strip > div { padding: 10px 14px; background: var(--muted-surface); min-width: 0; }
+  .expense-strip span { display: block; font-size: 10px; color: var(--muted); }
+  .expense-strip strong { display: block; margin-top: 2px; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .strip-total strong { color: var(--forest); }
   .range-error { margin: 0 24px 16px; }
-  @media (max-width: 1100px) { .trip-filters { grid-template-columns: 1fr 1fr; } }
-  @media (max-width: 600px) { .trip-filters { grid-template-columns: 1fr; padding: 18px; } .range-error { margin: 0 18px 16px; } }
+  @media (max-width: 1100px) { .trip-filters { grid-template-columns: 1fr 1fr; } .expense-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 600px) { .trip-filters { grid-template-columns: 1fr; padding: 18px; } .expense-strip { margin: 0 18px 16px; grid-template-columns: 1fr 1fr; } .range-error { margin: 0 18px 16px; } }
 </style>

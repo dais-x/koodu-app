@@ -68,7 +68,7 @@
 {:else if !account.demoMode && (!account.authenticated || account.recovering) && !page.url.pathname.startsWith('/login')}
   <div class="native-startup"><Brand /><p role="status">Opening sign in…</p></div>
 {:else if page.url.pathname.startsWith('/login')}{@render children()}
-{:else}<AppShell active={isSettings ? 'settings' : isExpenses ? 'expenses' : isPurchases ? 'purchases' : isFleet ? 'fleet' : isSales ? 'sales' : isAttendance ? 'attendance' : isAdmin ? 'admin' : ''} currentPage={isSettings ? 'Settings' : isExpenses ? 'Money & advances' : isPurchases ? 'Purchase history' : isFleet ? 'Vehicle & fleet' : isSales ? 'Sales management' : isAttendance ? 'Employee attendance' : isAdmin ? 'Farm setup' : 'Koodu'}>{@render children()}</AppShell>{/if}
+{:else}<AppShell active={isSettings ? 'settings' : isExpenses ? 'expenses' : isPurchases ? 'purchases' : isFleet ? 'fleet' : isSales ? 'sales' : isAttendance ? 'attendance' : isAdmin ? 'admin' : ''} currentPage={isSettings ? 'Settings' : isExpenses ? 'Money & advances' : isPurchases ? 'Purchase history' : isFleet ? 'Vehicle & fleet' : isSales ? 'Sales management' : isAttendance ? 'Employees' : isAdmin ? 'Farm setup' : 'Koodu'}>{@render children()}</AppShell>{/if}
 
 <style>
   .native-startup { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: 32px; }

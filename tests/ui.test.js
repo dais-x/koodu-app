@@ -153,6 +153,8 @@ describe('employee profile', () => {
     await fireEvent.click(getRoleForDriver('button', { name: /Driver pay/ }));
     expect(getRoleForDriver('heading', { name: 'Driver pay' })).toBeTruthy();
     expect(getRoleForDriver('heading', { name: /Salary payments/ })).toBeTruthy();
+    await fireEvent.click(getRoleForDriver('button', { name: /Transactions/ }));
+    expect(getRoleForDriver('heading', { name: 'Transaction history' })).toBeTruthy();
   });
 
   it('calls back from the profile header', async () => {
