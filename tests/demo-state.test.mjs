@@ -297,7 +297,7 @@ test('sales fixtures reconcile totals, receipts and dues without treating dues a
   assert.equal(rows.filter(sale => sale.status === 'paid').length, 2);
   assert.equal(rows.filter(sale => sale.status === 'partial').length, 2);
   assert.equal(rows.filter(sale => sale.status === 'pending').length, 1);
-  for (const sale of demo.sales) assert.equal(sale.totalPaise, saleTotalPaise(sale.weightKg, sale.ratePaise / 100));
+  for (const sale of demo.sales) assert.equal(sale.totalPaise, saleTotalPaise(sale.weightKg, sale.ratePaise / 100, sale.discountKg));
   demo.initializeSales('2026-11-27');
   assert.equal(demo.sales.length, 5);
   assert.equal(new FarmDemo().sales.length, 0);
@@ -306,10 +306,17 @@ test('sales fixtures reconcile totals, receipts and dues without treating dues a
 test('new sales support pending, partial and full collection with exact paise arithmetic', () => {
   const demo = new FarmDemo();
   demo.initializeSales('2026-11-26');
-  const base = { date: '2026-11-26', customerId: 'customer-01', weightKg: 112.5, pricePerKg: 240, notes: '' };
+  const base = { date: '2026-11-26', customerId: 'customer-01', pigCount: 2, pigWeightsKg: [56, 56.5], discountKg: 0, pricePerKg: 240, notes: '' };
   const pending = demo.saveSale({ ...base, amountReceived: 0, paymentModeId: '' });
   assert.equal(pending.ok, true);
+  assert.equal(pending.record.weightKg, 112.5);
   assert.deepEqual(saleBalance(pending.record, demo.salePayments), { receivedPaise: 0, duePaise: 2700000, status: 'pending' });
+  const discounted = demo.saveSale({ ...base, pigCount: 3, pigWeightsKg: [40, 42.5, 47.5], discountKg: 10, pricePerKg: 200, amountReceived: 4000, paymentModeId: 'pay-cash' });
+  assert.equal(discounted.ok, true);
+  assert.equal(discounted.record.weightKg, 130);
+  assert.equal(discounted.record.discountKg, 10);
+  assert.equal(discounted.record.totalPaise, 2400000);
+  assert.deepEqual(saleBalance(discounted.record, demo.salePayments), { receivedPaise: 400000, duePaise: 2000000, status: 'partial' });
   const partial = demo.saveSale({ ...base, amountReceived: 10000, paymentModeId: 'pay-cash' });
   assert.equal(partial.ok, true);
   assert.equal(saleBalance(partial.record, demo.salePayments).status, 'partial');
@@ -321,6 +328,8 @@ test('new sales support pending, partial and full collection with exact paise ar
   const full = demo.saveSale({ ...base, amountReceived: 27000, paymentModeId: 'pay-cash' });
   assert.equal(saleBalance(full.record, demo.salePayments).status, 'paid');
   assert.equal(saleTotalPaise(1.23, 10.23), 1258);
+  assert.equal(saleTotalPaise(100, 200, 5), 1900000);
+  assert.equal(saleTotalPaise(100, 200, 100), null);
   assert.equal(toHundredths(10.123), null);
   assert.equal(toHundredths(Infinity), null);
   assert.equal(saleTotalPaise(0, 240), null);
@@ -331,7 +340,7 @@ test('invalid sale entry is atomic, including new customer creation and initial 
   const demo = new FarmDemo();
   demo.initializeSales('2026-11-26');
   const before = { customers: demo.customers.length, sales: demo.sales.length, payments: demo.salePayments.length };
-  const draft = { date: '2026-11-26', customerId: 'new', customerName: 'New demo customer', customerContact: 'Fictional reference', weightKg: 100, pricePerKg: 200, amountReceived: 25000, paymentModeId: 'pay-cash', notes: '' };
+  const draft = { date: '2026-11-26', customerId: 'new', customerName: 'New demo customer', customerContact: 'Fictional reference', pigCount: 2, pigWeightsKg: [48, 52], discountKg: 0, pricePerKg: 200, amountReceived: 25000, paymentModeId: 'pay-cash', notes: '' };
   const invalid = demo.saveSale(draft);
   assert.equal(invalid.ok, false);
   assert.ok(invalid.errors.amountReceived);
@@ -343,7 +352,11 @@ test('invalid sale entry is atomic, including new customer creation and initial 
   assert.equal(duplicate.ok, false);
   assert.ok(duplicate.errors.customerName);
   assert.equal(demo.saveSale({ ...draft, amountReceived: 0, date: '2026-02-30' }).ok, false);
-  assert.equal(demo.saveSale({ ...draft, amountReceived: 0, weightKg: 1.234 }).ok, false);
+  assert.equal(demo.saveSale({ ...draft, amountReceived: 0, pigWeightsKg: [48, 1.234] }).ok, false);
+  assert.ok(demo.saveSale({ ...draft, amountReceived: 0, pigCount: 0, pigWeightsKg: [] }).errors.pigCount);
+  assert.ok(demo.saveSale({ ...draft, amountReceived: 0, pigCount: 2, pigWeightsKg: [48] }).errors.weightKg);
+  assert.ok(demo.saveSale({ ...draft, amountReceived: 0, discountKg: 100 }).errors.discountKg);
+  assert.ok(demo.saveSale({ ...draft, amountReceived: 0, discountKg: -1 }).errors.discountKg);
 });
 
 test('collections reject overpayments, zero, invalid modes and dates before the sale', () => {
@@ -370,11 +383,11 @@ test('sale edits preserve collection history and cannot reduce total below recei
   demo.initializeSales('2026-11-26');
   const sale = demo.sales.find(record => record.id === 'sale-02');
   const oldIds = demo.salePayments.map(payment => payment.id);
-  const edit = { id: sale.id, date: sale.date, customerId: sale.customerId, weightKg: sale.weightKg, pricePerKg: sale.ratePaise / 100, notes: sale.notes };
-  assert.ok(demo.saveSale({ ...edit, weightKg: 1 }).errors.total);
+  const edit = { id: sale.id, date: sale.date, customerId: sale.customerId, pigCount: sale.pigCount, pigWeightsKg: sale.pigWeightsKg.slice(), discountKg: sale.discountKg, pricePerKg: sale.ratePaise / 100, notes: sale.notes };
+  assert.ok(demo.saveSale({ ...edit, pigCount: 1, pigWeightsKg: [1] }).errors.total);
   assert.equal(sale.totalPaise, 4347500);
   assert.ok(demo.saveSale({ ...edit, date: '2026-11-27' }).errors.date);
-  assert.equal(demo.saveSale({ ...edit, weightKg: 200, notes: 'Corrected weight.' }).ok, true);
+  assert.equal(demo.saveSale({ ...edit, pigCount: 3, pigWeightsKg: [65, 65, 70], notes: 'Corrected weight.' }).ok, true);
   assert.equal(sale.totalPaise, 4700000);
   assert.equal(saleBalance(sale, demo.salePayments).receivedPaise, 2000000);
   assert.equal(saleBalance(sale, demo.salePayments).duePaise, 2700000);

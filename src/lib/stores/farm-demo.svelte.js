@@ -292,7 +292,10 @@ export class FarmDemo {
       customerId = crypto.randomUUID();
       this.customers.push({ id: customerId, name: draft.customerName.trim().replace(/\s+/g, ' '), contact: (draft.customerContact ?? '').trim() });
     }
-    const values = { date: draft.date, customerId, weightKg: Number(draft.weightKg), ratePaise: toHundredths(draft.pricePerKg), totalPaise: saleTotalPaise(draft.weightKg, draft.pricePerKg), notes: (draft.notes ?? '').trim() };
+    const pigWeightsKg = draft.pigWeightsKg.map(weight => toHundredths(weight) / 100);
+    const weightKg = pigWeightsKg.reduce((sum, weight) => sum + toHundredths(weight), 0) / 100;
+    const discountKg = (draft.discountKg === '' || draft.discountKg === null || draft.discountKg === undefined ? 0 : toHundredths(draft.discountKg)) / 100;
+    const values = { date: draft.date, customerId, pigCount: Number(draft.pigCount), pigWeightsKg, weightKg, discountKg, ratePaise: toHundredths(draft.pricePerKg), totalPaise: saleTotalPaise(weightKg, draft.pricePerKg, discountKg), notes: (draft.notes ?? '').trim() };
     const existing = this.sales.find(sale => sale.id === draft.id);
     if (existing) { Object.assign(existing, values); return { ok: true, record: existing }; }
     const record = { ...values, id: crypto.randomUUID(), code: `SAL-${String(this.nextSaleNumber++).padStart(4, '0')}` };

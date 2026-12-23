@@ -7,7 +7,7 @@
   import EmptyState from '$lib/components/ui/EmptyState.svelte';
   import PaymentStatus from './PaymentStatus.svelte';
   import { getFarmDemo } from '$lib/stores/context.js';
-  import { saleBalance } from '$lib/utils/sales.js';
+  import { saleBalance, netWeightKg } from '$lib/utils/sales.js';
   import { formatPaise, formatDate, formatWeight } from '$lib/utils/format.js';
   let { onedit = () => {}, oncollect = () => {}, oneditpayment = () => {}, onnotify = () => {} } = $props();
   const demo = getFarmDemo();
@@ -57,7 +57,15 @@
   {#if sale && balance}
     <div class="detail-status"><PaymentStatus status={balance.status} pigIcon /><span>{formatDate(sale.date)}</span></div>
     {#if customer}<p class="customer-contact">{customer.contact || 'No contact details'} · <button class="customer-edit-link" onclick={openCustomer}>Edit customer</button></p>{/if}
-    <dl class="weight-details"><div><dt>Total weight</dt><dd>{formatWeight(sale.weightKg)}</dd></div><div><dt>Price per kg</dt><dd>{formatPaise(sale.ratePaise)}</dd></div></dl>
+    <dl class="weight-details">
+      {#if sale.pigCount}<div><dt>No. of pigs</dt><dd>{sale.pigCount}</dd></div>{/if}
+      <div><dt>Total weight</dt><dd>{formatWeight(sale.weightKg)}</dd></div>
+      {#if sale.discountKg > 0}<div><dt>Discount kg</dt><dd>−{formatWeight(sale.discountKg)}</dd></div><div><dt>Net weight</dt><dd>{formatWeight(netWeightKg(sale.weightKg, sale.discountKg) ?? sale.weightKg)}</dd></div>{/if}
+      <div><dt>Price per kg</dt><dd>{formatPaise(sale.ratePaise)}</dd></div>
+    </dl>
+    {#if sale.pigWeightsKg?.length}
+      <details class="pig-breakdown"><summary>Individual pig weights ({sale.pigWeightsKg.length})</summary><ul>{#each sale.pigWeightsKg as weight, index (index)}<li><span>Pig {index + 1}</span><strong>{formatWeight(weight)}</strong></li>{/each}</ul></details>
+    {/if}
     <div class="sales-calculation"><div><span>Sale total</span><strong>{formatPaise(sale.totalPaise)}</strong></div><div><span>Amount received</span><strong>{formatPaise(balance.receivedPaise)}</strong></div><div class="balance"><span>Outstanding balance</span><strong>{formatPaise(balance.duePaise)}</strong></div></div>
     {#if sale.notes}<div class="sale-note"><h3>Sale note</h3><p>{sale.notes}</p></div>{/if}
     <section class="collections" aria-labelledby="sale-collections-heading"><h3 id="sale-collections-heading">Collections <span>({payments.length})</span></h3>
@@ -91,6 +99,12 @@
   .weight-details { display: flex; flex-wrap: wrap; gap: 14px 32px; margin: 0 0 18px; font-size: var(--phone-label, 12px); }
   .weight-details dt { color: var(--muted); }
   .weight-details dd { margin: 4px 0 0; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .pig-breakdown { margin: -4px 0 18px; border: 1px solid var(--border); border-radius: 7px; padding: 0 14px; background: var(--muted-surface); }
+  .pig-breakdown summary { cursor: pointer; min-height: 44px; display: list-item; padding: 12px 0; font-size: var(--phone-label, 12px); color: var(--muted); }
+  .pig-breakdown ul { list-style: none; margin: 0 0 10px; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 18px; border-top: 1px solid var(--border); padding-top: 10px; }
+  .pig-breakdown li { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; border-bottom: 0; font-size: var(--phone-label, 12px); }
+  .pig-breakdown li span { color: var(--muted); }
+  .pig-breakdown li strong { font-weight: 500; font-variant-numeric: tabular-nums; }
   .sale-note { margin-top: 18px; }
   .sale-note h3 { font-size: var(--phone-label, 12px); }
   .sale-note p { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 6px; color: var(--muted); font-size: var(--phone-label, 12px); }

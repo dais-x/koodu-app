@@ -9,11 +9,50 @@ export function toHundredths(value) {
   return Math.round(scaled);
 }
 
-export function saleTotalPaise(weightKg, pricePerKg) {
+export const maxSalePigs = 500;
+
+export function parsePigCount(value) {
+  if (value === '' || value === null || value === undefined) return null;
+  const text = String(value).trim();
+  if (!/^[1-9][0-9]{0,2}$/.test(text)) return null;
+  const count = Number(text);
+  return count >= 1 && count <= maxSalePigs ? count : null;
+}
+
+export function sumPigWeightsHundredths(pigWeightsKg) {
+  if (!Array.isArray(pigWeightsKg) || !pigWeightsKg.length) return { totalHundredths: null, weightsHundredths: [], complete: false };
+  const weightsHundredths = [];
+  let totalHundredths = 0;
+  let complete = true;
+  for (const weight of pigWeightsKg) {
+    const scaled = toHundredths(weight);
+    if (!scaled) {
+      weightsHundredths.push(null);
+      complete = false;
+    } else {
+      weightsHundredths.push(scaled);
+      totalHundredths += scaled;
+    }
+  }
+  if (!Number.isSafeInteger(totalHundredths)) return { totalHundredths: null, weightsHundredths, complete: false };
+  return { totalHundredths: totalHundredths > 0 ? totalHundredths : null, weightsHundredths, complete };
+}
+
+export function netWeightKg(weightKg, discountKg = 0) {
   const weight = toHundredths(weightKg);
+  const discount = discountKg === '' || discountKg === null || discountKg === undefined ? 0 : toHundredths(discountKg);
+  if (!weight || discount === null || discount >= weight) return null;
+  return (weight - discount) / 100;
+}
+
+export function saleTotalPaise(weightKg, pricePerKg, discountKg = 0) {
+  const weight = toHundredths(weightKg);
+  const discount = discountKg === '' || discountKg === null || discountKg === undefined ? 0 : toHundredths(discountKg);
   const price = toHundredths(pricePerKg);
-  if (!weight || !price || !Number.isSafeInteger(weight * price)) return null;
-  return Math.round(weight * price / 100);
+  if (!weight || discount === null || !price) return null;
+  const net = weight - discount;
+  if (net <= 0 || !Number.isSafeInteger(weight * price) || !Number.isSafeInteger(net * price)) return null;
+  return Math.round(net * price / 100);
 }
 
 export function saleBalance(sale, payments) {
@@ -35,10 +74,37 @@ export function validateSale(draft, { sales, payments, customers, paymentModes }
     else if (customers.some(customer => customer.name.toLowerCase() === draft.customerName.trim().replace(/\s+/g, ' ').toLowerCase())) errors.customerName = 'This customer already exists. Choose them from the list.';
     if ((draft.customerContact ?? '').length > 80) errors.customerContact = 'Keep contact details within 80 characters.';
   } else if (!customers.some(customer => customer.id === draft.customerId)) errors.customerId = 'Choose a customer.';
-  if (!toHundredths(draft.weightKg)) errors.weightKg = 'Enter a weight above zero, with up to 2 decimal places.';
+  const pigCount = parsePigCount(draft.pigCount);
+  const pigWeightErrors = [];
+  let totalWeightHundredths = null;
+  if (pigCount === null) errors.pigCount = `Enter a whole number of pigs from 1 to ${maxSalePigs}.`;
+  else {
+    const weights = Array.isArray(draft.pigWeightsKg) ? draft.pigWeightsKg : [];
+    let running = 0;
+    let invalid = false;
+    for (let index = 0; index < pigCount; index += 1) {
+      const scaled = toHundredths(weights[index]);
+      if (!scaled) {
+        pigWeightErrors[index] = 'Enter a weight above zero (max 2 decimals).';
+        invalid = true;
+      } else {
+        pigWeightErrors[index] = '';
+        running += scaled;
+      }
+    }
+    if (weights.length !== pigCount || invalid) errors.weightKg = 'Enter a valid weight above zero for every pig.';
+    else if (!Number.isSafeInteger(running) || running <= 0) errors.weightKg = 'These values are too large or too small to calculate reliably.';
+    else totalWeightHundredths = running;
+  }
+  if (pigWeightErrors.some(Boolean)) errors.pigWeights = pigWeightErrors;
+  const weightKg = totalWeightHundredths === null ? null : totalWeightHundredths / 100;
+  const discountValue = draft.discountKg === '' || draft.discountKg === null || draft.discountKg === undefined ? 0 : draft.discountKg;
+  const discountHundredths = toHundredths(discountValue);
+  if (discountHundredths === null) errors.discountKg = 'Enter zero or a positive discount weight, with up to 2 decimal places.';
+  else if (totalWeightHundredths !== null && discountHundredths >= totalWeightHundredths) errors.discountKg = 'Discount kg must be less than the total weight.';
   if (!toHundredths(draft.pricePerKg)) errors.pricePerKg = 'Enter a price above zero, with up to 2 decimal places.';
-  const totalPaise = saleTotalPaise(draft.weightKg, draft.pricePerKg);
-  if (!totalPaise && !errors.weightKg && !errors.pricePerKg) errors.total = 'These values are too large or too small to calculate reliably.';
+  const totalPaise = weightKg !== null && discountHundredths !== null ? saleTotalPaise(weightKg, draft.pricePerKg, discountHundredths / 100) : null;
+  if (!totalPaise && !errors.pigCount && !errors.weightKg && !errors.discountKg && !errors.pricePerKg) errors.total = 'These values are too large or too small to calculate reliably.';
   if ((draft.notes ?? '').length > 500) errors.notes = 'Keep sale notes within 500 characters.';
   if (existing) {
     const received = saleBalance(existing, payments).receivedPaise;

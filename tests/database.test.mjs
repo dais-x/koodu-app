@@ -39,7 +39,7 @@ test('Koodu migration and authenticated database operations', async t => {
     };
     const rejects = (operation, code) => assert.rejects(operation, error => { assert.equal(error.code, code); return true; });
     const employee = async f => (await mutate(f, 'saveEmployee', { name: 'Test employee' })).result.record;
-    const sale = async (f, extra = {}) => (await mutate(f, 'saveSale', { date: '2026-11-20', customerId: 'new', customerName: 'Test customer', weightKg: '2.5', pricePerKg: '120', amountReceived: '0', ...extra })).result.record;
+    const sale = async (f, extra = {}) => (await mutate(f, 'saveSale', { date: '2026-11-20', customerId: 'new', customerName: 'Test customer', pigCount: 2, pigWeightsKg: ['1.2', '1.3'], discountKg: '0', pricePerKg: '120', amountReceived: '0', ...extra })).result.record;
     const purchase = async (f, extra = {}) => (await mutate(f, 'savePurchase', { date: '2026-11-20', kind: 'feed', item: 'Feed', vendorId: 'new', vendorName: 'Test vendor', amount: '500', amountPaid: '0', ...extra })).result.record;
 
     await t.test('bootstrap is authenticated, repeatable and does not insert fictional business records', async () => {
@@ -86,6 +86,13 @@ test('Koodu migration and authenticated database operations', async t => {
       await rejects(() => sale(f, { pricePerKg: '120.001' }), '22023');
       const s = await sale(f, { amountReceived: '100', paymentModeId: 'pay-cash' });
       assert.equal(s.code, 'SAL-0001'); assert.equal(s.total_paise, 30000);
+      assert.equal(s.pig_count, 2); assert.deepEqual(s.pig_weights_hundredths, [120, 130]); assert.equal(s.discount_weight_hundredths, 0);
+      const discounted = await sale(f, { customerName: 'Discount customer', pigCount: 3, pigWeightsKg: ['40', '42.5', '47.5'], discountKg: '10', pricePerKg: '200', amountReceived: '0' });
+      assert.equal(discounted.weight_hundredths, 13000); assert.equal(discounted.discount_weight_hundredths, 1000); assert.equal(discounted.total_paise, 2400000);
+      await rejects(() => sale(f, { customerName: 'Bad count', pigCount: 0, pigWeightsKg: [] }), '22023');
+      await rejects(() => sale(f, { customerName: 'Mismatch', pigCount: 2, pigWeightsKg: ['10'] }), '23514');
+      await rejects(() => sale(f, { customerName: 'Zero pig', pigCount: 2, pigWeightsKg: ['10', '0'] }), '23514');
+      await rejects(() => sale(f, { customerName: 'Too much disc', pigCount: 2, pigWeightsKg: ['10', '10'], discountKg: '20' }), '23514');
       await mutate(f, 'recordSalePayment', { saleId: s.id, date: '2026-11-21', amount: '200', paymentModeId: 'pay-cash' });
       await rejects(() => mutate(f, 'recordSalePayment', { saleId: s.id, date: '2026-11-21', amount: '0.01', paymentModeId: 'pay-cash' }), '23514');
       await rejects(() => mutate(f, 'recordSalePayment', { saleId: s.id, date: '2026-11-19', amount: '1', paymentModeId: 'pay-cash' }), '23514');

@@ -92,7 +92,7 @@ test('cloud store executes the real migration through an RPC-shaped PostgreSQL t
       const farm = new CloudFarm(); await farm.connect(client, user, disk);
       return { farm, user, client, disk };
     };
-    const sale = { date: '2026-11-20', customerId: 'new', customerName: 'Test customer', weightKg: '2.5', pricePerKg: '120', amountReceived: '100', paymentModeId: 'pay-cash', notes: '' };
+    const sale = { date: '2026-11-20', customerId: 'new', customerName: 'Test customer', pigCount: 2, pigWeightsKg: ['1.2', '1.3'], discountKg: '0', pricePerKg: '120', amountReceived: '100', paymentModeId: 'pay-cash', notes: '' };
 
     await t.test('fresh workspace is empty; confirmed writes map into existing balances and reports', async () => {
       const { farm, disk } = await open();
@@ -101,6 +101,9 @@ test('cloud store executes the real migration through an RPC-shaped PostgreSQL t
       const result = await farm.saveSale(sale);
       assert.equal(result.ok, true); assert.equal(result.record.totalPaise, 30000);
       assert.equal(farm.sales[0].weightKg, 2.5);
+      assert.equal(farm.sales[0].pigCount, 2);
+      assert.deepEqual(farm.sales[0].pigWeightsKg, [1.2, 1.3]);
+      assert.equal(farm.sales[0].discountKg, 0);
       assert.deepEqual(saleBalance(farm.sales[0], farm.salePayments), { receivedPaise: 10000, duePaise: 20000, status: 'partial' });
       assert.equal(buildLedger(farm).transactions[0].cashInPaise, 10000);
       assert.equal(disk.values.size, 0); assert.equal(farm.revision, 1);

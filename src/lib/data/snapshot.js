@@ -8,6 +8,8 @@ export function mapRecord(row) {
     result[camel(key)] = value;
   }
   if ('weightHundredths' in result) result.weightKg = result.weightHundredths / 100;
+  if ('discountWeightHundredths' in result) result.discountKg = result.discountWeightHundredths / 100;
+  if (Array.isArray(result.pigWeightsHundredths)) result.pigWeightsKg = result.pigWeightsHundredths.map(weight => weight / 100);
   return result;
 }
 

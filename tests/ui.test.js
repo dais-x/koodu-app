@@ -6,6 +6,15 @@ import Modal from '$lib/components/ui/Modal.svelte';
 import ResponsiveTable from '$lib/components/ui/ResponsiveTable.svelte';
 import Switch from '$lib/components/ui/Switch.svelte';
 import ProfileHarness from './ProfileHarness.svelte';
+import SaleEditor from '$lib/components/modules/sales/SaleEditor.svelte';
+import { FarmDemo } from '$lib/stores/farm-demo.svelte.js';
+
+let activeFarm;
+
+vi.mock('$lib/stores/context.js', () => ({
+  getFarmDemo: () => activeFarm,
+  setFarmDemo: value => { activeFarm = value; }
+}));
 
 vi.mock('$lib/utils/motion.js', () => ({
   controlMotion: () => () => {},
@@ -89,6 +98,31 @@ describe('shared UI components', () => {
       emptyDescription: 'Add the first entry.'
     });
     expect(empty.getByText('No purchases')).toBeTruthy();
+  });
+
+  it('renders pig weight inputs dynamically from no. of pigs and applies discount kg to totals', async () => {
+    activeFarm = new FarmDemo();
+    activeFarm.initializeSales('2026-12-23');
+    const { component, getByLabelText, getByText, getAllByText, queryByLabelText } = render(SaleEditor);
+    component.show();
+    await fireEvent.input(getByLabelText(/No\. of pigs/), { target: { value: '3' } });
+    expect(getByLabelText('Pig 1 weight in kg')).toBeTruthy();
+    expect(getByLabelText('Pig 2 weight in kg')).toBeTruthy();
+    expect(getByLabelText('Pig 3 weight in kg')).toBeTruthy();
+    expect(queryByLabelText('Pig 4 weight in kg')).toBeNull();
+    await fireEvent.input(getByLabelText('Pig 1 weight in kg'), { target: { value: '50' } });
+    await fireEvent.input(getByLabelText('Pig 2 weight in kg'), { target: { value: '52.5' } });
+    await fireEvent.input(getByLabelText('Pig 3 weight in kg'), { target: { value: '47.5' } });
+    expect(getAllByText('150 kg')).toHaveLength(3);
+    await fireEvent.input(getByLabelText(/Discount \(kg/), { target: { value: '5' } });
+    await fireEvent.input(getByLabelText(/Price per kg/), { target: { value: '240' } });
+    expect(getByLabelText('Total kg after discount').value).toBe('145');
+    expect(getByText('−5 kg')).toBeTruthy();
+    expect(getByText('145 kg')).toBeTruthy();
+    expect(getAllByText('₹34,800.00')).toHaveLength(2);
+    await fireEvent.input(getByLabelText(/No\. of pigs/), { target: { value: '4' } });
+    expect(getByLabelText('Pig 1 weight in kg').value).toBe('50');
+    expect(getByLabelText('Pig 4 weight in kg')).toBeTruthy();
   });
 });
 
