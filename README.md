@@ -58,7 +58,7 @@ records are separate from sign-in accounts.
   role checks and atomic RPCs. Browser clients cannot write tables directly.
 - `supabase/migrations/20261127140033_advance_spending.sql`: direct advance spending and
   atomic supplier-funding wrapper. `20261217000000_people_manual_transactions.sql`: people
-  tags/details, manual transactions and edit actions. `20261223000000_employee_trip_roles.sql`:
+  tags/details, manual transactions and edit actions. `20261224000000_employee_trip_roles.sql`:
   drivers become people, existing fleet/salary links are preserved, and trips store driver,
   co-driver and loader. Migrations are forward-only and deployed in timestamp order; the
   mutation RPC is intentionally layered through private wrappers, so add new behavior in a

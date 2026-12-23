@@ -358,7 +358,7 @@ test('existing drivers migrate into employees without losing fleet or salary lin
       grant execute on function auth.uid() to anon,authenticated;`);
     const directory = new URL('../supabase/migrations/', import.meta.url);
     const files = (await readdir(directory)).filter(name => name.endsWith('.sql')).sort();
-    const latest = '20261223000000_employee_trip_roles.sql';
+    const latest = '20261224000000_employee_trip_roles.sql';
     const split = files.indexOf(latest);
     assert.ok(split > 0);
     for (const name of files.slice(0, split)) await db.exec(await readFile(new URL(name, directory), 'utf8'));
