@@ -1,34 +1,42 @@
-/* Print rules apply only while a TableReportModal dialog is actually open. */
+/* Print rules for Koodu reports (desktop browsers and Android WebView). */
+#koodu-print-root { display: none; }
+
 @media print {
   @page kooduTableReport { margin: 0; }
-  body:has(dialog.table-report-dialog[open]) { page: kooduTableReport; background: white; min-width: 0; color: black; overflow: visible !important; }
-  body:has(dialog.table-report-dialog[open]) > :not(:has(dialog.table-report-dialog[open])),
-  body:has(dialog.table-report-dialog[open]) :is(.sidebar, .topbar, .skip-link, .toast-region, .mobile-action-bar, main, .dialog-header, .dialog-footer) { display: none !important; }
-  body:has(dialog.table-report-dialog[open]) dialog.table-report-dialog[open] {
-    display: block !important;
-    position: static !important;
-    inset: auto !important;
-    width: 100% !important;
-    max-width: none !important;
-    max-height: none !important;
+
+  /* Primary path: dedicated top-level print root mounted right before printing. */
+  body.koodu-printing {
+    page: kooduTableReport;
+    background: white !important;
+    color: #202820 !important;
+    min-width: 0 !important;
     margin: 0 !important;
     padding: 0 !important;
-    border: 0 !important;
-    border-radius: 0 !important;
-    box-shadow: none !important;
-    background: white !important;
     overflow: visible !important;
-  }
-  body:has(dialog.table-report-dialog[open]) dialog.table-report-dialog::backdrop { display: none !important; }
-  body dialog.table-report-dialog[open] .table-report-printable {
-    page: kooduTableReport;
-    padding: 12mm;
-    background: white;
-    color: #202820;
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }
-  body dialog.table-report-dialog[open] .trp-brand {
+  body.koodu-printing > :not(#koodu-print-root) { display: none !important; }
+  body.koodu-printing > #koodu-print-root {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 12mm !important;
+    background: white !important;
+    color: #202820 !important;
+  }
+
+  /* Shared report styling inside #koodu-print-root (and fallback modal view). */
+  :is(#koodu-print-root, dialog.table-report-dialog[open]) .table-report-printable {
+    border: 0 !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+    background: white !important;
+    color: #202820 !important;
+    box-shadow: none !important;
+  }
+  :is(#koodu-print-root, dialog.table-report-dialog[open]) .trp-brand {
     position: relative;
     display: flex !important;
     align-items: center;
@@ -36,8 +44,10 @@
     gap: 24px;
     padding: 16px 0 18px;
     border-top: 3px solid #345c48;
+    border-bottom: 1px solid #e1e5df;
+    margin-bottom: 16px;
   }
-  body dialog.table-report-dialog[open] .trp-brand::after {
+  :is(#koodu-print-root, dialog.table-report-dialog[open]) .trp-brand::after {
     content: '';
     position: absolute;
     top: -3px;
@@ -46,7 +56,16 @@
     width: 24%;
     background: #e8a5af;
   }
-  body dialog.table-report-dialog[open] .trp-meta {
+  :is(#koodu-print-root, dialog.table-report-dialog[open]) .trp-title { text-align: right; }
+  :is(#koodu-print-root, dialog.table-report-dialog[open]) .trp-eyebrow {
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: 1.4px;
+    color: #345c48;
+  }
+  :is(#koodu-print-root, dialog.table-report-dialog[open]) .trp-title h3 { font-size: 18px; margin: 3px 0 2px; color: #202820; }
+  :is(#koodu-print-root, dialog.table-report-dialog[open]) .trp-title span { font-size: 10px; color: #555; }
+  :is(#koodu-print-root, dialog.table-report-dialog[open]) .trp-meta {
     display: flex !important;
     justify-content: space-between;
     gap: 20px;
@@ -55,30 +74,44 @@
     border: 1px solid #e1e5df;
     border-left: 3px solid #e8a5af;
     border-radius: 4px;
+    font-size: 10px;
     break-inside: avoid;
   }
-  body dialog.table-report-dialog[open] .trp-summary {
+  :is(#koodu-print-root, dialog.table-report-dialog[open]) .trp-label {
+    display: block;
+    font-size: 8px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    color: #555;
+    margin-bottom: 3px;
+  }
+  :is(#koodu-print-root, dialog.table-report-dialog[open]) .trp-summary {
     display: grid !important;
+    grid-template-columns: repeat(var(--summary-cols, 3), minmax(0, 1fr));
     gap: 10px;
     margin-bottom: 16px;
     break-inside: avoid;
   }
-  body dialog.table-report-dialog[open] .trp-summary > div {
+  :is(#koodu-print-root, dialog.table-report-dialog[open]) .trp-summary > div {
     padding: 10px 12px;
     border: 1px solid #e1e5df;
     border-top: 2px solid #345c48;
     border-radius: 4px;
     background: #f4f7f2;
   }
-  body dialog.table-report-dialog[open] table {
+  :is(#koodu-print-root, dialog.table-report-dialog[open]) .trp-summary span { display: block; font-size: 9px; color: #444; }
+  :is(#koodu-print-root, dialog.table-report-dialog[open]) .trp-summary strong { display: block; margin-top: 3px; font-size: 14px; font-weight: 600; color: #345c48; }
+  :is(#koodu-print-root, dialog.table-report-dialog[open]) .trp-summary small { display: block; margin-top: 2px; font-size: 8.5px; color: #555; }
+  :is(#koodu-print-root, dialog.table-report-dialog[open]) table {
     width: 100%;
     border-collapse: collapse;
     font-size: 9.5px;
     border: 1px solid #e1e5df;
+    text-align: left;
   }
-  body dialog.table-report-dialog[open] thead { display: table-header-group; }
-  body dialog.table-report-dialog[open] tr { break-inside: avoid; }
-  body dialog.table-report-dialog[open] th {
+  :is(#koodu-print-root, dialog.table-report-dialog[open]) thead { display: table-header-group; }
+  :is(#koodu-print-root, dialog.table-report-dialog[open]) tr { break-inside: avoid; }
+  :is(#koodu-print-root, dialog.table-report-dialog[open]) th {
     background: #e8efe6 !important;
     color: #284837 !important;
     font-size: 9px;
@@ -86,15 +119,17 @@
     padding: 8px;
     border-bottom: 1px solid #e1e5df;
   }
-  body dialog.table-report-dialog[open] td {
+  :is(#koodu-print-root, dialog.table-report-dialog[open]) td {
     padding: 8px;
     border-bottom: 1px solid #e1e5df;
     vertical-align: top;
     color: #202820;
+    white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
-  body dialog.table-report-dialog[open] tbody tr:nth-child(even) td { background: #fafbf9; }
-  body dialog.table-report-dialog[open] .trp-footer {
+  :is(#koodu-print-root, dialog.table-report-dialog[open]) .num { text-align: right; font-variant-numeric: tabular-nums; }
+  :is(#koodu-print-root, dialog.table-report-dialog[open]) tbody tr:nth-child(even) td { background: #fafbf9; }
+  :is(#koodu-print-root, dialog.table-report-dialog[open]) .trp-footer {
     display: flex !important;
     justify-content: space-between;
     margin-top: 16px;
@@ -104,4 +139,24 @@
     color: #555;
     break-inside: avoid;
   }
+
+  /* Employee work report inside #koodu-print-root */
+  #koodu-print-root .employee-work-report { border: 0; background: white; }
+  #koodu-print-root :is(.employee-report-panel-heading, .employee-report-controls, .employee-report-actions) { display: none !important; }
+  #koodu-print-root .employee-print-brand { position: relative; display: flex !important; align-items: center; justify-content: space-between; gap: 24px; padding: 16px 0 18px; border-top: 3px solid #345c48; }
+  #koodu-print-root .employee-print-brand::after { content: ''; position: absolute; top: -3px; right: 0; height: 3px; width: 24%; background: #e8a5af; }
+  #koodu-print-root .employee-print-title { text-align: right; }
+  #koodu-print-root .employee-print-title > p { font-size: 8px; font-weight: 600; letter-spacing: 1.4px; color: #345c48; }
+  #koodu-print-root .employee-print-title h2 { margin-top: 4px; font-size: 20px; font-weight: 600; color: #202820; }
+  #koodu-print-root .employee-print-title > span { display: block; font-size: 9px; margin-top: 3px; color: #555; }
+  #koodu-print-root .employee-report-overview { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; padding: 14px 16px; border: 1px solid #e1e5df; border-left: 3px solid #e8a5af; border-radius: 4px; margin-bottom: 16px; }
+  #koodu-print-root .employee-print-label { display: block; font-size: 8px; font-weight: 600; letter-spacing: 1px; color: #555; margin-bottom: 4px; }
+  #koodu-print-root .employee-print-generated { display: block !important; font-size: 9px; color: #555; margin-top: 4px; }
+  #koodu-print-root .employee-work-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0 0 18px; border: 0; padding: 0; }
+  #koodu-print-root .employee-work-summary > div { padding: 10px 12px; border: 1px solid #e1e5df; border-top: 2px solid #345c48; border-radius: 4px; background: #f4f7f2; }
+  #koodu-print-root .employee-print-log-heading { display: flex !important; justify-content: space-between; align-items: center; padding-bottom: 8px; }
+  #koodu-print-root .desktop-table { display: block !important; }
+  #koodu-print-root .mobile-records { display: none !important; }
+  #koodu-print-root .employee-print-system-note { display: flex !important; justify-content: space-between; gap: 16px; margin: 18px 0 12px; padding: 12px 14px; border: 1px solid #e1e5df; border-left: 3px solid #345c48; border-radius: 4px; background: #f4f7f2; font-size: 9px; }
+  #koodu-print-root .employee-report-footer { display: flex !important; justify-content: space-between; padding: 10px 0 0; border-top: 2px solid #345c48; font-size: 8px; color: #555; }
 }

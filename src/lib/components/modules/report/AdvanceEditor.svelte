@@ -23,10 +23,10 @@
     { value: '__other__', label: 'Other (enter name manually)' }
   ]);
 
-  export function show(recordId = '', selectedDate = localDateKey()) {
+  export function show(recordId = '', selectedDate = localDateKey(), preset = {}) {
     const record = demo.cashAdvances.find(item => item.id === recordId);
     if (recordId && !record) { onnotify('This advance is no longer available.', 'error'); return; }
-    id = recordId; date = record?.date ?? selectedDate; direction = record?.direction ?? 'out';
+    id = recordId; date = record?.date ?? selectedDate; direction = record?.direction ?? preset.direction ?? 'out';
     if (record) {
       if (record.partyId && demo.employees.some(p => p.id === record.partyId)) {
         selectedPartyId = record.partyId;
@@ -37,7 +37,7 @@
         else { selectedPartyId = '__other__'; customPartyName = record.partyName ?? ''; }
       }
     } else {
-      selectedPartyId = '';
+      selectedPartyId = preset.partyId ?? '';
       customPartyName = '';
     }
     purpose = record?.purpose ?? ''; amount = record ? record.amountPaise / 100 : undefined;

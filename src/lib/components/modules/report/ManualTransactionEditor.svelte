@@ -22,11 +22,11 @@
   let modes = $derived(farm.masters.payments.filter(mode => mode.active || mode.id === original?.paymentModeId).map(mode => ({ value: mode.id, label: `${mode.name}${mode.active ? '' : ' (inactive)'}` })));
   let categories = $derived([{ value: '', label: 'General / no category' }, ...farm.masters.expenses.filter(category => category.active || category.id === original?.categoryId).map(category => ({ value: category.id, label: `${category.name}${category.active ? '' : ' (inactive)'}` }))]);
 
-  export function show(recordId = '') {
+  export function show(recordId = '', preset = {}) {
     const record = farm.manualTransactions.find(row => row.id === recordId);
     if (recordId && !record) { onnotify('This transaction is no longer available.', 'error'); return; }
-    id = record?.id ?? ''; date = record?.date ?? localDateKey(); direction = record?.direction ?? 'out';
-    amount = record ? record.amountPaise / 100 : undefined; partyId = record?.partyId ?? '';
+    id = record?.id ?? ''; date = record?.date ?? localDateKey(); direction = record?.direction ?? preset.direction ?? 'out';
+    amount = record ? record.amountPaise / 100 : undefined; partyId = record?.partyId ?? preset.partyId ?? '';
     paymentModeId = record?.paymentModeId ?? ''; categoryId = record?.categoryId ?? '';
     notes = record?.notes ?? ''; errors = {}; open = true;
   }

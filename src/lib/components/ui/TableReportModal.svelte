@@ -22,6 +22,7 @@
 
   const uid = $props.id();
   let dialog;
+  let printableEl = $state();
   let generatedDate = $state('');
 
   $effect(() => {
@@ -43,7 +44,7 @@
     updateDate();
     await tick();
     try {
-      await printReport(`Koodu - ${title}`);
+      await printReport(`Koodu - ${title}`, printableEl);
     } catch {
       window.print();
     }
@@ -72,7 +73,7 @@
 
   <div class="dialog-body">
     {#if open}
-      <div class="table-report-printable">
+      <div class="table-report-printable" bind:this={printableEl}>
       <div class="trp-brand">
         <Brand small />
         <div class="trp-title">

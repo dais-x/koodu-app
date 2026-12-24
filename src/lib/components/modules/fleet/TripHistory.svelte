@@ -13,7 +13,7 @@
   import { personLabel } from '$lib/utils/people.js';
   let { vehicleId = $bindable('all'), ondetails = () => {} } = $props();
   const demo = getFarmDemo();
-  const columns = [{ key: 'trip', label: 'Trip / destination' }, { key: 'assignment', label: 'Vehicle & crew' }, { key: 'expenses', label: 'Trip expenses', align: 'right' }, { key: 'salary', label: 'Agreed driver pay', align: 'right' }];
+  const columns = [{ key: 'date', label: 'Date' }, { key: 'trip', label: 'Trip / destination' }, { key: 'assignment', label: 'Vehicle & crew' }, { key: 'expenses', label: 'Trip expenses', align: 'right' }, { key: 'salary', label: 'Agreed driver pay', align: 'right' }];
   let from = $state(''); let to = $state(''); let query = $state(''); let driverId = $state('all'); let location = $state('all'); let reportOpen = $state(false);
   let vehicles = $derived([{ value: 'all', label: 'All vehicles' }, ...demo.masters.vehicles.map(vehicle => ({ value: vehicle.id, label: vehicle.registration }))]);
   let drivers = $derived([{ value: 'all', label: 'All drivers' }, ...demo.employees.filter(person => demo.trips.some(trip => trip.driverId === person.id)).map(person => ({ value: person.id, label: personLabel(person) }))]);
@@ -24,7 +24,8 @@
   const tripCostByKind = (tripId, kind) => demo.tripExpenses.find(e => e.tripId === tripId && e.kind === kind)?.amountPaise ?? 0;
   let reportRows = $derived(rows.map(trip => ({
     id: trip.id,
-    trip: `${trip.code}\n${formatDate(trip.date)}`,
+    date: formatDate(trip.date),
+    trip: trip.code,
     location: trip.destination,
     vehicle: trip.vehicle?.registration ?? '—',
     crew: [
@@ -67,9 +68,10 @@
     </div>
   {/if}
   {#if rangeError}<p class="fleet-error range-error" role="alert">{rangeError}</p>{/if}
-  <ResponsiveTable {rows} {columns} cardsOnTablet caption="Vehicle trip history" emptyTitle={rangeError ? 'Adjust the date range' : 'No trips found'} emptyDescription={rangeError || 'Try a different search, reset the filters, or log a trip.'}>
+  <ResponsiveTable {rows} {columns} caption="Vehicle trip history" emptyTitle={rangeError ? 'Adjust the date range' : 'No trips found'} emptyDescription={rangeError || 'Try a different search, reset the filters, or log a trip.'}>
     {#snippet cellContent(trip, column)}
-      {#if column.key === 'trip'}<button class="fleet-link" onclick={() => ondetails(trip.id)} aria-label={`View ${trip.code} to ${trip.destination}`}><span>{trip.code} · {formatDate(trip.date)}</span><strong>{trip.destination}</strong></button>
+      {#if column.key === 'date'}{formatDate(trip.date)}
+      {:else if column.key === 'trip'}<button class="fleet-link" onclick={() => ondetails(trip.id)} aria-label={`View ${trip.code} to ${trip.destination}`}><span>{trip.code}</span><strong>{trip.destination}</strong></button>
       {:else if column.key === 'assignment'}<span>{trip.vehicle?.registration ?? 'Unknown vehicle'}</span><span class="fleet-secondary">{trip.driver ? personLabel(trip.driver) : 'Unknown driver'} · Driver</span>{#if trip.coDriver}<span class="fleet-secondary">Co-driver: {personLabel(trip.coDriver)}</span>{/if}{#if trip.loader}<span class="fleet-secondary">Loader: {personLabel(trip.loader)}</span>{/if}
       {:else if column.key === 'expenses'}<strong class="fleet-money">{formatPaise(trip.expensePaise)}</strong>
       {:else if trip.salaryPaise === null}<Badge tone="warning">Pay not set</Badge>{:else}<strong class="fleet-money">{formatPaise(trip.salaryPaise)}</strong>{/if}
@@ -85,6 +87,7 @@
   filters={`Location: ${location === 'all' ? 'All' : location}${from || to ? ` · Dates: ${from ? formatDate(from) : 'Start'} – ${to ? formatDate(to) : 'End'}` : ''}${vehicleId !== 'all' ? ` · Vehicle: ${vehicles.find(v => v.value === vehicleId)?.label ?? ''}` : ''}${driverId !== 'all' ? ` · Driver: ${drivers.find(d => d.value === driverId)?.label ?? ''}` : ''}${query ? ` · Search: "${query}"` : ''}`}
   summary={reportSummary}
   columns={[
+    { key: 'date', label: 'Date' },
     { key: 'trip', label: 'Trip' },
     { key: 'location', label: 'Location' },
     { key: 'vehicle', label: 'Vehicle' },

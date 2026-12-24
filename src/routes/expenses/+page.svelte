@@ -58,7 +58,7 @@
 
 <svelte:head><title>Money & advances · Koodu</title><meta name="description" content="Record advances, track their balance and review daily cash flow in Koodu." /></svelte:head>
 
-<div class="report-heading"><div><h1>Money & advances</h1><p>Give an advance, record spending later, and keep the balance clear.</p></div><div class="heading-actions"><Button variant="outline" mobileAction="Record transaction" onclick={() => transactionEditor.show()} disabled={!ready || demo.canWrite === false}><Icon name="Plus" size={16} />Record transaction</Button><Button mobileAction="Record advance" onclick={() => advanceEditor.show('', isDateKey(date) ? date : localDateKey())} disabled={!ready || demo.canWrite === false}><Icon name="Plus" size={16} />Record advance</Button></div></div>
+<div class="report-heading"><div><h1>Money & advances</h1><p>Record transactions, give advances, and keep the balance clear.</p></div><div class="heading-actions"><Button variant="outline" mobileAction="Record advance" onclick={() => advanceEditor.show('', isDateKey(date) ? date : localDateKey())} disabled={!ready || demo.canWrite === false}><Icon name="Plus" size={16} />Record advance</Button><Button mobileAction="Record transaction" onclick={() => transactionEditor.show()} disabled={!ready || demo.canWrite === false}><Icon name="Plus" size={16} />Record transaction</Button></div></div>
 {#if !ready}<div class="panel preparing"><Loading label="Preparing daily report…" /></div>
 {:else}
   <div class="report-views"><SegmentedControl bind:value={view} options={views} label="Financial report view" /></div>
@@ -104,6 +104,7 @@
     { label: 'Closing balance', value: formatPaise(register.closingPaise) }
   ]}
   columns={[
+    { key: 'date', label: 'Date' },
     { key: 'transaction', label: 'Transaction' },
     { key: 'party', label: 'Person / party' },
     { key: 'source', label: 'Source' },
@@ -113,6 +114,7 @@
   ]}
   rows={rows.map(r => ({
     id: r.id,
+    date: formatDate(r.date),
     transaction: `${r.reference} · ${r.title}`,
     party: r.party,
     source: sourceName(r.source),

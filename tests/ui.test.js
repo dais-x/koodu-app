@@ -163,4 +163,15 @@ describe('employee profile', () => {
     await fireEvent.click(getByRole('button', { name: /Back to people/ }));
     expect(onback).toHaveBeenCalledTimes(1);
   });
+
+  it('shows a dedicated finance ledger without trips or attendance for F. contacts', () => {
+    const { getByRole, getByText, queryByRole } = render(ProfileHarness, { props: { employeeId: 'finance-ramesh' } });
+    expect(getByRole('heading', { name: /F\.Ramesh Nair/ })).toBeTruthy();
+    expect(getByRole('heading', { name: 'Transaction history' })).toBeTruthy();
+    expect(getByText('Net balance')).toBeTruthy();
+    expect(queryByRole('button', { name: /Log trip/ })).toBeNull();
+    expect(queryByRole('button', { name: /Attendance/ })).toBeNull();
+    expect(getByRole('button', { name: /Record advance/ })).toBeTruthy();
+    expect(getByRole('button', { name: /Record transaction/ })).toBeTruthy();
+  });
 });

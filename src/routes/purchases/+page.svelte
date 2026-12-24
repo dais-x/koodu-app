@@ -87,6 +87,7 @@
     { label: 'Operational', value: formatPaise(summary.operatingPaise) }
   ]}
   columns={[
+    { key: 'date', label: 'Date' },
     { key: 'entry', label: 'Entry' },
     { key: 'vendor', label: 'Vendor' },
     { key: 'type', label: 'Type' },
@@ -96,7 +97,8 @@
   ]}
   rows={rows.map(r => ({
     id: r.id,
-    entry: `${r.code} · ${formatDate(r.date)}\n${r.item}`,
+    date: formatDate(r.date),
+    entry: `${r.code}\n${r.item}`,
     vendor: r.vendor?.name ?? 'Unknown',
     type: purchaseTypeName(r.kind),
     amount: formatPaise(r.amountPaise),

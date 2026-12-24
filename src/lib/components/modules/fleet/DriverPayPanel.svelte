@@ -35,7 +35,7 @@
     <Button variant="outline" onclick={() => reportOpen = true}><Icon name="Printer" size={16} />Print report</Button>
   </div>
   <div class="pay-filters"><Input label="Search drivers" type="search" bind:value={query} placeholder="Driver name or code…" /><Select label="Pay status" bind:value={status} options={statuses} /></div>
-  <ResponsiveTable {rows} {columns} cardsOnTablet caption="Driver salary monitoring" emptyTitle="No matching people" emptyDescription="Try another name or reset your filters.">
+  <ResponsiveTable {rows} {columns} caption="Driver salary monitoring" emptyTitle="No matching people" emptyDescription="Try another name or reset your filters.">
     {#snippet cellContent(person, column)}
       {#if column.key === 'driver'}<button class="fleet-link" onclick={() => ondetails(person.id)} aria-label={`View pay for ${personLabel(person)}`}><span>View pay details</span><strong>{personLabel(person)}</strong></button>{#if !person.active}<span class="fleet-secondary">Inactive person</span>{/if}
       {:else if column.key === 'work'}<span>{person.tripCount} {person.tripCount === 1 ? 'trip' : 'trips'}</span>{#if person.unsetCount}<span class="fleet-secondary fleet-warning">{person.unsetCount} with pay not set</span>{/if}

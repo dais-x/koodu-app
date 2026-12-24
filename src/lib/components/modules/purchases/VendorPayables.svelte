@@ -30,7 +30,7 @@
     <Button variant="outline" onclick={() => reportOpen = true}><Icon name="Printer" size={16} />Print report</Button>
   </div>
   <div class="vendor-filters"><Input label="Search vendors" type="search" bind:value={query} placeholder="Vendor name or contact reference…" /><Select label="Payable status" bind:value={status} options={statuses} /></div>
-  <ResponsiveTable {rows} {columns} cardsOnTablet caption="Outstanding vendor payables" emptyTitle="No matching vendors" emptyDescription="Try another search or reset your filters.">
+  <ResponsiveTable {rows} {columns} caption="Outstanding vendor payables" emptyTitle="No matching vendors" emptyDescription="Try another search or reset your filters.">
     {#snippet cellContent(vendor, column)}
       {#if column.key === 'vendor'}<button class="purchase-link" onclick={() => onrecords(vendor.id, false)} aria-label={`View entries for ${vendor.name}`}><span>View vendor entries</span><strong>{vendor.name}</strong></button><span class="purchase-secondary">{vendor.contact}</span>
       {:else if column.key === 'records'}{vendor.count} {vendor.count === 1 ? 'entry' : 'entries'}<span class="purchase-secondary">{vendor.unsettled} unsettled</span>

@@ -3,6 +3,7 @@
   import { onMount } from 'svelte';
   import '$lib/styles/global.css';
   import '$lib/styles/mobile.css';
+  import '$lib/styles/table-report.css';
   import AppShell from '$lib/components/layout/AppShell.svelte';
   import { page } from '$app/state';
   import { FarmDemo } from '$lib/stores/farm-demo.svelte.js';

@@ -1,5 +1,19 @@
 import { toHundredths } from './sales.js';
 
+export const personTagPresets = [
+  { value: 'E', label: 'E · Daily-wage employee' },
+  { value: 'EH', label: 'EH · Monthly-wage employee' },
+  { value: 'F', label: 'F · Finance contact' }
+];
+
+export function personTagOptions(currentTag = '') {
+  const normalized = String(currentTag ?? '').trim().toUpperCase();
+  if (!normalized || personTagPresets.some(option => option.value === normalized)) {
+    return personTagPresets;
+  }
+  return [...personTagPresets, { value: normalized, label: `${normalized} · Custom tag` }];
+}
+
 export function personLabel(person) {
   if (!person) return '';
   const tags = typeof person.tags === 'string' ? person.tags.trim().toUpperCase() : '';
@@ -131,10 +145,50 @@ export function employeeTransactions(employeeId, state = {}) {
   const modes = new Map((state.masters?.payments ?? []).map(mode => [mode.id, mode.name]));
   const tasks = new Map((state.masters?.tasks ?? []).map(task => [task.id, task.name]));
   const categories = new Map((state.masters?.expenses ?? []).map(cat => [cat.id, cat.name]));
+  const sales = new Map((state.sales ?? []).map(sale => [sale.id, sale]));
+  const customers = new Map((state.customers ?? []).map(customer => [customer.id, customer]));
+  const purchases = new Map((state.purchases ?? []).map(purchase => [purchase.id, purchase]));
+  const vendors = new Map((state.vendors ?? []).map(vendor => [vendor.id, vendor]));
   const labelKey = normName(personLabel(person));
   const nameKey = normName(person.name);
   const matchesPerson = (id, name) => (id ? id === employeeId : (Boolean(name) && (normName(name) === labelKey || normName(name) === nameKey)));
   const rows = [];
+
+  for (const payment of state.salePayments ?? []) {
+    const sale = sales.get(payment.saleId);
+    const customer = sale ? customers.get(sale.customerId) : null;
+    if (!customer || !matchesPerson('', customer.name)) continue;
+    rows.push({
+      id: `sale:${payment.id}`,
+      date: payment.date,
+      direction: 'in',
+      source: 'sales',
+      typeLabel: 'Sale receipt',
+      title: payment.notes || `Collection for ${sale?.code ?? 'sale'}`,
+      subtitle: sale?.code ?? 'Sales',
+      modeName: modes.get(payment.paymentModeId) ?? '—',
+      amountPaise: payment.amountPaise,
+      status: 'Received'
+    });
+  }
+
+  for (const payment of state.vendorPayments ?? []) {
+    const purchase = purchases.get(payment.purchaseId);
+    const vendor = purchase ? vendors.get(purchase.vendorId) : null;
+    if (!vendor || !matchesPerson('', vendor.name)) continue;
+    rows.push({
+      id: `purchase:${payment.id}`,
+      date: payment.date,
+      direction: 'out',
+      source: 'purchases',
+      typeLabel: 'Vendor payment',
+      title: payment.notes || purchase?.item || `Payment for ${purchase?.code ?? 'purchase'}`,
+      subtitle: purchase?.code ?? 'Purchases',
+      modeName: modes.get(payment.paymentModeId) ?? '—',
+      amountPaise: payment.amountPaise,
+      status: 'Paid'
+    });
+  }
 
   for (const row of state.manualTransactions ?? []) {
     if (row.partyId !== employeeId) continue;

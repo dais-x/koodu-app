@@ -85,6 +85,7 @@
     { label: 'Pending settlements', value: String(summary.unsettled) }
   ]}
   columns={[
+    { key: 'date', label: 'Date' },
     { key: 'sale', label: 'Sale' },
     { key: 'customer', label: 'Customer' },
     { key: 'weight', label: 'Weight', align: 'right' },
@@ -95,7 +96,8 @@
   ]}
   rows={rows.map(s => ({
     id: s.id,
-    sale: `${s.code}\n${formatDate(s.date)}`,
+    date: formatDate(s.date),
+    sale: s.code,
     customer: s.customer?.name ?? 'Unknown',
     weight: `${s.pigCount ? `${s.pigCount} pigs · ` : ''}${formatWeight(s.weightKg)}${s.discountKg > 0 ? ` (−${formatWeight(s.discountKg)})` : ''}`,
     total: formatPaise(s.totalPaise),

@@ -31,7 +31,7 @@
     <div class="head-actions"><Button variant="outline" onclick={() => reportOpen = true}><Icon name="Printer" size={16} />Print report</Button><a class="fleet-text-link" href={resolve('/admin?section=fleet')}>Manage vehicles</a></div>
   </div>
   <div class="vehicle-filters"><Input label="Search vehicles" type="search" bind:value={query} placeholder="Registration or vehicle label…" /><Select label="Vehicle status" bind:value={status} options={statuses} /></div>
-  <ResponsiveTable {rows} {columns} cardsOnTablet caption="Fleet vehicle records" emptyTitle="No matching vehicles" emptyDescription="Try another search or manage vehicles in Farm setup.">
+  <ResponsiveTable {rows} {columns} caption="Fleet vehicle records" emptyTitle="No matching vehicles" emptyDescription="Try another search or manage vehicles in Farm setup.">
     {#snippet cellContent(vehicle, column)}
       {#if column.key === 'vehicle'}<span class="fleet-name">{vehicle.registration}</span><span class="fleet-secondary">{vehicle.name || 'No label added'}</span>
       {:else if column.key === 'status'}<StatusBadge active={vehicle.active} />

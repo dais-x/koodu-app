@@ -13,7 +13,7 @@
   let { ondetails = () => {}, onexpense = () => {} } = $props();
   const demo = getFarmDemo(); let query = $state(''); let status = $state('all'); let filtersOpen = $state(false); let reportOpen = $state(false);
   const statuses = [{ value: 'all', label: 'All advances' }, { value: 'unmatched', label: 'Has balance remaining' }, { value: 'used', label: 'Used in full' }, { value: 'review', label: 'Needs review' }, { value: 'in', label: 'Received' }];
-  const columns = [{ key: 'advance', label: 'Advance / purpose' }, { key: 'person', label: 'Given to / received from' }, { key: 'amount', label: 'Amount', align: 'right' }, { key: 'balance', label: 'Balance', align: 'right' }, { key: 'actions', label: 'Actions' }];
+  const columns = [{ key: 'date', label: 'Date' }, { key: 'advance', label: 'Advance / purpose' }, { key: 'person', label: 'Given to / received from' }, { key: 'amount', label: 'Amount', align: 'right' }, { key: 'balance', label: 'Balance', align: 'right' }, { key: 'actions', label: 'Actions' }];
   export function reset() { query = ''; status = 'all'; filtersOpen = false; }
   let assessment = $derived(assessAdvanceMatches(demo));
   let rows = $derived(demo.cashAdvances.map(record => {
@@ -26,7 +26,8 @@
     .sort((a, b) => b.date.localeCompare(a.date) || b.code.localeCompare(a.code)));
   let reportRows = $derived(rows.map(r => ({
     id: r.id,
-    advance: `${r.code} · ${formatDate(r.date)}\n${r.purpose}`,
+    date: formatDate(r.date),
+    advance: `${r.code}\n${r.purpose}`,
     person: r.partyDisplay,
     direction: r.direction === 'out' ? 'Given' : 'Received',
     amount: formatPaise(r.amountPaise),
@@ -40,9 +41,10 @@
     <Button variant="outline" onclick={() => reportOpen = true}><Icon name="Printer" size={16} />Print report</Button>
   </div>
   <details class="advance-filters" bind:open={filtersOpen}><summary>Search &amp; filter advances{#if query || status !== 'all'} · active{/if}</summary><div class="filters"><Input label="Search advances" type="search" bind:value={query} placeholder="Person, purpose or reference…" /><Select label="Advance status" bind:value={status} options={statuses} /></div></details>
-  <ResponsiveTable {rows} {columns} cardsOnTablet caption="Advances across all dates" emptyTitle={demo.cashAdvances.length ? 'No matching advances' : 'No advances yet'} emptyDescription={demo.cashAdvances.length ? 'Try another name or reset the filters.' : 'Record money given to a person or supplier. Add the expenses later.'}>
+  <ResponsiveTable {rows} {columns} caption="Advances across all dates" emptyTitle={demo.cashAdvances.length ? 'No matching advances' : 'No advances yet'} emptyDescription={demo.cashAdvances.length ? 'Try another name or reset the filters.' : 'Record money given to a person or supplier. Add the expenses later.'}>
     {#snippet cellContent(record, column)}
-      {#if column.key === 'advance'}<button class="report-link" onclick={() => ondetails(record.id)} aria-label={`View ${record.code}, ${record.purpose}`}><strong>{record.purpose}</strong><span>{record.code} · {formatDate(record.date)}</span></button>
+      {#if column.key === 'date'}{formatDate(record.date)}
+      {:else if column.key === 'advance'}<button class="report-link" onclick={() => ondetails(record.id)} aria-label={`View ${record.code}, ${record.purpose}`}><strong>{record.purpose}</strong><span>{record.code}</span></button>
       {:else if column.key === 'person'}<span>{record.partyDisplay}</span>
       {:else if column.key === 'amount'}<strong class="report-money">{formatPaise(record.amountPaise)}</strong><span class="report-secondary">{record.direction === 'out' ? 'Given · Money out' : 'Received · Money in'}</span>
       {:else if column.key === 'balance'}{#if record.direction === 'in'}<span class="report-secondary">Money received</span>{:else}<strong class="report-money">{formatPaise(record.amountPaise - record.fundedPaise)}</strong><span class="report-secondary"><Badge tone={record.review ? 'warning' : record.fundedPaise === record.amountPaise ? 'success' : 'neutral'}>{record.review ? 'Needs review' : record.fundedPaise === record.amountPaise ? 'Used in full' : 'Available to spend'}</Badge></span>{/if}
@@ -63,6 +65,7 @@
     { label: 'Remaining balance', value: formatPaise(rows.filter(r => r.direction === 'out').reduce((s, r) => s + (r.amountPaise - r.fundedPaise), 0)) }
   ]}
   columns={[
+    { key: 'date', label: 'Date' },
     { key: 'advance', label: 'Advance / purpose' },
     { key: 'person', label: 'Person' },
     { key: 'direction', label: 'Type' },

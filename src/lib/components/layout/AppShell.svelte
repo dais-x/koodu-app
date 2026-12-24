@@ -14,7 +14,7 @@
   let { children, active = 'attendance', currentPage = 'Employees' } = $props();
   let collapsed = $state(false);
   let drawer;
-  let action = $state.raw(null);
+  let actions = $state.raw([]);
   let headerHeight = $state(68);
   let barHeight = $state(80);
   $effect(() => {
@@ -26,7 +26,12 @@
       root.style.removeProperty('--app-scroll-bottom');
     };
   });
-  setContext(mobileLayoutKey, { register(value) { action = value; return () => { if (action === value) action = null; }; } });
+  setContext(mobileLayoutKey, {
+    register(value) {
+      actions = [...actions, value];
+      return () => { actions = actions.filter(item => item !== value); };
+    }
+  });
 </script>
 
 <a class="skip-link" href="#main">Skip to content</a>
@@ -46,8 +51,14 @@
     {#if !account.demoMode && farm.message}<div class="workspace-message" role={farm.pending || farm.stale ? 'alert' : 'status'}>{farm.message}</div>{/if}
     {#if !account.demoMode && account.error}<div class="workspace-message" role="alert">{account.error}</div>{/if}
     <main {@attach workspaceMotion(active)} id="main" tabindex="-1">{@render children?.()}</main>
-    <div class="mobile-action-bar" aria-label="Page actions" bind:clientHeight={barHeight}>
-      <button class="mobile-primary-action" disabled={action?.disabled ?? false} onclick={() => action ? action.run() : goto(resolve(mobileFallback.href))}>{action?.label ?? mobileFallback.label}</button>
+    <div class="mobile-action-bar" aria-label="Page actions" bind:clientHeight={barHeight} style:--action-count={Math.max(1, actions.length)}>
+      {#if actions.length}
+        {#each actions as item, index (`${item.label}-${index}`)}
+          <button class="mobile-primary-action" class:secondary-action={actions.length > 1 && index === 0} disabled={item.disabled ?? false} onclick={() => item.run()}>{item.label}</button>
+        {/each}
+      {:else}
+        <button class="mobile-primary-action" onclick={() => goto(resolve(mobileFallback.href))}>{mobileFallback.label}</button>
+      {/if}
     </div>
   </div>
 </div>
@@ -80,28 +91,30 @@
   .drawer-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 30px; }
   .mobile-action-bar { display: none; }
   @media print { .mobile-action-bar { display: none !important; } }
-  @media (max-width: 1100px) { .app-shell { --sidebar-width: 220px; } main { padding: 28px 24px max(28px, env(safe-area-inset-bottom)); } .topbar { padding: env(safe-area-inset-top) max(24px, env(safe-area-inset-right)) 0 max(24px, env(safe-area-inset-left)); } }
+  @media (max-width: 1100px) { .app-shell { --sidebar-width: 210px; } main { padding: 24px 20px max(28px, env(safe-area-inset-bottom)); } .topbar { padding: env(safe-area-inset-top) max(20px, env(safe-area-inset-right)) 0 max(20px, env(safe-area-inset-left)); } }
   @media screen and (max-width: 900px) {
     .topbar { position: fixed; inset: 0 0 auto; z-index: 10; }
-    .workspace { padding-top: calc(var(--mobile-header-height) + 8px); padding-bottom: calc(var(--mobile-bar-height) + 24px); }
-    main { min-width: 0; padding-inline: max(20px, env(safe-area-inset-left)) max(20px, env(safe-area-inset-right)); overflow-wrap: anywhere; }
+    .workspace { padding-top: calc(var(--mobile-header-height) + 8px); }
+    main { min-width: 0; padding-inline: max(18px, env(safe-area-inset-left)) max(18px, env(safe-area-inset-right)); overflow-wrap: anywhere; }
     main > :global(*) { min-width: 0; max-width: 100%; }
-    .mobile-action-bar { position: fixed; inset: auto 0 0; z-index: 10; display: grid; grid-template-columns: minmax(0, 1fr); padding: 12px max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); background: var(--surface); border-top: 1px solid var(--border); }
-    .mobile-action-bar button { min-height: 56px; min-width: 0; border-radius: 10px; font-size: 16px; font-weight: 600; line-height: 1.4; padding: 12px; }
-    .mobile-primary-action { background: var(--primary); color: var(--primary-foreground); border: 1px solid transparent; }
-    .mobile-primary-action:disabled { opacity: .5; }
     .workspace-message { position: relative; }
-    :global(.mobile-page-action) { display: none !important; }
     .sidebar { display: none; }
     .workspace { margin-left: 0; }
     .mobile-menu { display: inline-flex; }
-    .topbar { padding: env(safe-area-inset-top) max(20px, env(safe-area-inset-right)) 0 max(20px, env(safe-area-inset-left)); height: calc(68px + env(safe-area-inset-top)); min-height: calc(68px + env(safe-area-inset-top)); }
+    .topbar { padding: env(safe-area-inset-top) max(18px, env(safe-area-inset-right)) 0 max(18px, env(safe-area-inset-left)); height: calc(64px + env(safe-area-inset-top)); min-height: calc(64px + env(safe-area-inset-top)); }
   }
-  @media (max-width: 600px) {
-    .topbar { padding: env(safe-area-inset-top) 16px 0; height: calc(68px + env(safe-area-inset-top)); }
+  @media screen and (max-width: 600px) {
+    .workspace { padding-bottom: calc(var(--mobile-bar-height) + 24px); }
+    .mobile-action-bar { position: fixed; inset: auto 0 0; z-index: 10; display: grid; grid-template-columns: repeat(var(--action-count, 1), minmax(0, 1fr)); gap: 10px; padding: 12px max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); background: var(--surface); border-top: 1px solid var(--border); }
+    .mobile-action-bar button { min-height: 54px; min-width: 0; border-radius: 10px; font-size: 15px; font-weight: 600; line-height: 1.3; padding: 10px; }
+    .mobile-primary-action { background: var(--primary); color: var(--primary-foreground); border: 1px solid transparent; }
+    .mobile-primary-action.secondary-action { background: var(--surface); color: var(--text); border-color: var(--input); }
+    .mobile-primary-action:disabled { opacity: .5; }
+    :global(.mobile-page-action) { display: none !important; }
+    .topbar { padding: env(safe-area-inset-top) 16px 0; height: calc(64px + env(safe-area-inset-top)); }
     .desktop-crumb, .breadcrumb-page { display: none; }
     .mobile-brand { display: inline-flex; }
     .breadcrumb { gap: 10px; }
-    main { padding: 24px max(20px, env(safe-area-inset-right)) 32px max(20px, env(safe-area-inset-left)); }
+    main { padding: 20px max(16px, env(safe-area-inset-right)) 32px max(16px, env(safe-area-inset-left)); }
   }
 </style>

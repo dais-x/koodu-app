@@ -4,6 +4,7 @@
   import Icon from '$lib/components/ui/Icon.svelte';
   import Button from '$lib/components/ui/Button.svelte';
   import Input from '$lib/components/ui/Input.svelte';
+  import Select from '$lib/components/ui/Select.svelte';
   import Textarea from '$lib/components/ui/Textarea.svelte';
   import Checkbox from '$lib/components/ui/Checkbox.svelte';
   import Badge from '$lib/components/ui/Badge.svelte';
@@ -13,7 +14,7 @@
   import TableReportModal from '$lib/components/ui/TableReportModal.svelte';
   import EmployeeProfile from './EmployeeProfile.svelte';
   import { getFarmDemo } from '$lib/stores/context.js';
-  import { employeeCategoryLabel, employeeWageType, isEHEmployee, maskAadhar, personLabel } from '$lib/utils/people.js';
+  import { employeeCategoryLabel, employeeWageType, isEHEmployee, maskAadhar, personLabel, personTagOptions } from '$lib/utils/people.js';
   import { formatPaise } from '$lib/utils/format.js';
   let { onnotify = () => {}, personId = '', onopenperson = () => {}, oncloseperson = () => {} } = $props();
   const demo = getFarmDemo();
@@ -35,6 +36,7 @@
   let activeCount = $derived(demo.employees.filter(employee => employee.active).length);
   let isDraftEH = $derived(String(tags ?? '').toUpperCase().includes('EH'));
   let isDraftFinance = $derived(String(tags ?? '').toUpperCase().startsWith('F'));
+  let tagOptions = $derived(personTagOptions(record?.tags ?? tags));
   let reportRows = $derived(rows.map(emp => ({
     id: emp.id,
     person: `${personLabel(emp)} (${emp.code})`,
@@ -102,7 +104,7 @@
   <Modal busy={Boolean(demo.saving)} bind:open={open} title={id ? 'Edit person' : 'Add person'} description={record?.code ?? 'New people are assigned a unique code when you save.'}>
     <form id={`${uid}-form`} class="admin-form" onsubmit={save} novalidate>
       <Input label="Name" bind:value={name} required maxlength={80} placeholder="Enter the person’s name" error={errors.name} autocomplete="off" />
-      <Input label="Tag prefix" bind:value={tags} required maxlength={6} placeholder="E, EH or F" hint="E = daily-wage employee, EH = monthly-wage employee, F = finance contact." error={errors.tags} />
+      <Select label="Tag prefix" bind:value={tags} options={tagOptions} required error={errors.tags} />
       {#if !isDraftFinance}
         <Input label={isDraftEH ? 'Monthly wage (₹, optional)' : 'Default daily wage (₹, optional)'} type="number" inputmode="decimal" min="0" step="0.01" bind:value={defaultWage} placeholder={isDraftEH ? 'e.g. 18000' : 'e.g. 700'} error={errors.defaultWage} hint={isDraftEH ? 'Shown as the EH employee’s monthly salary on reports.' : 'Pre-fills the daily wage when checking this employee in.'} />
       {/if}

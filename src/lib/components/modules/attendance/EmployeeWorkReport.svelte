@@ -28,6 +28,7 @@
     { key: 'runningDue', label: 'Running due', align: 'right' }
   ];
   let employeeId = $state('');
+  let reportEl = $state();
   let period = $state('week');
   let today = $state('');
   let from = $state('');
@@ -73,7 +74,7 @@
     if (!employee || range.error) return;
     updateGeneratedDate();
     await tick();
-    try { await printEmployeeReport(employee.code); }
+    try { await printEmployeeReport(employee.code, reportEl); }
     catch { onnotify('Unable to open print options. Please try again.', 'error'); }
   }
   const statusLabel = status => status === 'paid' ? 'Paid' : status === 'partial' ? 'Partial' : status === 'unpaid' ? 'Unpaid' : '—';
@@ -81,7 +82,7 @@
 
 <svelte:window onbeforeprint={updateGeneratedDate} />
 
-<section class="panel employee-work-report" aria-labelledby="employee-report-heading">
+<section bind:this={reportEl} class="panel employee-work-report" aria-labelledby="employee-report-heading">
   <div class="panel-heading employee-report-panel-heading">
     <div>
       <h2 id="employee-report-heading">Employee report</h2>
@@ -161,7 +162,6 @@
       <ResponsiveTable
         {rows}
         {columns}
-        cardsOnTablet
         caption={`Attendance, wage and leave report for ${personLabel(employee)}, ${formatDate(range.from)} to ${formatDate(range.to)}`}
         emptyTitle="No dates in this period"
         emptyDescription="Choose another reporting period or date range."

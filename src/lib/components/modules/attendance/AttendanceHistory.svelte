@@ -14,7 +14,7 @@
   import { localDateKey, shiftDate, isDateKey, filterAttendanceHistory, historyRangeError, dayPaymentStatus } from '$lib/utils/attendance.js';
   let { ondetails = () => {}, onedit = () => {}, onopenperson = () => {} } = $props();
   const demo = getFarmDemo();
-  const columns = [{ key: 'employee', label: 'Employee' }, { key: 'date', label: 'Date' }, { key: 'task', label: 'Primary task' }, { key: 'notes', label: 'Work accomplished' }, { key: 'wage', label: 'Wage / petrol', align: 'right' }, { key: 'actions', label: 'Actions' }];
+  const columns = [{ key: 'date', label: 'Date' }, { key: 'employee', label: 'Employee' }, { key: 'task', label: 'Primary task' }, { key: 'notes', label: 'Work accomplished' }, { key: 'wage', label: 'Wage / petrol', align: 'right' }, { key: 'actions', label: 'Actions' }];
   const views = [{ value: 'list', label: 'List view' }, { value: 'calendar', label: 'Calendar view' }];
   let view = $state('list');
   let selectedDate = $state('');
@@ -86,8 +86,8 @@
   filters={`Task: ${taskOptions.find(t => t.value === taskId)?.label ?? 'All'}${query ? ` · Search: "${query}"` : ''}`}
   summary={reportSummary}
   columns={[
-    { key: 'employee', label: 'Employee' },
     { key: 'date', label: 'Date' },
+    { key: 'employee', label: 'Employee' },
     { key: 'task', label: 'Task' },
     { key: 'notes', label: 'Works completed' },
     { key: 'wage', label: 'Wage', align: 'right' },

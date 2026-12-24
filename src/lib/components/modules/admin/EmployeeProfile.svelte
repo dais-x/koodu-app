@@ -1,9 +1,11 @@
 <script>
   import { resolve } from '$app/paths';
   import { onMount, tick } from 'svelte';
+  import '$lib/styles/report.css';
   import Icon from '$lib/components/ui/Icon.svelte';
   import Button from '$lib/components/ui/Button.svelte';
   import Input from '$lib/components/ui/Input.svelte';
+  import Select from '$lib/components/ui/Select.svelte';
   import Textarea from '$lib/components/ui/Textarea.svelte';
   import Checkbox from '$lib/components/ui/Checkbox.svelte';
   import Badge from '$lib/components/ui/Badge.svelte';
@@ -15,12 +17,14 @@
   import Modal from '$lib/components/ui/Modal.svelte';
   import TripDetails from '$lib/components/modules/fleet/TripDetails.svelte';
   import TripEditor from '$lib/components/modules/fleet/TripEditor.svelte';
+  import ManualTransactionEditor from '$lib/components/modules/report/ManualTransactionEditor.svelte';
+  import AdvanceEditor from '$lib/components/modules/report/AdvanceEditor.svelte';
   import { getFarmDemo } from '$lib/stores/context.js';
   import { localDateKey } from '$lib/utils/attendance.js';
   import { employeeAttendanceRows, employeeWorkSummary } from '$lib/utils/attendance-report.js';
   import { driverPaySummary, employeeTrips } from '$lib/utils/fleet.js';
   import { formatDate, formatPaise } from '$lib/utils/format.js';
-  import { employeeCategoryLabel, employeeTransactions, employeeWageType, isEHEmployee, maskAadhar, personLabel, transactionSummary } from '$lib/utils/people.js';
+  import { employeeCategoryLabel, employeeTransactions, employeeWageType, hasFinanceTag, isEHEmployee, maskAadhar, personLabel, personTagOptions, transactionSummary } from '$lib/utils/people.js';
   let { employeeId, onback = () => {}, onopenperson = () => {}, onnotify = () => {} } = $props();
   const demo = getFarmDemo();
   const uid = $props.id();
@@ -43,7 +47,10 @@
   let editActive = $state(true);
   let editErrors = $state({});
   let tripEditor = $state(); let tripDetails = $state();
+  let transactionEditor = $state(); let advanceEditor = $state();
   let employee = $derived(demo.employees.find(item => item.id === employeeId));
+  let isFinance = $derived(hasFinanceTag(employee));
+  let netLabel = $derived(txSummary.netPaise > 0 ? 'Receivable' : txSummary.netPaise < 0 ? 'Payable (owed)' : 'Settled');
   let trips = $derived(employee ? employeeTrips(employeeId, { trips: demo.trips, expenses: demo.tripExpenses, vehicles: demo.masters.vehicles, employees: demo.employees }) : []);
   let tripsByRole = $derived({
     driver: trips.filter(trip => trip.role === 'driver').length,
@@ -74,18 +81,20 @@
   let modeName = id => demo.masters.payments.find(mode => mode.id === id)?.name ?? 'Unknown mode';
   let isEditEH = $derived(String(editTags ?? '').toUpperCase().includes('EH'));
   let isEditFinance = $derived(String(editTags ?? '').toUpperCase().startsWith('F'));
+  let editTagOptions = $derived(personTagOptions(employee?.tags ?? editTags));
 
   let reportConfig = $derived.by(() => {
     const label = employee ? personLabel(employee) : 'Employee';
-    if (tab === 'transactions') {
+    if (isFinance || tab === 'transactions') {
       return {
         title: `${label} · Transaction history`,
-        subtitle: `${employee?.code ?? ''} · All recorded payments, advances and wages`,
+        subtitle: `${employee?.code ?? ''} · ${isFinance ? 'Finance contact ledger' : 'All recorded payments, advances and wages'}`,
         filters: 'All transactions',
         summary: [
-          { label: 'Transactions', value: String(txSummary.count) },
           { label: 'Paid out', value: formatPaise(txSummary.paidPaise) },
-          { label: 'Received', value: formatPaise(txSummary.receivedPaise) }
+          { label: 'Received', value: formatPaise(txSummary.receivedPaise) },
+          { label: 'Net balance', value: formatPaise(Math.abs(txSummary.netPaise)), detail: netLabel },
+          { label: 'Entries', value: String(txSummary.count) }
         ],
         columns: [
           { key: 'date', label: 'Date' },
@@ -180,7 +189,11 @@
     };
   });
 
-  onMount(() => { today = localDateKey(); });
+  onMount(() => {
+    const now = localDateKey();
+    today = now;
+    demo.initializeReport(now);
+  });
 
   function startEdit() {
     if (!employee) return;
@@ -209,6 +222,8 @@
     onnotify(`${personLabel(result.record)} updated.`);
   }
   function logTrip() { if (employee?.active) tripEditor.show('', { driverId: employeeId }); }
+  function recordTx() { transactionEditor.show('', { partyId: employeeId }); }
+  function recordAdv() { advanceEditor.show('', localDateKey(), { partyId: employeeId }); }
   function editTrip(id) { tripEditor.show(id); }
   function openTrip(id) { tripDetails.show(id); }
   function openPerson(id) { if (id && id !== employeeId) onopenperson(id); }
@@ -223,7 +238,7 @@
 {:else}
   <nav class="profile-breadcrumb" aria-label="Breadcrumb">
     <button class="profile-back" onclick={onback}><Icon name="ChevronLeft" size={16} />Back to people</button>
-    <span aria-hidden="true">/</span><span>People</span><span aria-hidden="true">/</span><span aria-current="page">{personLabel(employee)}</span>
+    <span aria-hidden="true">/</span><span>{isFinance ? 'Finance people' : 'People'}</span><span aria-hidden="true">/</span><span aria-current="page">{personLabel(employee)}</span>
   </nav>
 
   <section class="panel profile-panel" aria-labelledby={`${uid}-heading`}>
@@ -232,19 +247,53 @@
         <div class="profile-title-line"><h2 id={`${uid}-heading`}>{personLabel(employee)}</h2><StatusBadge active={employee.active} /></div>
         <p class="profile-code">
           {employee.code} · {employeeCategoryLabel(employee)}
-          {#if employee.defaultWagePaise} · {formatPaise(employee.defaultWagePaise)}{employeeWageType(employee) === 'monthly' ? '/mo' : '/day'}{/if}
+          {#if !isFinance && employee.defaultWagePaise} · {formatPaise(employee.defaultWagePaise)}{employeeWageType(employee) === 'monthly' ? '/mo' : '/day'}{/if}
           {#if isEHEmployee(employee) && employee.aadharNumber} · Aadhar {maskAadhar(employee.aadharNumber)}{/if}
           {#if employee.details} · {employee.details}{/if}
         </p>
       </div>
       <div class="profile-actions">
         <Button variant="outline" onclick={() => reportOpen = true}><Icon name="Printer" size={15} />Print report</Button>
-        <Button variant="outline" disabled={demo.canManage === false} onclick={startEdit}><Icon name="Pencil" size={15} />Edit person</Button>
-        <Button mobileAction="Log trip" onclick={logTrip} disabled={demo.canWrite === false || !employee.active}><Icon name="Plus" size={15} />Log trip</Button>
+        <Button variant="outline" disabled={demo.canManage === false} onclick={startEdit}><Icon name="Pencil" size={15} />{isFinance ? 'Edit contact' : 'Edit person'}</Button>
+        {#if isFinance}
+          <Button variant="outline" onclick={recordAdv} disabled={demo.canWrite === false || !employee.active}><Icon name="Plus" size={15} />Record advance</Button>
+          <Button mobileAction="Record transaction" onclick={recordTx} disabled={demo.canWrite === false || !employee.active}><Icon name="Plus" size={15} />Record transaction</Button>
+        {:else}
+          <Button mobileAction="Log trip" onclick={logTrip} disabled={demo.canWrite === false || !employee.active}><Icon name="Plus" size={15} />Log trip</Button>
+        {/if}
       </div>
     </header>
-    {#if !employee.active}<p class="profile-note">This person is inactive. Historical trips, transactions and attendance stay visible; reactivate them to assign new trip work.</p>{/if}
+    {#if !employee.active}<p class="profile-note">{isFinance ? 'This finance contact is inactive. Historical transactions stay visible.' : 'This person is inactive. Historical trips, transactions and attendance stay visible; reactivate them to assign new trip work.'}</p>{/if}
 
+    {#if isFinance}
+      <div class="profile-stats" aria-label={`Finance summary for ${personLabel(employee)}`}>
+        <div><span>Total paid out</span><strong>{formatPaise(txSummary.paidPaise)}</strong><small>Payments, advances given &amp; vendor bills</small></div>
+        <div><span>Total received</span><strong>{formatPaise(txSummary.receivedPaise)}</strong><small>Advances received &amp; sale receipts</small></div>
+        <div><span>Net balance</span><strong class={txSummary.netPaise > 0 ? 'tx-in' : txSummary.netPaise < 0 ? 'tx-out-warn' : ''}>{formatPaise(Math.abs(txSummary.netPaise))}</strong><small>{netLabel}</small></div>
+        <div><span>Entries</span><strong>{txSummary.count}</strong><small>All recorded logs</small></div>
+      </div>
+
+      <section class="profile-section" aria-labelledby={`${uid}-tx-heading`}>
+        <div class="profile-section-heading">
+          <div><h2 id={`${uid}-tx-heading`}>Transaction history</h2><p>Every payment, advance, receipt and manual log with {personLabel(employee)}.</p></div>
+          <a class="profile-link" href={resolve('/expenses')}>Open Money &amp; advances</a>
+        </div>
+        <ResponsiveTable
+          rows={transactions}
+          columns={txColumns}
+          caption={`Transaction history for ${personLabel(employee)}`}
+          emptyTitle="No transactions yet"
+          emptyDescription="Use Record transaction or Record advance above to log money paid to or received from this contact."
+        >
+          {#snippet cellContent(tx, column)}
+            {#if column.key === 'date'}<span class="trip-date">{formatDate(tx.date)}</span>
+            {:else if column.key === 'details'}<strong class="tx-title">{tx.title}</strong><span class="tx-sub">{tx.subtitle}</span>
+            {:else if column.key === 'mode'}<span class="tx-type">{tx.typeLabel}</span><span class="tx-sub">{tx.modeName}</span>
+            {:else}<strong class={['profile-money', { 'tx-in': tx.direction === 'in', 'tx-out': tx.direction === 'out' }]}>{tx.direction === 'in' ? '+' : '−'}{formatPaise(tx.amountPaise)}</strong><span class="tx-sub">{tx.status}</span>{/if}
+          {/snippet}
+        </ResponsiveTable>
+      </section>
+    {:else}
     <div class="profile-stats" aria-label={`Summary for ${personLabel(employee)}`}>
       <div><span>Trips</span><strong>{trips.length}</strong><small>{tripsByRole.driver} driver · {tripsByRole['co-driver']} co-driver · {tripsByRole.loader} loader</small></div>
       <div><span>Transactions</span><strong>{transactions.length}</strong><small>Paid {formatPaise(txSummary.paidPaise)} · Recd {formatPaise(txSummary.receivedPaise)}</small></div>
@@ -360,12 +409,13 @@
         {/if}
       </section>
     {/if}
+    {/if}
   </section>
 
   <Modal busy={Boolean(demo.saving)} bind:open={editOpen} title="Edit person" description={employee.code}>
     <form id={`${uid}-edit-form`} class="admin-form" onsubmit={saveEdit} novalidate>
       <Input label="Name" bind:value={editName} required maxlength={80} placeholder="Enter the person’s name" error={editErrors.name} autocomplete="off" />
-      <Input label="Tag prefix" bind:value={editTags} required maxlength={6} placeholder="E, EH or F" hint="E = daily wage, EH = monthly wage, F = finance contact." error={editErrors.tags} />
+      <Select label="Tag prefix" bind:value={editTags} options={editTagOptions} required error={editErrors.tags} />
       {#if !isEditFinance}
         <Input label={isEditEH ? 'Monthly wage (₹, optional)' : 'Default daily wage (₹, optional)'} type="number" inputmode="decimal" min="0" step="0.01" bind:value={editDefaultWage} error={editErrors.defaultWage} />
       {/if}
@@ -380,6 +430,8 @@
     {#snippet footer()}<Button disabled={Boolean(demo.saving)} variant="outline" onclick={() => editOpen = false}>Cancel</Button><Button loading={Boolean(demo.saving)} disabled={demo.canManage === false} type="submit" form={`${uid}-edit-form`}><Icon name="Check" size={15} />Save changes</Button>{/snippet}
   </Modal>
   <TableReportModal bind:open={reportOpen} {...reportConfig} />
+  <ManualTransactionEditor bind:this={transactionEditor} {onnotify} />
+  <AdvanceEditor bind:this={advanceEditor} {onnotify} />
   <TripEditor bind:this={tripEditor} onnotify={onnotify} onsaved={(id) => tripDetails.show(id)} />
   <TripDetails bind:this={tripDetails} onedit={editTrip} onperson={openPerson} onnotify={onnotify} />
 {/if}
@@ -419,6 +471,7 @@
   .tx-sub { display: block; margin-top: 2px; color: var(--muted); font-size: var(--phone-caption, 11px); }
   .tx-in { color: var(--success); }
   .tx-out { color: var(--text); }
+  .tx-out-warn { color: var(--warning); }
   .profile-attendance-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; margin-bottom: 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--border); overflow: hidden; }
   .profile-attendance-summary > div { padding: 14px; background: var(--surface); min-width: 0; }
   .profile-attendance-summary span { display: block; color: var(--muted); font-size: var(--phone-caption, 11px); }
