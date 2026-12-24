@@ -4,12 +4,10 @@
   import '$lib/styles/report.css';
   import Button from '$lib/components/ui/Button.svelte';
   import Input from '$lib/components/ui/Input.svelte';
-  import Select from '$lib/components/ui/Select.svelte';
   import Icon from '$lib/components/ui/Icon.svelte';
   import SegmentedControl from '$lib/components/ui/SegmentedControl.svelte';
   import Loading from '$lib/components/ui/Loading.svelte';
   import Toast from '$lib/components/ui/Toast.svelte';
-  import TransactionList from '$lib/components/modules/report/TransactionList.svelte';
   import TransactionDetails from '$lib/components/modules/report/TransactionDetails.svelte';
   import AdvanceList from '$lib/components/modules/report/AdvanceList.svelte';
   import AdvanceDetails from '$lib/components/modules/report/AdvanceDetails.svelte';
@@ -20,28 +18,25 @@
   import TableReportModal from '$lib/components/ui/TableReportModal.svelte';
   import { getFarmDemo } from '$lib/stores/context.js';
   import { localDateKey, isDateKey, shiftDate } from '$lib/utils/attendance.js';
-  import { buildLedger, balanceRegister, filterDailyTransactions, dailyTotals, outstandingAsOf, reportSources, sourceName, normalizeParty } from '$lib/utils/report.js';
+  import { buildLedger, balanceRegister, dailyTotals, outstandingAsOf } from '$lib/utils/report.js';
   import { formatDate, formatPaise } from '$lib/utils/format.js';
   const demo = getFarmDemo();
-  const views = [{ value: 'daily', label: 'Balance register' }, { value: 'advances', label: 'Advances & balances' }];
-  const kinds = [{ value: 'all', label: 'All transactions' }, { value: 'income', label: 'Income' }, { value: 'expense', label: 'Expenses' }, { value: 'advance', label: 'Cash advances' }];
-  const sources = [{ value: 'all', label: 'All sources' }, ...reportSources];
-  let view = $state('daily'); let ready = $state(false); let date = $state(''); let query = $state(''); let kind = $state('all');
-  let source = $state('all'); let categoryId = $state('all'); let paymentModeId = $state('all'); let person = $state('all'); let moreFilters = $state(false); let reportOpen = $state(false);
+  const views = [{ value: 'daily', label: 'Daily book' }, { value: 'advances', label: 'Advances' }];
+  let view = $state('daily'); let ready = $state(false); let date = $state(''); let reportOpen = $state(false);
   let message = $state(''); let tone = $state('success');
   let transactionDetails; let advanceDetails; let advanceEditor; let matchEditor; let expenseEditor; let transactionEditor;
   let advanceList = $state();
   let ledger = $derived(buildLedger(demo));
   let register = $derived(balanceRegister(ledger.transactions, date));
   let dayRows = $derived(register.rows);
-  let personOptions = $derived([{ value: 'all', label: 'All people' }, ...[...new Map(ledger.transactions.map(row => { const key = normalizeParty(row.party); return [key, { value: key, label: row.party || 'Unknown person' }]; })).values()].filter(option => option.value).sort((a, b) => a.label.localeCompare(b.label))]);
-  let matchingIds = $derived(new Set(filterDailyTransactions(dayRows, { date, query, kind, source, categoryId, paymentModeId, person }).map(row => row.id)));
-  let rows = $derived(dayRows.filter(row => matchingIds.has(row.id)));
-  let summary = $derived(dailyTotals(dayRows)); let shown = $derived(dailyTotals(rows));
-  let outstanding = $derived(outstandingAsOf(demo, date)); let dateError = $derived(isDateKey(date) ? '' : 'Choose a valid report date.');
-  let categories = $derived([{ value: 'all', label: 'All categories' }, ...[...new Map(ledger.transactions.map(row => [row.categoryId, { value: row.categoryId, label: row.categoryName }])).values()].sort((a, b) => a.label.localeCompare(b.label))]);
-  let modes = $derived([{ value: 'all', label: 'All payment modes' }, ...demo.masters.payments.map(mode => ({ value: mode.id, label: mode.name })), { value: 'unspecified', label: 'Not recorded' }]);
-  let hasFilters = $derived(Boolean(query || kind !== 'all' || source !== 'all' || categoryId !== 'all' || paymentModeId !== 'all' || person !== 'all'));
+  let moneyInRows = $derived(dayRows.filter(row => row.cashInPaise > 0));
+  let moneyOutRows = $derived(dayRows.filter(row => row.cashOutPaise > 0));
+  let summary = $derived(dailyTotals(dayRows));
+  let totalAvailable = $derived(register.openingPaise + summary.inflowPaise);
+  let outstanding = $derived(outstandingAsOf(demo, date));
+  let dateError = $derived(isDateKey(date) ? '' : 'Choose a valid date.');
+  let modeMap = $derived(new Map(demo.masters.payments.map(mode => [mode.id, mode.name])));
+  const modeLabel = row => row.source === 'advance-expenses' ? 'Advance' : (modeMap.get(row.paymentModeId) ?? '—');
   onMount(() => { date = localDateKey(); demo.initializeReport(date); ready = true; });
   let notificationSequence = $state(0);
   function notify(text, type = 'success') { notificationSequence += 1; message = text; tone = type; }
@@ -52,38 +47,146 @@
   async function advanceSaved() { view = 'advances'; await tick(); advanceList?.reset(); }
   function showTransaction(row) { if (row.kind === 'advance') showAdvance(row.originalId); else transactionDetails.show(row.id); }
   function editTransaction(row) { if (row.source === 'manual') transactionEditor.show(row.originalId); else if (row.source === 'advance-expenses') expenseEditor.show(row.advanceId, row.originalId); }
-  function reset() { query = ''; kind = 'all'; source = 'all'; categoryId = 'all'; paymentModeId = 'all'; person = 'all'; }
   function moveDate(offset) { if (isDateKey(date)) date = shiftDate(date, offset); }
 </script>
 
-<svelte:head><title>Money & advances · Koodu</title><meta name="description" content="Record advances, track their balance and review daily cash flow in Koodu." /></svelte:head>
+<svelte:head><title>Daily book · Koodu</title><meta name="description" content="Daily cash sheet: old balance, money in, money out, and balance left." /></svelte:head>
 
-<div class="report-heading"><div><h1>Money & advances</h1><p>Record transactions, give advances, and keep the balance clear.</p></div><div class="heading-actions"><Button variant="outline" mobileAction="Record advance" onclick={() => advanceEditor.show('', isDateKey(date) ? date : localDateKey())} disabled={!ready || demo.canWrite === false}><Icon name="Plus" size={16} />Record advance</Button><Button mobileAction="Record transaction" onclick={() => transactionEditor.show()} disabled={!ready || demo.canWrite === false}><Icon name="Plus" size={16} />Record transaction</Button></div></div>
-{#if !ready}<div class="panel preparing"><Loading label="Preparing daily report…" /></div>
+<div class="report-heading">
+  <div><h1>Daily book</h1><p>Old balance, money in, spent today, and balance left.</p></div>
+  <div class="heading-actions">
+    {#if view === 'advances'}
+      <Button variant="outline" mobileAction="Add advance" onclick={() => advanceEditor.show('', isDateKey(date) ? date : localDateKey())} disabled={!ready || demo.canWrite === false}><Icon name="Plus" size={16} />Add advance</Button>
+    {:else}
+      <Button variant="outline" onclick={() => reportOpen = true} disabled={!ready || Boolean(dateError)}><Icon name="Printer" size={16} />Print</Button>
+    {/if}
+    <Button mobileAction="Add entry" onclick={() => transactionEditor.show()} disabled={!ready || demo.canWrite === false}><Icon name="Plus" size={16} />Add entry</Button>
+  </div>
+</div>
+
+{#if !ready}<div class="panel preparing"><Loading label="Opening daily book…" /></div>
 {:else}
-  <div class="report-views"><SegmentedControl bind:value={view} options={views} label="Financial report view" /></div>
+  <div class="report-views"><SegmentedControl bind:value={view} options={views} label="Daily book view" /></div>
   {#if view === 'daily'}
-    <div class="date-bar"><div class="date-input"><Input label="Register date" type="date" lang="en-GB" bind:value={date} error={dateError} /></div><div class="date-actions"><button class="icon-button" aria-label="Previous report day" onclick={() => moveDate(-1)} disabled={Boolean(dateError)}><Icon name="ChevronLeft" size={18} /></button><Button variant="outline" onclick={() => date = localDateKey()}>Today</Button><button class="icon-button" aria-label="Next report day" onclick={() => moveDate(1)} disabled={Boolean(dateError)}><Icon name="ChevronRight" size={18} /></button></div><span class="date-label">{isDateKey(date) ? formatDate(date) : 'Select a date'} · INR</span></div>
-    <div class="report-summary" aria-label="Opening balance, credits, debits and closing balance">
-      <div><span>Opening balance</span><strong>{formatPaise(register.openingPaise)}</strong><small>Recorded balance before this day</small></div>
-      <div><span>Credits (+)</span><strong class="register-movement">+{formatPaise(summary.inflowPaise)}</strong><small>Receipts + advances received</small></div>
-      <div><span>Debits (−)</span><strong class="register-movement">−{formatPaise(summary.outflowPaise)}</strong><small>Payments + advances given</small></div>
-      <div><span>Closing balance</span><strong>{formatPaise(register.closingPaise)}</strong><small>Opening + credits − debits</small></div>
+    <div class="date-bar">
+      <div class="date-input"><Input label="Date" type="date" lang="en-GB" bind:value={date} error={dateError} /></div>
+      <div class="date-actions">
+        <button class="icon-button" aria-label="Previous day" onclick={() => moveDate(-1)} disabled={Boolean(dateError)}><Icon name="ChevronLeft" size={18} /></button>
+        <Button variant="outline" onclick={() => date = localDateKey()}>Today</Button>
+        <button class="icon-button" aria-label="Next day" onclick={() => moveDate(1)} disabled={Boolean(dateError)}><Icon name="ChevronRight" size={18} /></button>
+      </div>
+      <span class="date-label">{isDateKey(date) ? formatDate(date) : ''}</span>
     </div>
-    <p class="summary-note">Whole-day totals for {isDateKey(date) ? formatDate(date) : 'the selected date'}. Balances include all recorded entries, even when the list is filtered. This is a recorded cash balance, not a bank balance.</p>
-    <details class="cash-explained"><summary>How this day’s cash flow adds up</summary><div class="cash-columns"><dl class="report-breakdown"><div><dt>Sales receipts</dt><dd>{formatPaise(summary.incomePaise)}</dd></div><div><dt>Advances received</dt><dd>{formatPaise(summary.advanceInPaise)}</dd></div></dl><dl class="report-breakdown"><div><dt>Recorded expenses / payments</dt><dd>{formatPaise(summary.expensePaise)}</dd></div><div><dt>Already funded by advances</dt><dd>− {formatPaise(summary.fundedExpensePaise)}</dd></div><div><dt>Direct expense payments</dt><dd>{formatPaise(summary.directExpensePaise)}</dd></div><div><dt>Advances given today</dt><dd>+ {formatPaise(summary.advanceOutPaise)}</dd></div></dl></div><p class="report-hint">Only actual receipts and payments count. Advance funding is counted once, on the advance date. Agreed salaries and unpaid invoices do not count as cash movement.</p></details>
-    {#if ledger.assessment.issues.length}<div class="report-callout warning review-notice" role="status">{ledger.assessment.issues.length} expense {ledger.assessment.issues.length === 1 ? 'match needs' : 'matches need'} review after a source record changed. Only available amounts are applied. <button class="report-text-link" onclick={() => view = 'advances'}>Review cash advances</button></div>{/if}
-    <section class="panel" aria-labelledby="daily-transactions-heading"><div class="panel-heading"><div><h2 id="daily-transactions-heading">Running balance register</h2><p>Credits add to the balance. Debits reduce it. Advance spending is counted once.</p></div><Button variant="outline" onclick={() => reportOpen = true}><Icon name="Printer" size={16} />Print report</Button></div>
-      <div class="main-filters"><Input label="Search transactions" type="search" bind:value={query} placeholder="Person, expense, reference or notes…" /><Select label="Person" bind:value={person} options={personOptions} /><Select label="Transaction type" bind:value={kind} options={kinds} /></div>
-      <details class="extra-filters" bind:open={moreFilters}><summary>More filters{#if source !== 'all' || categoryId !== 'all' || paymentModeId !== 'all'} · active{/if}</summary><div><Select label="Source module" bind:value={source} options={sources} /><Select label="Category" bind:value={categoryId} options={categories} /><Select label="Payment mode" bind:value={paymentModeId} options={modes} /></div></details>
-      <div class="register-boundary"><span>Opening balance · {isDateKey(date) ? formatDate(date) : 'Select a date'}</span><strong>{formatPaise(register.openingPaise)}</strong></div>
-      <TransactionList {rows} {dateError} modes={demo.masters.payments} ondetails={showTransaction} />
-      <div class="register-boundary closing"><span>Closing balance · All entries for this day</span><strong>{formatPaise(register.closingPaise)}</strong></div>
-      <div class="report-footer"><span role="status">Showing {rows.length} of {dayRows.length} transactions · Credits +{formatPaise(shown.inflowPaise)} · Debits −{formatPaise(shown.outflowPaise)}</span>{#if hasFilters}<button onclick={reset}>Reset filters</button>{/if}</div>
+
+    {#if ledger.assessment.issues.length}
+      <div class="report-callout warning review-notice" role="status">
+        {ledger.assessment.issues.length} advance {ledger.assessment.issues.length === 1 ? 'link needs' : 'links need'} a quick check.
+        <button class="report-text-link" onclick={() => view = 'advances'}>Open Advances</button>
+      </div>
+    {/if}
+
+    <div class="diary-grid">
+      <section class="panel diary-sheet" aria-labelledby="money-in-heading">
+        <div class="panel-heading diary-head">
+          <h2 id="money-in-heading">Money in</h2>
+          <strong class="diary-total in">{formatPaise(totalAvailable)}</strong>
+        </div>
+        <div class="diary-table-wrap">
+          <table class="diary-table">
+            <thead>
+              <tr><th scope="col">From / Note</th><th scope="col">Mode</th><th scope="col" class="num">Amount</th></tr>
+            </thead>
+            <tbody>
+              <tr class="old-balance-row">
+                <td>Old balance</td>
+                <td class="muted">—</td>
+                <td class="num"><strong>{formatPaise(register.openingPaise)}</strong></td>
+              </tr>
+              {#each moneyInRows as row (row.id)}
+                <tr>
+                  <td>
+                    <button type="button" class="diary-row-btn" onclick={() => showTransaction(row)}>
+                      <strong>{row.party || row.title}</strong>
+                      {#if row.party && row.title && row.title !== row.party}<span>{row.title}</span>{/if}
+                    </button>
+                  </td>
+                  <td>{modeLabel(row)}</td>
+                  <td class="num"><strong class="in">{formatPaise(row.cashInPaise)}</strong></td>
+                </tr>
+              {:else}
+                <tr><td colspan="3" class="diary-empty">No money received today.</td></tr>
+              {/each}
+            </tbody>
+            <tfoot>
+              <tr>
+                <td colspan="2"><strong>Total available</strong></td>
+                <td class="num"><strong class="in">{formatPaise(totalAvailable)}</strong></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel diary-sheet" aria-labelledby="money-out-heading">
+        <div class="panel-heading diary-head">
+          <h2 id="money-out-heading">Money out (Spent)</h2>
+          <strong class="diary-total out">{formatPaise(summary.outflowPaise)}</strong>
+        </div>
+        <div class="diary-table-wrap">
+          <table class="diary-table">
+            <thead>
+              <tr><th scope="col">Item / Person</th><th scope="col">Mode</th><th scope="col" class="num">Amount</th></tr>
+            </thead>
+            <tbody>
+              {#each moneyOutRows as row (row.id)}
+                <tr>
+                  <td>
+                    <button type="button" class="diary-row-btn" onclick={() => showTransaction(row)}>
+                      <strong>{row.title}</strong>
+                      {#if row.party && row.party !== row.title}<span>{row.party}</span>{/if}
+                    </button>
+                  </td>
+                  <td>{modeLabel(row)}</td>
+                  <td class="num"><strong>{formatPaise(row.cashOutPaise)}</strong></td>
+                </tr>
+              {:else}
+                <tr><td colspan="3" class="diary-empty">Nothing spent today.</td></tr>
+              {/each}
+            </tbody>
+            <tfoot>
+              <tr>
+                <td colspan="2"><strong>Total spent</strong></td>
+                <td class="num"><strong class="out">{formatPaise(summary.outflowPaise)}</strong></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <div class="balance-bar" aria-label="Closing balance">
+      <div class="balance-math">
+        <span>{formatPaise(totalAvailable)}</span>
+        <span class="op">−</span>
+        <span>{formatPaise(summary.outflowPaise)}</span>
+        <span class="op">=</span>
+      </div>
+      <div class="balance-result">
+        <span>Balance left</span>
+        <strong>{formatPaise(register.closingPaise)}</strong>
+      </div>
+    </div>
+
+    <section class="outstanding" aria-labelledby="outstanding-heading">
+      <div><h2 id="outstanding-heading">Pending bills</h2><p>As of {isDateKey(date) ? formatDate(date) : 'today'}</p></div>
+      <a href={resolve('/sales')}><span>Sales due</span><strong>{formatPaise(outstanding.customerPaise)}</strong></a>
+      <a href={resolve('/purchases')}><span>Purchases due</span><strong>{formatPaise(outstanding.vendorPaise)}</strong></a>
     </section>
-    <section class="outstanding" aria-labelledby="outstanding-heading"><div><h2 id="outstanding-heading">Outstanding as of {isDateKey(date) ? formatDate(date) : 'selected date'}</h2><p>Balances only · Excluded from cash flow.</p></div><a href={resolve('/sales')}><span>Customer dues</span><strong>{formatPaise(outstanding.customerPaise)}</strong></a><a href={resolve('/purchases')}><span>Vendor payables</span><strong>{formatPaise(outstanding.vendorPaise)}</strong></a></section>
-  {:else}<AdvanceList bind:this={advanceList} ondetails={showAdvance} onexpense={recordExpense} />{/if}
+  {:else}
+    <AdvanceList bind:this={advanceList} ondetails={showAdvance} onexpense={recordExpense} />
+  {/if}
 {/if}
+
 <TransactionDetails bind:this={transactionDetails} onadvance={showAdvance} onedit={editTransaction} onnotify={notify} />
 <ManualTransactionEditor bind:this={transactionEditor} onnotify={notify} />
 <AdvanceEditor bind:this={advanceEditor} onnotify={notify} onsaved={advanceSaved} />
@@ -94,74 +197,86 @@
 
 <TableReportModal
   bind:open={reportOpen}
-  title="Running balance register"
-  subtitle={isDateKey(date) ? `Date: ${formatDate(date)}` : 'Daily cash balance register'}
-  filters={`Person: ${person === 'all' ? 'All' : person} · Type: ${kind}${query ? ` · Search: "${query}"` : ''}`}
+  title="Daily book"
+  subtitle={isDateKey(date) ? `Date: ${formatDate(date)}` : 'Daily cash sheet'}
+  filters={isDateKey(date) ? formatDate(date) : 'Selected day'}
   summary={[
-    { label: 'Opening balance', value: formatPaise(register.openingPaise) },
-    { label: 'Credits (+)', value: `+${formatPaise(summary.inflowPaise)}` },
-    { label: 'Debits (−)', value: `−${formatPaise(summary.outflowPaise)}` },
-    { label: 'Closing balance', value: formatPaise(register.closingPaise) }
+    { label: 'Old balance', value: formatPaise(register.openingPaise) },
+    { label: 'Money in', value: formatPaise(summary.inflowPaise) },
+    { label: 'Spent', value: formatPaise(summary.outflowPaise) },
+    { label: 'Balance left', value: formatPaise(register.closingPaise) }
   ]}
   columns={[
     { key: 'date', label: 'Date' },
-    { key: 'transaction', label: 'Transaction' },
-    { key: 'party', label: 'Person / party' },
-    { key: 'source', label: 'Source' },
-    { key: 'debit', label: 'Debit (−)', align: 'right' },
-    { key: 'credit', label: 'Credit (+)', align: 'right' },
+    { key: 'item', label: 'Item / Person' },
+    { key: 'mode', label: 'Mode' },
+    { key: 'in', label: 'Money in', align: 'right' },
+    { key: 'out', label: 'Spent', align: 'right' },
     { key: 'balance', label: 'Balance', align: 'right' }
   ]}
-  rows={reportOpen ? rows.map(r => ({
+  rows={reportOpen ? dayRows.map(r => ({
     id: r.id,
     date: formatDate(r.date),
-    transaction: `${r.reference} · ${r.title}`,
-    party: r.party,
-    source: sourceName(r.source),
-    debit: r.cashOutPaise ? `−${formatPaise(r.cashOutPaise)}` : '—',
-    credit: r.cashInPaise ? `+${formatPaise(r.cashInPaise)}` : '—',
+    item: r.party ? `${r.title} (${r.party})` : r.title,
+    mode: modeLabel(r),
+    in: r.cashInPaise ? formatPaise(r.cashInPaise) : '—',
+    out: r.cashOutPaise ? formatPaise(r.cashOutPaise) : '—',
     balance: formatPaise(r.balancePaise)
   })) : []}
 />
 
 <style>
-  .report-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 18px; margin-bottom: 24px; }
-  .report-heading p { margin-top: 8px; color: var(--muted); font-size: var(--phone-body, 13px); }
+  .report-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 18px; margin-bottom: 20px; }
+  .report-heading p { margin-top: 6px; color: var(--muted); font-size: var(--phone-body, 13px); }
   .heading-actions { display: flex; flex-wrap: wrap; gap: 10px; }
-  .report-views { margin-bottom: 22px; }
-  .date-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-bottom: 20px; }
-  .date-input { width: 200px; }
+  .report-views { margin-bottom: 18px; }
+  .date-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin-bottom: 18px; }
+  .date-input { width: 190px; }
   .date-actions { display: flex; gap: 6px; }
-  .date-label { margin-left: auto; padding-bottom: 12px; color: var(--muted); font-size: var(--phone-caption, 11px); }
-  .report-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--border); border-radius: 9px; background: var(--surface); }
-  .report-summary > div { min-width: 0; padding: 18px; border-right: 1px solid var(--border); }
-  .report-summary > div:last-child { border-right: 0; }
-  .report-summary span { display: block; margin-bottom: 8px; color: var(--muted); font-size: var(--phone-caption, 11px); }
-  .report-summary strong { display: block; font-size: clamp(17px, 1.6vw, 22px); font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; letter-spacing: -.4px; }
-  .report-summary small { display: block; margin-top: 7px; color: var(--muted); font-size: var(--phone-caption, 10px); line-height: 1.6; overflow-wrap: anywhere; }
-  .summary-note { color: var(--muted); font-size: var(--phone-caption, 10px); margin: 10px 0 12px; }
-  .cash-explained { margin-bottom: 22px; }
-  .cash-explained summary, .extra-filters summary { display: list-item; min-height: 44px; padding: 12px 0; color: var(--muted); font-size: var(--phone-label, 12px); cursor: pointer; }
-  .cash-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; padding: 12px 0 18px; }
-  .review-notice { margin-bottom: 20px; }
+  .date-label { margin-left: auto; padding-bottom: 12px; color: var(--muted); font-size: var(--phone-label, 12px); }
+  .review-notice { margin-bottom: 16px; }
   .review-notice button { margin-left: 8px; }
-  .main-filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 220px) 190px; gap: 12px; padding: 20px 24px 0; }
-  .extra-filters { padding: 0 24px 16px; }
-  .extra-filters > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 4px; }
-  .outstanding { display: grid; grid-template-columns: minmax(0, 1.4fr) 1fr 1fr; align-items: center; gap: 20px; padding: 22px 0; margin-top: 12px; border-bottom: 1px solid var(--border); }
-  .outstanding h2 { font-size: var(--phone-label, 12px); }
-  .outstanding p, .outstanding a span { display: block; color: var(--muted); font-size: var(--phone-caption, 11px); margin-top: 6px; }
-  .outstanding a { min-height: 44px; }
-  .outstanding a strong { display: block; font-size: 15px; font-weight: 500; margin-top: 5px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .diary-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
+  .diary-sheet { overflow: hidden; }
+  .diary-head { padding: 16px 20px; }
+  .diary-total { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .in { color: var(--success); }
+  .out { color: var(--danger); }
+  .diary-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .diary-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  .diary-table th { background: var(--table-header); color: var(--muted-foreground); font-size: 12px; font-weight: 600; text-align: left; padding: 10px 14px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); border-right: 1px solid var(--border); white-space: nowrap; }
+  .diary-table th:last-child, .diary-table td:last-child { border-right: 0; }
+  .diary-table td { padding: 10px 14px; border-bottom: 1px solid var(--border); border-right: 1px solid var(--border); vertical-align: top; }
+  .diary-table tbody tr:nth-child(even) { background: var(--table-header); }
+  .diary-table tfoot td { background: var(--muted-surface); border-top: 2px solid var(--border); border-bottom: 0; padding: 12px 14px; font-variant-numeric: tabular-nums; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .old-balance-row td { background: var(--sage); font-weight: 600; }
+  .diary-empty { text-align: center; color: var(--muted); padding: 22px 14px !important; }
+  .diary-row-btn { display: grid; gap: 2px; padding: 0; min-height: 0; border: 0; background: transparent; text-align: left; color: inherit; width: 100%; }
+  .diary-row-btn strong { font-weight: 500; font-size: 13.5px; }
+  .diary-row-btn span { font-size: 11.5px; color: var(--muted); }
+  .diary-row-btn:hover strong { color: var(--forest); text-decoration: underline; }
+  .balance-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; margin-top: 18px; padding: 18px 24px; border: 2px solid var(--forest); border-radius: 10px; background: var(--sage); }
+  .balance-math { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 16px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--muted-foreground); }
+  .balance-math .op { color: var(--forest); font-weight: 700; }
+  .balance-result { text-align: right; }
+  .balance-result span { display: block; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--forest); }
+  .balance-result strong { display: block; font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--forest); line-height: 1.2; }
+  .outstanding { display: grid; grid-template-columns: minmax(0, 1.4fr) 1fr 1fr; align-items: center; gap: 20px; padding: 18px 0; margin-top: 12px; border-top: 1px solid var(--border); }
+  .outstanding h2 { font-size: 13px; }
+  .outstanding p, .outstanding a span { display: block; color: var(--muted); font-size: 11px; margin-top: 3px; }
+  .outstanding a strong { display: block; font-size: 16px; font-weight: 600; margin-top: 3px; font-variant-numeric: tabular-nums; }
   .outstanding a:hover strong { text-decoration: underline; }
   .preparing { padding: 0 24px; }
-  @media (max-width: 1100px) { .report-summary > div { padding: 14px; } .outstanding { grid-template-columns: 1fr 1fr; } .outstanding > div { grid-column: 1 / -1; } }
+  @media (max-width: 900px) { .diary-grid { grid-template-columns: 1fr; } }
   @media (max-width: 600px) {
-    .report-heading { align-items: stretch; } .heading-actions { flex-direction: column; } .heading-actions :global(button) { width: 100%; }
-    .date-input { flex: 1; width: auto; min-width: 150px; } .date-label { display: none; }
-    .report-summary { grid-template-columns: 1fr 1fr; } .report-summary > div:nth-child(2) { border-right: 0; } .report-summary > div:nth-child(-n+2) { border-bottom: 1px solid var(--border); }
-    .main-filters, .extra-filters > div, .cash-columns { grid-template-columns: 1fr; }
-    .main-filters { padding: 18px 18px 0; } .extra-filters { padding: 0 18px 16px; }
-    .cash-columns { gap: 18px; }
+    .report-heading { align-items: stretch; }
+    .heading-actions { width: 100%; }
+    .heading-actions > :global(button) { flex: 1; }
+    .date-input { flex: 1; width: auto; min-width: 140px; }
+    .date-label { display: none; }
+    .balance-result { text-align: left; }
+    .outstanding { grid-template-columns: 1fr 1fr; }
+    .outstanding > div { grid-column: 1 / -1; }
   }
 </style>

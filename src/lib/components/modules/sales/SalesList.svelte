@@ -7,21 +7,29 @@
   let { rows = [], ondetails = () => {}, oncollect = () => {}, rangeError = '' } = $props();
   const columns = [
     { key: 'date', label: 'Date' },
-    { key: 'sale', label: 'Sale / customer' },
-    { key: 'weight', label: 'Weight & rate', align: 'right' },
-    { key: 'total', label: 'Sale total', align: 'right' },
-    { key: 'balance', label: 'Received / due', align: 'right' },
-    { key: 'status', label: 'Payment status', mobileFullWidth: true }
+    { key: 'customer', label: 'Customer' },
+    { key: 'pigs', label: 'Pigs', align: 'right' },
+    { key: 'kg', label: 'Kg', align: 'right' },
+    { key: 'rate', label: 'Rate', align: 'right' },
+    { key: 'total', label: 'Total', align: 'right' },
+    { key: 'paid', label: 'Paid', align: 'right' },
+    { key: 'due', label: 'Due', align: 'right' },
+    { key: 'status', label: 'Status' },
+    { key: 'actions', label: 'Actions' }
   ];
 </script>
 
-<ResponsiveTable {rows} {columns} caption="Pig sales history and payment balances" emptyTitle={rangeError ? 'Adjust the date range' : 'No sales found'} emptyDescription={rangeError || 'Try another search, reset the filters, or add a new sale.'}>
+<ResponsiveTable alwaysTable {rows} {columns} caption="Pig sales" emptyTitle={rangeError ? 'Adjust the date range' : 'No sales found'} emptyDescription={rangeError || 'Try another search, reset filters, or add a new sale.'}>
   {#snippet cellContent(sale, column)}
     {#if column.key === 'date'}{formatDate(sale.date)}
-    {:else if column.key === 'sale'}<button class="sale-link" onclick={() => ondetails(sale.id)} aria-label={`View ${sale.code}, ${sale.customer?.name ?? 'customer'}`}><span>{sale.code}</span><strong>{sale.customer?.name ?? 'Unknown customer'}</strong></button>
-    {:else if column.key === 'weight'}<span>{#if sale.pigCount}{sale.pigCount} {sale.pigCount === 1 ? 'pig' : 'pigs'} · {/if}{formatWeight(sale.discountKg > 0 ? (netWeightKg(sale.weightKg, sale.discountKg) ?? sale.weightKg) : sale.weightKg)}</span><span class="sales-secondary">{#if sale.discountKg > 0}{formatWeight(sale.weightKg)} − {formatWeight(sale.discountKg)} · {/if}{formatPaise(sale.ratePaise)} / kg</span>
+    {:else if column.key === 'customer'}<button type="button" class="sale-link" onclick={() => ondetails(sale.id)} aria-label={`View ${sale.code}, ${sale.customer?.name ?? 'customer'}`}><strong>{sale.customer?.name ?? 'Unknown customer'}</strong><span>{sale.code}</span></button>
+    {:else if column.key === 'pigs'}{sale.pigCount || '—'}
+    {:else if column.key === 'kg'}{formatWeight(sale.discountKg > 0 ? (netWeightKg(sale.weightKg, sale.discountKg) ?? sale.weightKg) : sale.weightKg)}{#if sale.discountKg > 0}<span class="sales-secondary">−{formatWeight(sale.discountKg)} disc</span>{/if}
+    {:else if column.key === 'rate'}{formatPaise(sale.ratePaise)}
     {:else if column.key === 'total'}<strong class="sales-money">{formatPaise(sale.totalPaise)}</strong>
-    {:else if column.key === 'balance'}<span class="sales-money">{formatPaise(sale.receivedPaise)}</span><span class={['sales-secondary', { 'sales-due': sale.duePaise > 0 }]}>Due {formatPaise(sale.duePaise)}</span>
-    {:else}<div class="sales-row-actions"><PaymentStatus status={sale.status} pigIcon />{#if sale.duePaise > 0}<Button variant="outline" onclick={() => oncollect(sale.id)} aria-label={`Record collection for ${sale.code}`}>Collect</Button>{/if}</div>{/if}
+    {:else if column.key === 'paid'}<span class="sales-money">{formatPaise(sale.receivedPaise)}</span>
+    {:else if column.key === 'due'}<strong class={['sales-money', { 'sales-due': sale.duePaise > 0 }]}>{formatPaise(sale.duePaise)}</strong>
+    {:else if column.key === 'status'}<PaymentStatus status={sale.status} pigIcon />
+    {:else}<div class="sales-row-actions"><Button variant="outline" onclick={() => ondetails(sale.id)} aria-label={`View ${sale.code}`}>View</Button>{#if sale.duePaise > 0}<Button variant="default" onclick={() => oncollect(sale.id)} aria-label={`Collect payment for ${sale.code}`}>Collect</Button>{/if}</div>{/if}
   {/snippet}
 </ResponsiveTable>

@@ -14,7 +14,15 @@
   import { employeeWageType, isAttendanceEmployee, personLabel } from '$lib/utils/people.js';
   let { date, oncheckin = () => {}, ondetails = () => {}, onedit = () => {}, oncheckout = () => {}, onopenperson = () => {} } = $props();
   const demo = getFarmDemo();
-  const columns = [{ key: 'employee', label: 'Employee' }, { key: 'task', label: 'Primary task & activity' }, { key: 'wage', label: 'Wage / petrol', align: 'right' }, { key: 'status', label: 'Attendance' }, { key: 'actions', label: 'Actions' }];
+  const columns = [
+    { key: 'employee', label: 'Worker' },
+    { key: 'type', label: 'Type' },
+    { key: 'task', label: 'Work' },
+    { key: 'wage', label: 'Wage', align: 'right' },
+    { key: 'petrol', label: 'Petrol', align: 'right' },
+    { key: 'status', label: 'Status' },
+    { key: 'actions', label: 'Actions' }
+  ];
   const statuses = [{ value: 'all', label: 'All employees' }, { value: 'present', label: 'Checked in' }, { value: 'pending', label: 'Not checked in' }];
   let query = $state('');
   let status = $state('all');
@@ -56,37 +64,38 @@
     <Button variant="outline" onclick={() => reportOpen = true}><Icon name="Printer" size={16} />Print report</Button>
   </div>
   <div class="attendance-toolbar"><Input label="Search employees" type="search" bind:value={query} placeholder="Name or employee code…" /><Select label="Attendance status" bind:value={status} options={statuses} />{#if query || status !== 'all'}<Button variant="ghost" onclick={() => { query = ''; status = 'all'; }}>Reset filters</Button>{/if}{#if !employees.length && demo.canManage !== false}<a href={resolve('/admin?section=employees')}>Add employees</a>{/if}</div>
-  <ResponsiveTable {rows} {columns} caption={`Employee attendance for ${formatDate(date)}`} emptyTitle={employees.length ? 'No employees found' : demo.employees.length ? 'No active employees' : 'No employees yet'} emptyDescription={employees.length ? 'Try another name or reset your filters.' : demo.canManage === false ? 'Ask your administrator to add employees before recording attendance.' : 'Add employees in Farm setup to start recording attendance.'}>
+  <ResponsiveTable alwaysTable {rows} {columns} caption={`Employee attendance for ${formatDate(date)}`} emptyTitle={employees.length ? 'No employees found' : demo.employees.length ? 'No active employees' : 'No employees yet'} emptyDescription={employees.length ? 'Try another name or reset your filters.' : demo.canManage === false ? 'Ask your administrator to add employees before recording attendance.' : 'Add employees in Setup to start recording attendance.'}>
     {#snippet cellContent(employee, column)}
       {#if column.key === 'employee'}
         <button type="button" class="name-link" onclick={() => onopenperson(employee.id)} aria-label={`Open profile for ${personLabel(employee)}`}>
           <span class="attendance-record-name">{personLabel(employee)}</span>
         </button>
-        <span class="attendance-code">{employee.code} · {employeeWageType(employee) === 'monthly' ? 'EH monthly' : 'E daily'}</span>
+      {:else if column.key === 'type'}
+        <span class="attendance-code">{employeeWageType(employee) === 'monthly' ? 'EH' : 'E'}</span>
       {:else if column.key === 'task'}
         {#if employee.record}
-          <span class="attendance-task">{taskName(employee.record.taskId)}{#if employee.record.schoolDuty} · <Badge tone="pink">School duty</Badge>{/if}</span>
+          <span class="attendance-task">{taskName(employee.record.taskId)}{#if employee.record.schoolDuty} · <Badge tone="pink">School</Badge>{/if}</span>
           {#if itemsOf(employee.record).length > 1}
             <ul class="mini-work-list">{#each itemsOf(employee.record) as item, idx (idx)}<li>{item}</li>{/each}</ul>
-          {:else}
-            <span class="attendance-notes">{itemsOf(employee.record)[0] || employee.record.notes || 'No accomplishment notes yet'}</span>
-          {/if}
-        {:else}<span class="muted">Not assigned yet</span>{/if}
-      {:else if column.key === 'wage'}
-        {#if employee.record}
-          {#if (employee.record.wagePaise ?? 0) > 0}
-            {@const ws = dayPaymentStatus(employee.record.wagePaise, employee.record.wagePaidPaise ?? 0)}
-            <span class="wage-amount">{formatPaise(employee.record.wagePaise)}</span>
-            <span class="attendance-code">{ws === 'paid' ? 'Paid' : ws === 'partial' ? `Partial · Paid ${formatPaise(employee.record.wagePaidPaise ?? 0)}` : 'Unpaid'}</span>
-          {:else if employeeWageType(employee) === 'monthly'}
-            <span class="attendance-code">Monthly salary</span>
-          {:else}<span class="muted">—</span>{/if}
-          {#if employee.record.schoolDuty && (employee.record.petrolExpensePaise ?? 0) > 0}
-            {@const ps = dayPaymentStatus(employee.record.petrolExpensePaise, employee.record.petrolPaidPaise ?? 0)}
-            <span class="petrol-note">Petrol {formatPaise(employee.record.petrolExpensePaise)} ({ps === 'paid' ? 'Paid' : ps === 'partial' ? 'Partial' : 'Unpaid'})</span>
+          {:else if itemsOf(employee.record)[0] || employee.record.notes}
+            <span class="attendance-notes">{itemsOf(employee.record)[0] || employee.record.notes}</span>
           {/if}
         {:else}<span class="muted">—</span>{/if}
-      {:else if column.key === 'status'}<StatusBadge active={Boolean(employee.record)} activeLabel="Checked in" inactiveLabel="Not checked in" />
+      {:else if column.key === 'wage'}
+        {#if employee.record && (employee.record.wagePaise ?? 0) > 0}
+          {@const ws = dayPaymentStatus(employee.record.wagePaise, employee.record.wagePaidPaise ?? 0)}
+          <span class="wage-amount">{formatPaise(employee.record.wagePaise)}</span>
+          <span class="attendance-code">{ws === 'paid' ? '✓ Paid' : ws === 'partial' ? `Paid ${formatPaise(employee.record.wagePaidPaise ?? 0)}` : 'Due'}</span>
+        {:else if employee.record && employeeWageType(employee) === 'monthly'}
+          <span class="attendance-code">Monthly</span>
+        {:else}<span class="muted">—</span>{/if}
+      {:else if column.key === 'petrol'}
+        {#if employee.record?.schoolDuty && (employee.record.petrolExpensePaise ?? 0) > 0}
+          {@const ps = dayPaymentStatus(employee.record.petrolExpensePaise, employee.record.petrolPaidPaise ?? 0)}
+          <span class="wage-amount">{formatPaise(employee.record.petrolExpensePaise)}</span>
+          <span class="petrol-note">{ps === 'paid' ? '✓ Paid' : ps === 'partial' ? 'Partial' : 'Due'}</span>
+        {:else}<span class="muted">—</span>{/if}
+      {:else if column.key === 'status'}<StatusBadge active={Boolean(employee.record)} activeLabel="Present" inactiveLabel="Leave" />
       {:else}<div class="attendance-row-actions">{#if employee.record}<Button variant="outline" onclick={() => ondetails(employee.record.id)} aria-label={`View attendance for ${employee.name}`}>View</Button><Button variant="ghost" onclick={() => onedit(employee.record.id)} aria-label={`Edit attendance for ${employee.name}`}>Edit</Button><Button variant="danger" disabled={demo.canWrite === false} onclick={() => oncheckout(employee.record.id)} aria-label={`Undo check-in for ${employee.name}`}>Undo check-in</Button>{:else}<Button variant="default" onclick={() => oncheckin(employee.id)} aria-label={`Check in ${employee.name}`}>Check in</Button>{/if}</div>{/if}
     {/snippet}
   </ResponsiveTable>

@@ -12,7 +12,15 @@
   import { personLabel } from '$lib/utils/people.js';
   let { ondetails = () => {}, onpay = () => {} } = $props();
   const demo = getFarmDemo();
-  const columns = [{ key: 'driver', label: 'Driver' }, { key: 'work', label: 'Logged work', align: 'right' }, { key: 'pay', label: 'Agreed / paid / payable', align: 'right' }, { key: 'actions', label: 'Status & actions' }];
+  const columns = [
+    { key: 'driver', label: 'Driver' },
+    { key: 'trips', label: 'Trips', align: 'right' },
+    { key: 'agreed', label: 'Agreed', align: 'right' },
+    { key: 'paid', label: 'Paid', align: 'right' },
+    { key: 'due', label: 'Due', align: 'right' },
+    { key: 'status', label: 'Status' },
+    { key: 'actions', label: 'Actions' }
+  ];
   const statuses = [{ value: 'all', label: 'All drivers' }, { value: 'payable', label: 'Salary payable' }, { value: 'unset', label: 'Pay not set' }, { value: 'settled', label: 'Settled' }];
   let query = $state('');
   let status = $state('all');
@@ -35,12 +43,15 @@
     <Button variant="outline" onclick={() => reportOpen = true}><Icon name="Printer" size={16} />Print report</Button>
   </div>
   <div class="pay-filters"><Input label="Search drivers" type="search" bind:value={query} placeholder="Driver name or code…" /><Select label="Pay status" bind:value={status} options={statuses} /></div>
-  <ResponsiveTable {rows} {columns} caption="Driver salary monitoring" emptyTitle="No matching people" emptyDescription="Try another name or reset your filters.">
+  <ResponsiveTable alwaysTable {rows} {columns} caption="Driver pay" emptyTitle="No matching people" emptyDescription="Try another name or reset your filters.">
     {#snippet cellContent(person, column)}
-      {#if column.key === 'driver'}<button class="fleet-link" onclick={() => ondetails(person.id)} aria-label={`View pay for ${personLabel(person)}`}><span>View pay details</span><strong>{personLabel(person)}</strong></button>{#if !person.active}<span class="fleet-secondary">Inactive person</span>{/if}
-      {:else if column.key === 'work'}<span>{person.tripCount} {person.tripCount === 1 ? 'trip' : 'trips'}</span>{#if person.unsetCount}<span class="fleet-secondary fleet-warning">{person.unsetCount} with pay not set</span>{/if}
-      {:else if column.key === 'pay'}<span class="fleet-money">Agreed {formatPaise(person.agreedPaise)}</span><span class="fleet-secondary">Paid {formatPaise(person.paidPaise)}</span><span class="fleet-secondary fleet-warning">Payable {formatPaise(person.duePaise)}</span>
-      {:else}<div class="pay-actions">{#if person.duePaise > 0}<Badge tone="warning">Payable</Badge><Button variant="outline" onclick={() => onpay(person.id)} aria-label={`Record salary payment for ${personLabel(person)}`}>Record payment</Button>{:else if person.unsetCount}<Badge tone="warning">Pay not set</Badge><Button variant="outline" onclick={() => ondetails(person.id)} aria-label={`Set agreed trip pay for ${personLabel(person)}`}>Set trip pay</Button>{:else if person.tripCount}<Badge tone="success">Settled</Badge>{:else}<Badge>No trips</Badge>{/if}</div>{/if}
+      {#if column.key === 'driver'}<button type="button" class="fleet-link" onclick={() => ondetails(person.id)} aria-label={`View pay for ${personLabel(person)}`}><strong>{personLabel(person)}</strong></button>{#if !person.active}<span class="fleet-secondary">Inactive</span>{/if}
+      {:else if column.key === 'trips'}<span>{person.tripCount}</span>{#if person.unsetCount}<span class="fleet-secondary fleet-warning">{person.unsetCount} unset</span>{/if}
+      {:else if column.key === 'agreed'}<span class="fleet-money">{formatPaise(person.agreedPaise)}</span>
+      {:else if column.key === 'paid'}<span class="fleet-money">{formatPaise(person.paidPaise)}</span>
+      {:else if column.key === 'due'}<strong class={['fleet-money', { 'fleet-warning': person.duePaise > 0 }]}>{formatPaise(person.duePaise)}</strong>
+      {:else if column.key === 'status'}{#if person.duePaise > 0}<Badge tone="warning">Due</Badge>{:else if person.unsetCount}<Badge tone="warning">Not set</Badge>{:else if person.tripCount}<Badge tone="success">Paid</Badge>{:else}<Badge>—</Badge>{/if}
+      {:else}<div class="pay-actions">{#if person.duePaise > 0}<Button variant="default" onclick={() => onpay(person.id)} aria-label={`Pay ${personLabel(person)}`}>Pay</Button>{:else}<Button variant="outline" onclick={() => ondetails(person.id)} aria-label={`View pay for ${personLabel(person)}`}>View</Button>{/if}</div>{/if}
     {/snippet}
   </ResponsiveTable>
   <div class="fleet-footer"><span role="status">Showing {rows.length} of {people.length} people with driver work</span>{#if query || status !== 'all'}<button onclick={() => { query = ''; status = 'all'; }}>Reset filters</button>{:else}<span>Trip pay is entered manually; no salary formula is assumed.</span>{/if}</div>

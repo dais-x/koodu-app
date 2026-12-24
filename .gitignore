@@ -21,3 +21,4 @@ android/capacitor-cordova-android-plugins/
 !.env.example
 supabase/.temp/
 supabase/.branches/
+notes/

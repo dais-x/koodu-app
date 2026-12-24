@@ -37,9 +37,9 @@
   function notify(message, tone = 'success') { notificationSequence += 1; notice = message; noticeTone = tone; }
 </script>
 
-<svelte:head><title>Farm setup · Koodu</title><meta name="description" content="Manage employees, finance contacts, EH Aadhar details, task types, payment modes, vehicles and expense categories in Koodu." /></svelte:head>
+<svelte:head><title>Setup · Koodu</title><meta name="description" content="Manage workers, shops, finance contacts (F.), vehicles, tasks and Aadhar details in Koodu." /></svelte:head>
 
-<div class="admin-heading"><div><h1>Farm setup</h1><p class="muted">Manage your team, finance contacts, Aadhar records, vehicles and everyday lists.</p></div></div>
+<div class="admin-heading"><div><h1>Setup</h1><p class="muted">People, shops, finance contacts (F.), vehicles, and lists.</p></div></div>
 
 <div class="section-selector"><SegmentedControl bind:value={selected} options={sectionOptions} label="Choose farm setup section" mobileColumns={2} /></div>
 

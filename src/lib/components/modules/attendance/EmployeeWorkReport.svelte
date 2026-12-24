@@ -21,16 +21,17 @@
   const demo = getFarmDemo();
   const columns = [
     { key: 'date', label: 'Date' },
-    { key: 'status', label: 'Status / task' },
-    { key: 'notes', label: 'Works completed' },
-    { key: 'wage', label: 'Day wage & status', align: 'right' },
-    { key: 'petrol', label: 'Petrol (school duty)', align: 'right' },
-    { key: 'runningDue', label: 'Running due', align: 'right' },
+    { key: 'status', label: 'Task' },
+    { key: 'notes', label: 'Work' },
+    { key: 'petrol', label: 'Petrol', align: 'right' },
+    { key: 'wage', label: 'Wage', align: 'right' },
+    { key: 'runningDue', label: 'Total', align: 'right' },
+    { key: 'bal', label: 'Bal', align: 'right' },
     { key: 'actions', label: 'Actions' }
   ];
   let employeeId = $state('');
   let reportEl = $state();
-  let period = $state('week');
+  let period = $state('month');
   let today = $state('');
   let from = $state('');
   let to = $state('');
@@ -87,7 +88,7 @@
   <div class="panel-heading employee-report-panel-heading">
     <div>
       <h2 id="employee-report-heading">Employee report</h2>
-      <p>Review daily attendance, Leave days, works completed, wages, school duty petrol and cascading dues.</p>
+      <p>Monthly sheet with work, petrol, wage, total, and balance tick.</p>
     </div>
     <div class="employee-report-heading-actions">
       {#if employee}
@@ -109,12 +110,8 @@
       <Input label="To date" type="date" lang="en-GB" bind:value={to} required />
     {/if}
     <div class="include-petrol-row">
-      <Checkbox label="Include petrol expenses in total wage payable" bind:checked={includePetrolInWage} />
+      <Checkbox label="Add petrol to total payable" bind:checked={includePetrolInWage} />
     </div>
-    <p class="filter-hint">
-      {period === 'week' ? 'Past week includes today and the previous six days.' : period === 'month' ? 'Current month includes the first through the last day of this month.' : 'Both dates are included in the report.'}
-      Days without check-in appear as Leave; unpaid wages and petrol dues cascade to the following day.
-    </p>
   </div>
 
   {#if range.error}<p class="attendance-range-error" role="alert">{range.error}</p>{/if}
@@ -161,6 +158,7 @@
 
     <div class="employee-work-records">
       <ResponsiveTable
+        alwaysTable
         {rows}
         {columns}
         caption={`Attendance, wage and leave report for ${personLabel(employee)}, ${formatDate(range.from)} to ${formatDate(range.to)}`}
@@ -172,43 +170,50 @@
             <span class="work-date">{formatDate(record.date)}</span>
           {:else if column.key === 'status'}
             {#if !record.present}
-              <Badge tone="danger">Leave</Badge>
+              <span class="leave-label">Leave</span>
             {:else}
               <span class="task-text">{record.taskName}</span>
-              {#if record.schoolDuty}<div class="duty-badge"><Badge tone="pink">School duty</Badge></div>{/if}
+              {#if record.schoolDuty}<div class="duty-badge"><Badge tone="pink">School</Badge></div>{/if}
             {/if}
           {:else if column.key === 'notes'}
             {#if !record.present}
-              <span class="leave-note">Did not check in</span>
+              <span class="muted">—</span>
             {:else if record.workItems.length > 1}
               <ul class="report-work-list">{#each record.workItems as item, idx (idx)}<li>{item}</li>{/each}</ul>
             {:else}
-              <p class="full-work-notes">{record.workItems[0] || record.notes || 'No work notes recorded.'}</p>
+              <p class="full-work-notes">{record.workItems[0] || record.notes || '—'}</p>
+            {/if}
+          {:else if column.key === 'petrol'}
+            {#if record.schoolDuty && record.petrolExpensePaise > 0}
+              <strong class="money-cell">{formatPaise(record.petrolExpensePaise)}</strong>
+            {:else}
+              <span class="muted">—</span>
             {/if}
           {:else if column.key === 'wage'}
             {#if !record.present}
               <span class="muted">—</span>
             {:else if record.wagePaise > 0}
               <strong class="money-cell">{formatPaise(record.wagePaise)}</strong>
-              <span class={['status-text', record.wageStatus]}>{statusLabel(record.wageStatus)}{#if record.wageDuePaise > 0} · Due {formatPaise(record.wageDuePaise)}{/if}</span>
             {:else if summary.wageType === 'monthly'}
               <span class="muted">Monthly</span>
             {:else}
               <span class="muted">—</span>
             {/if}
-          {:else if column.key === 'petrol'}
-            {#if record.schoolDuty && record.petrolExpensePaise > 0}
-              <strong class="money-cell">{formatPaise(record.petrolExpensePaise)}</strong>
-              <span class={['status-text', record.petrolStatus]}>{statusLabel(record.petrolStatus)}{#if record.petrolDuePaise > 0} · Due {formatPaise(record.petrolDuePaise)}{/if}</span>
+          {:else if column.key === 'runningDue'}
+            {#if record.runningTotalDuePaise > 0 || record.present}
+              <strong class="money-cell" class:due-text={record.runningTotalDuePaise > 0}>{formatPaise(record.runningTotalDuePaise)}</strong>
             {:else}
               <span class="muted">—</span>
             {/if}
-          {:else if column.key === 'runningDue'}
-            <strong class="money-cell" class:due-text={record.runningTotalDuePaise > 0}>{formatPaise(record.runningTotalDuePaise)}</strong>
-            {#if record.runningWageDuePaise > 0 && record.runningPetrolDuePaise > 0 && includePetrolInWage}
-              <span class="due-breakdown">W {formatPaise(record.runningWageDuePaise)} + P {formatPaise(record.runningPetrolDuePaise)}</span>
-            {:else if !record.present && record.runningTotalDuePaise > 0}
-              <span class="due-breakdown">Carried forward</span>
+          {:else if column.key === 'bal'}
+            {#if !record.present}
+              <span class="muted">—</span>
+            {:else if record.wagePaise === 0 && record.petrolExpensePaise === 0}
+              <span class="muted">—</span>
+            {:else if record.wageDuePaise === 0 && record.petrolDuePaise === 0}
+              <span class="bal-tick" aria-label="Paid">✓</span>
+            {:else}
+              <span class="status-text unpaid">{statusLabel(record.wageStatus)}</span>
             {/if}
           {:else}
             {#if record.present}
@@ -251,7 +256,6 @@
   .profile-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--forest); font-size: var(--phone-label, 12px); text-decoration: underline; }
   .employee-report-controls { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 16px; padding: 20px 24px; border-bottom: 1px solid var(--border); }
   .include-petrol-row { grid-column: 1 / -1; }
-  .filter-hint { grid-column: 1 / -1; font-size: var(--phone-caption, 11px); color: var(--muted); }
   .employee-report-header { padding: 22px 24px 18px; }
   .employee-print-brand, .employee-print-label, .employee-print-generated, .employee-print-log-heading, .employee-print-system-note { display: none; }
   .employee-identity h3 { font-size: 17px; overflow-wrap: anywhere; }
@@ -266,14 +270,13 @@
   .work-date { font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 500; }
   .task-text { display: block; font-weight: 500; }
   .duty-badge { margin-top: 4px; }
-  .leave-note { color: var(--danger); font-size: var(--phone-caption, 11px); font-style: italic; }
+  .leave-label { color: var(--danger); font-weight: 500; }
+  .bal-tick { display: inline-block; color: var(--success); font-weight: 700; font-size: 16px; line-height: 1; }
   .report-work-list { margin: 0; padding-left: 16px; display: grid; gap: 3px; font-size: var(--phone-caption, 12px); }
   .money-cell { display: block; font-variant-numeric: tabular-nums; font-weight: 500; }
   .due-text { color: var(--warning); }
   .status-text { display: block; font-size: 10px; margin-top: 3px; color: var(--muted); }
-  .status-text.paid { color: var(--success); }
-  .status-text.partial, .status-text.unpaid { color: var(--warning); }
-  .due-breakdown { display: block; font-size: 10px; color: var(--muted); margin-top: 2px; }
+  .status-text.unpaid { color: var(--warning); }
   .full-work-notes { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.65; }
   .employee-report-footer { display: none; flex-wrap: wrap; justify-content: space-between; gap: 10px; border-top: 1px solid var(--border); padding: 16px 24px; font-size: var(--phone-caption, 10px); color: var(--muted); }
   .add-employee-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--forest); text-decoration: underline; margin: 0 24px 20px; font-size: var(--phone-label, 12px); }

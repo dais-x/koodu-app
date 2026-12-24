@@ -13,7 +13,15 @@
   import { personLabel } from '$lib/utils/people.js';
   let { vehicleId = $bindable('all'), ondetails = () => {} } = $props();
   const demo = getFarmDemo();
-  const columns = [{ key: 'date', label: 'Date' }, { key: 'trip', label: 'Trip / destination' }, { key: 'assignment', label: 'Vehicle & crew' }, { key: 'expenses', label: 'Trip expenses', align: 'right' }, { key: 'salary', label: 'Agreed driver pay', align: 'right' }];
+  const columns = [
+    { key: 'date', label: 'Date' },
+    { key: 'destination', label: 'Location' },
+    { key: 'vehicle', label: 'Vehicle' },
+    { key: 'driver', label: 'Driver' },
+    { key: 'crew', label: 'Crew' },
+    { key: 'expenses', label: 'Expenses', align: 'right' },
+    { key: 'salary', label: 'Driver pay', align: 'right' }
+  ];
   let from = $state(''); let to = $state(''); let query = $state(''); let driverId = $state('all'); let location = $state('all'); let reportOpen = $state(false);
   let vehicles = $derived([{ value: 'all', label: 'All vehicles' }, ...demo.masters.vehicles.map(vehicle => ({ value: vehicle.id, label: vehicle.registration }))]);
   let drivers = $derived([{ value: 'all', label: 'All drivers' }, ...demo.employees.filter(person => demo.trips.some(trip => trip.driverId === person.id)).map(person => ({ value: person.id, label: personLabel(person) }))]);
@@ -68,13 +76,15 @@
     </div>
   {/if}
   {#if rangeError}<p class="fleet-error range-error" role="alert">{rangeError}</p>{/if}
-  <ResponsiveTable {rows} {columns} caption="Vehicle trip history" emptyTitle={rangeError ? 'Adjust the date range' : 'No trips found'} emptyDescription={rangeError || 'Try a different search, reset the filters, or log a trip.'}>
+  <ResponsiveTable alwaysTable {rows} {columns} caption="Vehicle trip history" emptyTitle={rangeError ? 'Adjust the date range' : 'No trips found'} emptyDescription={rangeError || 'Try a different search, reset the filters, or log a trip.'}>
     {#snippet cellContent(trip, column)}
       {#if column.key === 'date'}{formatDate(trip.date)}
-      {:else if column.key === 'trip'}<button class="fleet-link" onclick={() => ondetails(trip.id)} aria-label={`View ${trip.code} to ${trip.destination}`}><span>{trip.code}</span><strong>{trip.destination}</strong></button>
-      {:else if column.key === 'assignment'}<span>{trip.vehicle?.registration ?? 'Unknown vehicle'}</span><span class="fleet-secondary">{trip.driver ? personLabel(trip.driver) : 'Unknown driver'} · Driver</span>{#if trip.coDriver}<span class="fleet-secondary">Co-driver: {personLabel(trip.coDriver)}</span>{/if}{#if trip.loader}<span class="fleet-secondary">Loader: {personLabel(trip.loader)}</span>{/if}
+      {:else if column.key === 'destination'}<button type="button" class="fleet-link" onclick={() => ondetails(trip.id)} aria-label={`View ${trip.code} to ${trip.destination}`}><strong>{trip.destination}</strong><span>{trip.code}</span></button>
+      {:else if column.key === 'vehicle'}<span>{trip.vehicle?.registration ?? '—'}</span>
+      {:else if column.key === 'driver'}<span>{trip.driver ? personLabel(trip.driver) : '—'}</span>
+      {:else if column.key === 'crew'}{@const crewList = [trip.coDriver ? personLabel(trip.coDriver) : '', trip.loader ? personLabel(trip.loader) : ''].filter(Boolean)}<span>{crewList.length ? crewList.join(', ') : '—'}</span>
       {:else if column.key === 'expenses'}<strong class="fleet-money">{formatPaise(trip.expensePaise)}</strong>
-      {:else if trip.salaryPaise === null}<Badge tone="warning">Pay not set</Badge>{:else}<strong class="fleet-money">{formatPaise(trip.salaryPaise)}</strong>{/if}
+      {:else if trip.salaryPaise === null}<Badge tone="warning">Not set</Badge>{:else}<strong class="fleet-money">{formatPaise(trip.salaryPaise)}</strong>{/if}
     {/snippet}
   </ResponsiveTable>
   <div class="fleet-footer"><span role="status">Showing {rows.length} of {demo.trips.length} trips</span>{#if from || to || query || vehicleId !== 'all' || driverId !== 'all' || location !== 'all'}<button onclick={reset}>Reset filters</button>{:else}<span>Expenses exclude driver salary.</span>{/if}</div>

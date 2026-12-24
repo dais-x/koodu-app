@@ -10,7 +10,6 @@
   import Loading from '$lib/components/ui/Loading.svelte';
   import Toast from '$lib/components/ui/Toast.svelte';
   import TripHistory from '$lib/components/modules/fleet/TripHistory.svelte';
-  import VehicleRegister from '$lib/components/modules/fleet/VehicleRegister.svelte';
   import DriverPayPanel from '$lib/components/modules/fleet/DriverPayPanel.svelte';
   import TripEditor from '$lib/components/modules/fleet/TripEditor.svelte';
   import TripDetails from '$lib/components/modules/fleet/TripDetails.svelte';
@@ -21,7 +20,7 @@
   import { driverPaySummary } from '$lib/utils/fleet.js';
   import { formatPaise } from '$lib/utils/format.js';
   const demo = getFarmDemo();
-  const views = [{ value: 'trips', label: 'Trip history' }, { value: 'vehicles', label: 'Vehicles' }, { value: 'pay', label: 'Driver pay' }];
+  const views = [{ value: 'trips', label: 'Trips' }, { value: 'pay', label: 'Driver pay' }];
   let view = $state('trips');
   let ready = $state(false);
   let vehicleFilter = $state('all');
@@ -46,19 +45,17 @@
   function viewDriver(id) { payDetails.show(id); }
   function payDriver(id) { salaryEditor.show(id); }
   function editPayment(driverId, paymentId) { salaryEditor.show(driverId, paymentId); }
-  function vehicleTrips(id) { vehicleFilter = id; view = 'trips'; }
   function viewPerson(id) { if (id) void goto(resolve(`/admin?section=employees&person=${encodeURIComponent(id)}`)); }
 </script>
 
-<svelte:head><title>Vehicle & fleet · Koodu</title><meta name="description" content="Log vehicle trips, driver assignments, trip expenses and manually agreed driver pay in Koodu." /></svelte:head>
+<svelte:head><title>Trips · Koodu</title><meta name="description" content="Log trips, expenses and driver pay in Koodu." /></svelte:head>
 
-<div class="fleet-heading"><div><h1>Vehicle & fleet</h1><p>Track trips, their expenses and the driver pay still owed.</p></div><Button mobileAction="Log trip" onclick={() => tripEditor.show()} disabled={!ready}><Icon name="Plus" size={16} />Log trip</Button></div>
-{#if !ready}<div class="panel loading-panel"><Loading label="Loading fleet…" /></div>
+<div class="fleet-heading"><div><h1>Trips</h1><p>Trips, crew, expenses, and driver pay.</p></div><Button mobileAction="Log trip" onclick={() => tripEditor.show()} disabled={!ready}><Icon name="Plus" size={16} />Log trip</Button></div>
+{#if !ready}<div class="panel loading-panel"><Loading label="Loading trips…" /></div>
 {:else}
-  <div class="fleet-overview" aria-label="Fleet overview for all logged work"><div><span>Registered vehicles</span><strong>{demo.masters.vehicles.length}</strong></div><div><span>Logged trips</span><strong>{demo.trips.length}</strong></div><div><span>Trip expenses</span><strong>{formatPaise(expenseTotal)}</strong></div><div><span>Known salary payable</span><strong>{formatPaise(payable)}</strong>{#if unset}<small>{unset} {unset === 1 ? 'trip’s pay is' : 'trips’ pay is'} not set</small>{/if}</div></div>
-  <p class="overview-note">Overview includes all trips. Trip-list filters apply below. Trip expenses exclude salary payments.</p>
-  <div class="fleet-views"><SegmentedControl bind:value={view} options={views} label="Fleet view" /></div>
-  {#if view === 'trips'}<TripHistory bind:vehicleId={vehicleFilter} ondetails={viewTrip} />{:else if view === 'vehicles'}<VehicleRegister ontrips={vehicleTrips} />{:else}<DriverPayPanel ondetails={viewDriver} onpay={payDriver} />{/if}
+  <div class="fleet-overview" aria-label="Trips summary"><div><span>Vehicles</span><strong>{demo.masters.vehicles.length}</strong></div><div><span>Trips</span><strong>{demo.trips.length}</strong></div><div><span>Trip expenses</span><strong>{formatPaise(expenseTotal)}</strong></div><div><span>Driver pay due</span><strong>{formatPaise(payable)}</strong>{#if unset}<small>{unset} not set</small>{/if}</div></div>
+  <div class="fleet-views"><SegmentedControl bind:value={view} options={views} label="Trips view" /></div>
+  {#if view === 'trips'}<TripHistory bind:vehicleId={vehicleFilter} ondetails={viewTrip} />{:else}<DriverPayPanel ondetails={viewDriver} onpay={payDriver} />{/if}
 {/if}
 <TripEditor bind:this={tripEditor} onnotify={deferNotice} onsaved={id => tripDetails.show(id, true, savedNotice)} />
 <TripDetails bind:this={tripDetails} onedit={editTrip} onperson={viewPerson} onnotify={notify} />
@@ -69,13 +66,12 @@
 <style>
   .fleet-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 18px; margin-bottom: 24px; }
   .fleet-heading p { color: var(--muted); font-size: var(--phone-body, 13px); margin-top: 8px; }
-  .fleet-overview { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--border); border-radius: 9px; background: var(--surface); }
+  .fleet-overview { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--border); border-radius: 9px; background: var(--surface); margin-bottom: 22px; }
   .fleet-overview > div { padding: 18px; min-width: 0; border-right: 1px solid var(--border); }
   .fleet-overview > div:last-child { border-right: 0; }
   .fleet-overview span { display: block; font-size: var(--phone-caption, 11px); color: var(--muted); margin-bottom: 7px; }
   .fleet-overview strong { display: block; font-size: clamp(17px, 1.6vw, 22px); font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; letter-spacing: -.4px; }
   .fleet-overview small { display: block; color: var(--warning); font-size: var(--phone-caption, 10px); margin-top: 5px; }
-  .overview-note { font-size: var(--phone-caption, 10px); color: var(--muted); margin: 10px 0 24px; }
   .fleet-views { margin-bottom: 22px; }
   .loading-panel { padding: 0 24px; }
   @media (max-width: 600px) {

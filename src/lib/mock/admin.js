@@ -2,8 +2,8 @@
 export const masterSections = [
   { id: 'tasks', label: 'Task types', singular: 'task type', icon: 'Sprout', description: 'Keep daily task selection short and familiar.', placeholder: 'e.g. Farming', help: 'These options are used for daily employee check-in.' },
   { id: 'payments', label: 'Payment modes', singular: 'payment mode', icon: 'Wallet', description: 'The ways your business receives and makes payments.', placeholder: 'e.g. Cash', help: 'Use simple names that are easy to recognise during data entry.' },
-  { id: 'employees', label: 'People & employees', singular: 'person', icon: 'UsersRound', description: 'People, tag prefixes (E = daily, EH = monthly, F = finance) and wage details.' },
-  { id: 'finance', label: 'Finance people', singular: 'finance person', icon: 'Wallet', description: 'Finance contacts prefixed with F. shown in advance and payment dropdowns.' },
+  { id: 'employees', label: 'People', singular: 'person', icon: 'UsersRound', description: 'Workers (E = daily, EH = monthly / Hindi) and profiles.' },
+  { id: 'finance', label: 'Shops & Finance', singular: 'shop / finance', icon: 'Wallet', description: 'Shops, vendors and finance contacts (F.) in one list.' },
   { id: 'aadhar', label: 'EH Aadhar details', singular: 'Aadhar record', icon: 'Fingerprint', description: 'Safely record Aadhar IDs for monthly-wage (EH) employees.' },
   { id: 'fleet', label: 'Vehicles', singular: 'vehicle', icon: 'Truck', description: 'Your vehicle register. Drivers are assigned per trip, not bound to a vehicle.' },
   { id: 'expenses', label: 'Expense categories', singular: 'expense category', icon: 'ReceiptText', description: 'A clear, consistent home for operational spending.', placeholder: 'e.g. Fuel', help: 'Categories organise operational and trip expenses.' }

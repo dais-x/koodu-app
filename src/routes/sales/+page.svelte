@@ -52,15 +52,14 @@
   function reset() { from = ''; to = ''; query = ''; status = 'all'; }
 </script>
 
-<svelte:head><title>Sales management · Koodu</title><meta name="description" content="Record weight-based pig sales, customer collections and outstanding dues in Koodu." /></svelte:head>
+<svelte:head><title>Sales · Koodu</title><meta name="description" content="Record pig sales, money received and dues in Koodu." /></svelte:head>
 
-<div class="sales-heading"><div><h1>Sales management</h1><p>Record a sale, collect payments and keep balances clear.</p></div><Button mobileAction="New sale" onclick={() => editor.show()} disabled={!ready || demo.canWrite === false}><Icon name="Plus" size={16} />New sale</Button></div>
+<div class="sales-heading"><div><h1>Sales</h1><p>Pig sales, money received, and dues.</p></div><Button mobileAction="New sale" onclick={() => editor.show()} disabled={!ready || demo.canWrite === false}><Icon name="Plus" size={16} />New sale</Button></div>
 
 {#if !ready}<div class="panel loading-panel"><Loading label="Loading sales…" /></div>
 {:else}
-  <div class="sales-summary" aria-label="Summary for displayed sales"><div><span>Total sales</span><strong>{formatPaise(summary.totalPaise)}</strong></div><div><span>Amount received</span><strong>{formatPaise(summary.receivedPaise)}</strong></div><div><span>Outstanding dues</span><strong class="sales-due">{formatPaise(summary.duePaise)}</strong></div><div><span>Pending settlements</span><strong>{summary.unsettled}</strong></div></div>
-  <p class="summary-note">Summary for shown sales. Received includes all collections against these sales.</p>
-  <section class="panel" aria-labelledby="sales-history-heading"><div class="panel-heading"><div><h2 id="sales-history-heading">Sales history</h2><p>Select a sale to see details and its collection history.</p></div><Button variant="outline" onclick={() => reportOpen = true}><Icon name="Printer" size={16} />Print report</Button></div>
+  <div class="sales-summary" aria-label="Summary for displayed sales"><div><span>Total sales</span><strong>{formatPaise(summary.totalPaise)}</strong></div><div><span>Received</span><strong>{formatPaise(summary.receivedPaise)}</strong></div><div><span>Due</span><strong class="sales-due">{formatPaise(summary.duePaise)}</strong></div><div><span>Unpaid bills</span><strong>{summary.unsettled}</strong></div></div>
+  <section class="panel" aria-labelledby="sales-history-heading"><div class="panel-heading"><div><h2 id="sales-history-heading">Sales list</h2></div><Button variant="outline" onclick={() => reportOpen = true}><Icon name="Printer" size={16} />Print</Button></div>
     <div class="sales-filters"><Input label="From sale date" type="date" bind:value={from} lang="en-GB" /><Input label="To sale date" type="date" bind:value={to} lang="en-GB" /><Input label="Search sales" type="search" bind:value={query} placeholder="Customer, sale number or notes…" /><Select label="Payment status" bind:value={status} options={statuses} /></div>
     {#if rangeError}<p class="range-error" role="alert">{rangeError}</p>{/if}
     <SalesList {rows} {rangeError} ondetails={showDetails} oncollect={collect} />
@@ -110,12 +109,11 @@
 <style>
   .sales-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px; margin-bottom: 24px; }
   .sales-heading p { color: var(--muted); font-size: var(--phone-body, 13px); margin-top: 8px; }
-  .sales-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--border); border-radius: 9px; background: var(--surface); }
+  .sales-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--border); border-radius: 9px; background: var(--surface); margin-bottom: 22px; }
   .sales-summary > div { min-width: 0; padding: 18px; border-right: 1px solid var(--border); }
   .sales-summary > div:last-child { border-right: 0; }
   .sales-summary span { display: block; font-size: var(--phone-caption, 11px); color: var(--muted); margin-bottom: 7px; }
   .sales-summary strong { display: block; font-size: clamp(17px, 1.6vw, 22px); font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.4px; overflow-wrap: anywhere; }
-  .summary-note { font-size: var(--phone-caption, 10px); color: var(--muted); margin: 10px 0 24px; }
   .sales-filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr); gap: 12px; padding: 20px 24px; }
   .range-error { margin: 0 24px 16px; color: var(--danger); font-size: var(--phone-label, 12px); }
   .loading-panel { padding: 0 24px; }

@@ -12,7 +12,7 @@
   let { onnotify = () => {} } = $props();
   const farm = getFarmDemo();
   const uid = $props.id();
-  const directions = [{ value: 'in', label: 'Credit · money in' }, { value: 'out', label: 'Debit · money out' }];
+  const directions = [{ value: 'in', label: 'Money in' }, { value: 'out', label: 'Money out (Spent)' }];
   let open = $state(false); let id = $state('');
   let date = $state(''); let direction = $state('out'); let amount = $state(undefined);
   let partyId = $state(''); let paymentModeId = $state(''); let categoryId = $state('');
@@ -39,19 +39,18 @@
   }
 </script>
 
-<Modal busy={Boolean(farm.saving)} bind:open title={id ? 'Edit transaction' : 'Record transaction'} description="Record a standalone credit or debit with the person and reason.">
+<Modal busy={Boolean(farm.saving)} bind:open title={id ? 'Edit entry' : 'Add entry'} description="Log money received or spent.">
   <form id={`${uid}-form`} class="report-form" onsubmit={save} novalidate>
-    <Select label="Credit or debit" bind:value={direction} options={directions} required error={errors.direction} />
+    <Select label="Money in or out" bind:value={direction} options={directions} required error={errors.direction} />
     <Input label="Amount (₹)" type="number" inputmode="decimal" min="0.01" step="0.01" bind:value={amount} required error={errors.amount} />
     <Input label="Date" type="date" lang="en-GB" bind:value={date} required error={errors.date} />
-    <Select label="Person" bind:value={partyId} options={people} placeholder="Choose a person" required error={errors.partyId} />
-    {#if !people.length}<p class="report-hint">No active people. <a href={resolve('/admin?section=employees')}>Add a person in Admin.</a></p>{/if}
-    <Select label="Payment mode" bind:value={paymentModeId} options={modes} placeholder="Choose a payment mode" required error={errors.paymentModeId} />
-    {#if !modes.length}<p class="report-hint">No active payment mode. <a href={resolve('/admin?section=payments')}>Configure one in Admin.</a></p>{/if}
+    <Select label="Person / Shop" bind:value={partyId} options={people} placeholder="Choose a person or shop" required error={errors.partyId} />
+    {#if !people.length}<p class="report-hint">No active people. <a href={resolve('/admin?section=employees')}>Add one in Setup.</a></p>{/if}
+    <Select label="Payment mode" bind:value={paymentModeId} options={modes} placeholder="Choose Cash or GPay" required error={errors.paymentModeId} />
+    {#if !modes.length}<p class="report-hint">No active payment mode. <a href={resolve('/admin?section=payments')}>Configure one in Setup.</a></p>{/if}
     <Select label="Category (optional)" bind:value={categoryId} options={categories} error={errors.categoryId} />
-    <Textarea label="Transaction text" bind:value={notes} maxlength={250} required placeholder="e.g. Feed money given for the week" error={errors.notes} />
+    <Textarea label="What for" bind:value={notes} maxlength={250} required placeholder="e.g. Feed money, diesel, medicine, tea…" error={errors.notes} />
     {#if errors.record}<p class="report-error" role="alert" tabindex="-1">{errors.record}</p>{/if}
-    <p class="report-hint">Credits add to the running cash balance; debits reduce it. This does not create a sale, purchase, trip or advance.</p>
   </form>
-  {#snippet footer()}<Button disabled={Boolean(farm.saving)} variant="outline" onclick={() => open = false}>Cancel</Button><Button type="submit" form={`${uid}-form`} loading={Boolean(farm.saving)} disabled={farm.canWrite === false || !people.length || !modes.length}>{id ? 'Save changes' : 'Save transaction'}</Button>{/snippet}
+  {#snippet footer()}<Button disabled={Boolean(farm.saving)} variant="outline" onclick={() => open = false}>Cancel</Button><Button type="submit" form={`${uid}-form`} loading={Boolean(farm.saving)} disabled={farm.canWrite === false || !people.length || !modes.length}>{id ? 'Save changes' : 'Save entry'}</Button>{/snippet}
 </Modal>

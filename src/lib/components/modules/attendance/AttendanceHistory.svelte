@@ -14,7 +14,15 @@
   import { localDateKey, shiftDate, isDateKey, filterAttendanceHistory, historyRangeError, dayPaymentStatus } from '$lib/utils/attendance.js';
   let { ondetails = () => {}, onedit = () => {}, onopenperson = () => {} } = $props();
   const demo = getFarmDemo();
-  const columns = [{ key: 'date', label: 'Date' }, { key: 'employee', label: 'Employee' }, { key: 'task', label: 'Primary task' }, { key: 'notes', label: 'Work accomplished' }, { key: 'wage', label: 'Wage / petrol', align: 'right' }, { key: 'actions', label: 'Actions' }];
+  const columns = [
+    { key: 'date', label: 'Date' },
+    { key: 'employee', label: 'Worker' },
+    { key: 'task', label: 'Task' },
+    { key: 'notes', label: 'Work' },
+    { key: 'wage', label: 'Wage', align: 'right' },
+    { key: 'petrol', label: 'Petrol', align: 'right' },
+    { key: 'actions', label: 'Actions' }
+  ];
   const views = [{ value: 'list', label: 'List view' }, { value: 'calendar', label: 'Calendar view' }];
   let view = $state('list');
   let selectedDate = $state('');
@@ -54,26 +62,29 @@
   {#if view === 'calendar'}<AttendanceCalendar bind:selectedDate records={demo.attendance} /><div class="selected-day" aria-live="polite"><h3>{isDateKey(selectedDate) ? `Present on ${formatDate(selectedDate)}` : 'Select a calendar date'}</h3><p>{present} {present === 1 ? 'employee' : 'employees'} present{#if query || taskId !== 'all'} · Filters apply to the records below{/if}</p></div>{/if}
   <div class={['attendance-toolbar', 'history-toolbar', { 'calendar-filters': view === 'calendar' }]}>{#if view === 'list'}<Input label="From date" type="date" bind:value={from} lang="en-GB" /><Input label="To date" type="date" bind:value={to} lang="en-GB" />{/if}<Input label="Search records" type="search" bind:value={query} placeholder="Employee, task or notes…" /><Select label="Primary task" bind:value={taskId} options={taskOptions} /><Button variant="ghost" onclick={reset}>Reset filters</Button></div>
   {#if rangeError}<p class="attendance-range-error" role="alert">{rangeError}</p>{/if}
-  <ResponsiveTable {rows} columns={view === 'calendar' ? columns.filter(column => column.key !== 'date') : columns} caption={view === 'calendar' ? `Employees present on ${formatDate(selectedDate)}` : 'Employee attendance history'} emptyTitle={rangeError ? 'Adjust the date range' : 'No attendance records found'} emptyDescription={rangeError ? 'Use a start date on or before the end date.' : view === 'calendar' ? (query || taskId !== 'all' ? 'No records match these filters for the selected date. Try another search or reset the filters.' : 'No check-ins are recorded for this date. Select another day on the calendar.') : 'Try a wider date range, another search, or reset the filters.'}>
+  <ResponsiveTable alwaysTable {rows} columns={view === 'calendar' ? columns.filter(column => column.key !== 'date') : columns} caption={view === 'calendar' ? `Employees present on ${formatDate(selectedDate)}` : 'Employee attendance history'} emptyTitle={rangeError ? 'Adjust the date range' : 'No attendance records found'} emptyDescription={rangeError ? 'Use a start date on or before the end date.' : view === 'calendar' ? (query || taskId !== 'all' ? 'No records match these filters for the selected date. Try another search or reset the filters.' : 'No check-ins are recorded for this date. Select another day on the calendar.') : 'Try a wider date range, another search, or reset the filters.'}>
     {#snippet cellContent(record, column)}
-      {#if column.key === 'employee'}<button type="button" class="name-link" onclick={() => onopenperson(record.employeeId)}><span class="attendance-record-name">{record.employeeName}</span></button><span class="attendance-code">{record.employeeCode}</span>
+      {#if column.key === 'employee'}<button type="button" class="name-link" onclick={() => onopenperson(record.employeeId)}><span class="attendance-record-name">{record.employeeName}</span></button>
       {:else if column.key === 'date'}{formatDate(record.date)}
-      {:else if column.key === 'task'}<span class="attendance-task">{record.taskName}</span>{#if record.schoolDuty}<div class="duty-badge"><Badge tone="pink">School duty</Badge></div>{/if}
+      {:else if column.key === 'task'}<span class="attendance-task">{record.taskName}</span>{#if record.schoolDuty}<div class="duty-badge"><Badge tone="pink">School</Badge></div>{/if}
       {:else if column.key === 'notes'}
         {#if record.workItems?.length > 1}
           <ul class="mini-work-list">{#each record.workItems as item, idx (idx)}<li>{item}</li>{/each}</ul>
         {:else}
-          <span class="attendance-notes">{record.workItems?.[0] || record.notes || 'No notes added yet'}</span>
+          <span class="attendance-notes">{record.workItems?.[0] || record.notes || '—'}</span>
         {/if}
       {:else if column.key === 'wage'}
         {#if (record.wagePaise ?? 0) > 0}
           {@const ws = dayPaymentStatus(record.wagePaise, record.wagePaidPaise ?? 0)}
           <span class="wage-amount">{formatPaise(record.wagePaise)}</span>
-          <span class="attendance-code">{ws === 'paid' ? 'Paid' : ws === 'partial' ? 'Partial' : 'Unpaid'}</span>
+          <span class="attendance-code">{ws === 'paid' ? '✓ Paid' : ws === 'partial' ? 'Partial' : 'Due'}</span>
         {:else}<span class="muted">—</span>{/if}
+      {:else if column.key === 'petrol'}
         {#if record.schoolDuty && (record.petrolExpensePaise ?? 0) > 0}
-          <span class="petrol-note">Petrol {formatPaise(record.petrolExpensePaise)}</span>
-        {/if}
+          {@const ps = dayPaymentStatus(record.petrolExpensePaise, record.petrolPaidPaise ?? 0)}
+          <span class="wage-amount">{formatPaise(record.petrolExpensePaise)}</span>
+          <span class="petrol-note">{ps === 'paid' ? '✓ Paid' : ps === 'partial' ? 'Partial' : 'Due'}</span>
+        {:else}<span class="muted">—</span>{/if}
       {:else}<div class="attendance-row-actions"><Button variant="outline" onclick={() => ondetails(record.id)} aria-label={`View ${record.employeeName} on ${formatDate(record.date)}`}>View</Button><Button variant="ghost" onclick={() => onedit(record.id)} aria-label={`Edit ${record.employeeName} on ${formatDate(record.date)}`}>Edit</Button></div>{/if}
     {/snippet}
   </ResponsiveTable>

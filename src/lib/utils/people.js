@@ -1,9 +1,9 @@
 import { toHundredths } from './sales.js';
 
 export const personTagPresets = [
-  { value: 'E', label: 'E · Daily-wage employee' },
-  { value: 'EH', label: 'EH · Monthly-wage employee' },
-  { value: 'F', label: 'F · Finance contact' }
+  { value: 'E', label: 'E · Daily worker' },
+  { value: 'EH', label: 'EH · Monthly / Hindi worker' },
+  { value: 'F', label: 'F · Shop / Finance' }
 ];
 
 export function personTagOptions(currentTag = '') {
