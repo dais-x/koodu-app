@@ -18,6 +18,9 @@
   const columns = [{ key: 'person', label: 'Finance contact' }, { key: 'status', label: 'Status' }, { key: 'actions', label: 'Actions' }];
   let query = $state('');
   let open = $state(false);
+  let deleteOpen = $state(false);
+  let deleteTarget = $state(null);
+  let deleteError = $state('');
   let reportOpen = $state(false);
   let id = $state('');
   let name = $state('');
@@ -66,6 +69,23 @@
     if (!result.ok) { onnotify(result.errors?.record || 'Unable to update this finance contact.', 'error'); return; }
     onnotify(`${personLabel(result.record)} ${result.record.active ? 'activated' : 'deactivated'}.`);
   }
+  function requestDelete(person) {
+    deleteError = '';
+    deleteTarget = person;
+    deleteOpen = true;
+  }
+
+  async function confirmDelete() {
+    if (!deleteTarget) return;
+    const result = await demo.removeEmployee(deleteTarget.id);
+    if (result?.ok === false) {
+      deleteError = result.error || result.errors?.record || 'Unable to delete this finance contact.';
+      return;
+    }
+    onnotify(`${personLabel(deleteTarget)} deleted.`);
+    deleteOpen = false;
+    deleteTarget = null;
+  }
 </script>
 
 <section class="panel" aria-labelledby={`${uid}-heading`}>
@@ -85,7 +105,7 @@
           <span class="admin-record-description">{person.code}{#if person.details} · {person.details}{/if}</span>
         </button>
       {:else if column.key === 'status'}<StatusBadge active={person.active} />
-      {:else}<div class="admin-row-actions"><button disabled={demo.canManage === false || Boolean(demo.saving)} onclick={() => edit(person)} aria-label={`Edit ${personLabel(person)}`}><Icon name="Pencil" size={13} />Edit</button><button disabled={demo.canManage === false || Boolean(demo.saving)} onclick={() => toggle(person)} aria-label={`${person.active ? 'Deactivate' : 'Activate'} ${personLabel(person)}`}><Icon name="Power" size={13} />{person.active ? 'Deactivate' : 'Activate'}</button></div>{/if}
+      {:else}<div class="admin-row-actions"><button disabled={demo.canManage === false || Boolean(demo.saving)} onclick={() => edit(person)} aria-label={`Edit ${personLabel(person)}`}><Icon name="Pencil" size={13} />Edit</button><button disabled={demo.canManage === false || Boolean(demo.saving)} onclick={() => toggle(person)} aria-label={`${person.active ? 'Deactivate' : 'Activate'} ${personLabel(person)}`}><Icon name="Power" size={13} />{person.active ? 'Deactivate' : 'Activate'}</button><button class="delete-action" disabled={demo.canManage === false || Boolean(demo.saving)} onclick={() => requestDelete(person)} aria-label={`Delete ${personLabel(person)}`}><Icon name="Trash2" size={13} />Delete</button></div>{/if}
     {/snippet}
   </ResponsiveTable>
   <div class="admin-table-footer"><span role="status">Showing {rows.length} of {financePeople.length} finance contacts</span>{#if query}<button onclick={() => query = ''}>Reset search</button>{/if}</div>
@@ -99,6 +119,12 @@
     {#if errors.record}<p class="request-error" role="alert">{errors.record}</p>{/if}
   </form>
   {#snippet footer()}<Button disabled={Boolean(demo.saving)} variant="outline" onclick={() => open = false}>Cancel</Button><Button loading={Boolean(demo.saving)} disabled={demo.canManage === false} type="submit" form={`${uid}-form`}><Icon name="Check" size={15} />{id ? 'Save changes' : 'Add finance person'}</Button>{/snippet}
+</Modal>
+
+<Modal busy={Boolean(demo.saving)} bind:open={deleteOpen} title={`Delete ${deleteTarget ? personLabel(deleteTarget) : 'finance contact'}?`} description="Only unused finance contacts can be permanently deleted.">
+  <p class="admin-confirm-copy">This permanently removes <strong>{deleteTarget ? personLabel(deleteTarget) : 'this contact'}</strong>. If they have any linked advances or transactions, deletion is blocked and you can deactivate them instead.</p>
+  {#if deleteError}<p class="request-error" role="alert">{deleteError}</p>{/if}
+  {#snippet footer()}<Button disabled={Boolean(demo.saving)} variant="outline" onclick={() => deleteOpen = false}>Cancel</Button><Button loading={Boolean(demo.saving)} disabled={demo.canManage === false} variant="danger" onclick={confirmDelete}>Delete</Button>{/snippet}
 </Modal>
 
 <TableReportModal
@@ -123,4 +149,5 @@
   .head-right { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
   .person-open { display: block; width: 100%; min-height: 44px; padding: 0; border: 0; background: transparent; text-align: left; color: inherit; }
   .person-open:hover .admin-record-name { color: var(--forest); text-decoration: underline; }
+  .delete-action { color: var(--danger); }
 </style>

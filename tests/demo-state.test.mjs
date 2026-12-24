@@ -780,3 +780,28 @@ test('finance contacts, Aadhar validation, employee transactions and trip locati
   assert.equal(expSummary.tollsPaise, 8000);
   assert.equal(expSummary.totalExpensePaise, 133000);
 });
+
+test('safe delete removes unused Farm setup records and blocks records linked to history', () => {
+  const demo = new FarmDemo();
+  demo.initializeAttendance('2026-11-27');
+  demo.initializeFleet('2026-11-27');
+  demo.initializeReport('2026-11-27');
+
+  // Used records are blocked.
+  assert.equal(demo.removeMaster('tasks', 'task-farming').ok, false);
+  assert.equal(demo.removeMaster('vehicles', 'vehicle-01').ok, false);
+  assert.equal(demo.removeMaster('payments', 'pay-cash').ok, false);
+  assert.equal(demo.removeEmployee('employee-01').ok, false);
+
+  // Unused records delete cleanly.
+  const unusedTask = demo.saveMaster('tasks', { name: 'Temp task', description: '' }).record;
+  assert.equal(demo.removeMaster('tasks', unusedTask.id).ok, true);
+  assert.equal(demo.masters.tasks.some(t => t.id === unusedTask.id), false);
+
+  const unusedVehicle = demo.saveMaster('vehicles', { registration: 'KL 99 ZZ 0001', name: 'Spare' }).record;
+  assert.equal(demo.removeMaster('vehicles', unusedVehicle.id).ok, true);
+
+  const unusedPerson = demo.saveEmployee({ name: 'Temp Person', tags: 'F' }).record;
+  assert.equal(demo.removeEmployee(unusedPerson.id).ok, true);
+  assert.equal(demo.employees.some(e => e.id === unusedPerson.id), false);
+});

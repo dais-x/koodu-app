@@ -138,12 +138,14 @@ export class CloudFarm {
     const { errors, values } = validateEmployee(draft, this.employees);
     return this.validated('saveEmployee', { ...(draft.id ? { id: draft.id } : {}), ...values }, errors);
   }
+  removeEmployee(id) { return this.command('removeEmployee', { id }); }
   saveCustomer(draft) { return this.validated('saveCustomer', { id: draft.id, name: draft.name, contact: draft.contact ?? '' }, validateCustomer(draft, { customers: this.customers })); }
   saveVendor(draft) { return this.validated('saveVendor', { id: draft.id, name: draft.name, contact: draft.contact ?? '' }, validateVendor(draft, { vendors: this.vendors })); }
   saveManualTransaction(draft) { return this.validated('saveManualTransaction', draft, validateManualTransaction(draft, this)); }
   removeManualTransaction(id) { return this.command('removeManualTransaction', { id }); }
   saveMaster(collection, draft) { return this.command('saveMaster', { ...draft, collection }); }
   toggleMaster(collection, id) { return this.command('toggleMaster', { collection, id }); }
+  removeMaster(collection, id) { return this.command('removeMaster', { collection, id }); }
   saveAttendance(draft) { return this.validated('saveAttendance', draft, validateAttendance(draft, { employees: this.employees, tasks: this.masters.tasks, records: this.attendance })); }
   saveSale(draft) { return this.validated('saveSale', draft, validateSale(draft, { sales: this.sales, payments: this.salePayments, customers: this.customers, paymentModes: this.masters.payments })); }
   recordSalePayment(draft) { return this.validated('recordSalePayment', draft, validateCollection(draft, { sales: this.sales, payments: this.salePayments, paymentModes: this.masters.payments })); }

@@ -22,6 +22,9 @@
   const columns = [{ key: 'employee', label: 'Person' }, { key: 'wage', label: 'Type & wage', align: 'right' }, { key: 'status', label: 'Status' }, { key: 'actions', label: 'Actions' }];
   let query = $state('');
   let open = $state(false);
+  let deleteOpen = $state(false);
+  let deleteTarget = $state(null);
+  let deleteError = $state('');
   let reportOpen = $state(false);
   let id = $state('');
   let name = $state('');
@@ -79,6 +82,22 @@
     if (!result.ok) { onnotify(result.errors?.record || 'Unable to update this person.', 'error'); return; }
     onnotify(`${personLabel(result.record)} ${result.record.active ? 'activated' : 'deactivated'}.`);
   }
+  function requestDelete(employee) {
+    deleteError = '';
+    deleteTarget = employee;
+    deleteOpen = true;
+  }
+  async function confirmDelete() {
+    if (!deleteTarget) return;
+    const result = await demo.removeEmployee(deleteTarget.id);
+    if (result?.ok === false) {
+      deleteError = result.error || result.errors?.record || 'Unable to delete this person.';
+      return;
+    }
+    onnotify(`${personLabel(deleteTarget)} deleted.`);
+    deleteOpen = false;
+    deleteTarget = null;
+  }
 </script>
 
 {#if personId}
@@ -95,7 +114,7 @@
         {#if column.key === 'employee'}<button type="button" class="person-open" onclick={() => onopenperson(employee.id)} aria-label={`Open profile for ${personLabel(employee)}`}><span class="admin-record-name">{personLabel(employee)}</span><span class="admin-record-description">{employee.code}{#if employee.details} · {employee.details}{/if}</span></button>
         {:else if column.key === 'wage'}<span class="admin-record-name">{employeeCategoryLabel(employee)}</span>{#if employee.defaultWagePaise}<span class="admin-record-description">{formatPaise(employee.defaultWagePaise)}{employeeWageType(employee) === 'monthly' ? ' / month' : ' / day'}</span>{/if}
         {:else if column.key === 'status'}<StatusBadge active={employee.active} />
-        {:else}<div class="admin-row-actions"><button disabled={demo.canManage === false || Boolean(demo.saving)} onclick={() => edit(employee)} aria-label={`Edit ${personLabel(employee)}, ${employee.code}`}><Icon name="Pencil" size={13} />Edit</button><button disabled={demo.canManage === false || Boolean(demo.saving)} onclick={() => toggle(employee)} aria-label={`${employee.active ? 'Deactivate' : 'Activate'} ${personLabel(employee)}`}><Icon name="Power" size={13} />{employee.active ? 'Deactivate' : 'Activate'}</button></div>{/if}
+        {:else}<div class="admin-row-actions"><button disabled={demo.canManage === false || Boolean(demo.saving)} onclick={() => edit(employee)} aria-label={`Edit ${personLabel(employee)}, ${employee.code}`}><Icon name="Pencil" size={13} />Edit</button><button disabled={demo.canManage === false || Boolean(demo.saving)} onclick={() => toggle(employee)} aria-label={`${employee.active ? 'Deactivate' : 'Activate'} ${personLabel(employee)}`}><Icon name="Power" size={13} />{employee.active ? 'Deactivate' : 'Activate'}</button><button class="delete-action" disabled={demo.canManage === false || Boolean(demo.saving)} onclick={() => requestDelete(employee)} aria-label={`Delete ${personLabel(employee)}`}><Icon name="Trash2" size={13} />Delete</button></div>{/if}
       {/snippet}
     </ResponsiveTable>
     <div class="admin-table-footer"><span role="status">Showing {rows.length} of {demo.employees.length} people</span>{#if query}<button onclick={() => query = ''}>Reset search</button>{:else}<a href={resolve('/attendance')}>Open employees</a>{/if}</div>
@@ -117,6 +136,12 @@
       {#if errors.record}<p class="employee-error" role="alert" tabindex="-1">{errors.record}</p>{/if}
     </form>
     {#snippet footer()}<Button disabled={Boolean(demo.saving)} variant="outline" onclick={() => open = false}>Cancel</Button><Button loading={Boolean(demo.saving)} disabled={demo.canManage === false} type="submit" form={`${uid}-form`}><Icon name="Check" size={15} />{id ? 'Save changes' : 'Add person'}</Button>{/snippet}
+  </Modal>
+
+  <Modal busy={Boolean(demo.saving)} bind:open={deleteOpen} title={`Delete ${deleteTarget ? personLabel(deleteTarget) : 'person'}?`} description="Only unused records can be permanently deleted.">
+    <p class="admin-confirm-copy">This permanently removes <strong>{deleteTarget ? personLabel(deleteTarget) : 'this person'}</strong>. If they have any attendance, trips, advances or transactions, deletion is blocked and you can deactivate them instead.</p>
+    {#if deleteError}<p class="request-error" role="alert">{deleteError}</p>{/if}
+    {#snippet footer()}<Button disabled={Boolean(demo.saving)} variant="outline" onclick={() => deleteOpen = false}>Cancel</Button><Button loading={Boolean(demo.saving)} disabled={demo.canManage === false} variant="danger" onclick={confirmDelete}>Delete</Button>{/snippet}
   </Modal>
 
   <TableReportModal
@@ -148,4 +173,5 @@
   .employee-error { color: var(--danger); font-size: var(--phone-label, 12px); }
   .person-open { display: block; width: 100%; min-height: 44px; padding: 0; border: 0; background: transparent; text-align: left; color: inherit; }
   .person-open:hover .admin-record-name { color: var(--forest); text-decoration: underline; }
+  .delete-action { color: var(--danger); }
 </style>

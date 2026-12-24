@@ -23,6 +23,9 @@
   let name = $state('');
   let errors = $state({});
   let confirmOpen = $state(false);
+  let deleteOpen = $state(false);
+  let deleteTarget = $state(null);
+  let deleteError = $state('');
   let pending = $state(null);
   let vehicles = $derived(demo.masters.vehicles);
   let filtered = $derived(vehicles.filter(vehicle => `${vehicle.registration} ${vehicle.name}`.toLowerCase().includes(query.toLowerCase().trim()) && (status === 'all' || vehicle.active === (status === 'active'))));
@@ -74,6 +77,23 @@
     confirmOpen = false;
     pending = null;
   }
+  function requestDelete(vehicle) {
+    deleteError = '';
+    deleteTarget = vehicle;
+    deleteOpen = true;
+  }
+
+  async function confirmDelete() {
+    if (!deleteTarget) return;
+    const result = await demo.removeMaster('vehicles', deleteTarget.id);
+    if (result?.ok === false) {
+      deleteError = result.error || result.errors?.record || 'Unable to delete this vehicle.';
+      return;
+    }
+    onnotify(`${deleteTarget.registration} deleted.`);
+    deleteOpen = false;
+    deleteTarget = null;
+  }
 </script>
 
 <section class="panel" aria-labelledby={`${uid}-heading`}>
@@ -87,7 +107,7 @@
       {#if column.key === 'registration'}<span class="admin-record-name">{vehicle.registration}</span><span class="admin-record-description">{vehicle.name || 'No vehicle label added'}</span>
       {:else if column.key === 'trips'}<span>{demo.trips.filter(t => t.vehicleId === vehicle.id).length} trips</span>
       {:else if column.key === 'status'}<StatusBadge active={vehicle.active} />
-      {:else}<div class="admin-row-actions"><button disabled={demo.canManage === false || Boolean(demo.saving)} onclick={() => startEdit(vehicle)} aria-label={`Edit ${vehicle.registration}`}><Icon name="Pencil" size={13} />Edit</button><button disabled={demo.canManage === false || Boolean(demo.saving)} onclick={() => requestToggle(vehicle)} aria-label={`${vehicle.active ? 'Deactivate' : 'Activate'} ${vehicle.registration}`}><Icon name="Power" size={13} />{vehicle.active ? 'Deactivate' : 'Activate'}</button></div>{/if}
+      {:else}<div class="admin-row-actions"><button disabled={demo.canManage === false || Boolean(demo.saving)} onclick={() => startEdit(vehicle)} aria-label={`Edit ${vehicle.registration}`}><Icon name="Pencil" size={13} />Edit</button><button disabled={demo.canManage === false || Boolean(demo.saving)} onclick={() => requestToggle(vehicle)} aria-label={`${vehicle.active ? 'Deactivate' : 'Activate'} ${vehicle.registration}`}><Icon name="Power" size={13} />{vehicle.active ? 'Deactivate' : 'Activate'}</button><button class="delete-action" disabled={demo.canManage === false || Boolean(demo.saving)} onclick={() => requestDelete(vehicle)} aria-label={`Delete ${vehicle.registration}`}><Icon name="Trash2" size={13} />Delete</button></div>{/if}
     {/snippet}
   </ResponsiveTable>
   <div class="admin-table-footer"><span role="status">Showing {filtered.length} of {vehicles.length} vehicles</span>{#if query || status !== 'all'}<button onclick={() => { query = ''; status = 'all'; }}>Reset filters</button>{:else}<span>Any active driver can be assigned when logging a trip.</span>{/if}</div>
@@ -102,6 +122,12 @@
   <p class="admin-confirm-copy">This changes the vehicle’s status to inactive. Its trip history is kept, and you can activate it again.</p>
   {#if errors.record}<p class="request-error" role="alert">{errors.record}</p>{/if}
   {#snippet footer()}<Button disabled={Boolean(demo.saving)} variant="outline" onclick={() => confirmOpen = false}>Keep active</Button><Button loading={Boolean(demo.saving)} disabled={demo.canManage === false} variant="danger" onclick={deactivate}>Deactivate vehicle</Button>{/snippet}
+</Modal>
+
+<Modal busy={Boolean(demo.saving)} bind:open={deleteOpen} title={`Delete ${deleteTarget?.registration ?? 'vehicle'}?`} description="Only unused vehicles can be permanently deleted.">
+  <p class="admin-confirm-copy">This permanently removes <strong>{deleteTarget?.registration}</strong>. If it has any logged trips, deletion is blocked and you can deactivate it instead.</p>
+  {#if deleteError}<p class="request-error" role="alert">{deleteError}</p>{/if}
+  {#snippet footer()}<Button disabled={Boolean(demo.saving)} variant="outline" onclick={() => deleteOpen = false}>Cancel</Button><Button loading={Boolean(demo.saving)} disabled={demo.canManage === false} variant="danger" onclick={confirmDelete}>Delete</Button>{/snippet}
 </Modal>
 
 <TableReportModal
@@ -124,4 +150,5 @@
 
 <style>
   .head-right { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .delete-action { color: var(--danger); }
 </style>

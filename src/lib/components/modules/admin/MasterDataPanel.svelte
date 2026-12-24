@@ -22,6 +22,9 @@
   let error = $state('');
   let pending = $state(null);
   let confirmOpen = $state(false);
+  let deleteOpen = $state(false);
+  let deleteTarget = $state(null);
+  let deleteError = $state('');
   let reportOpen = $state(false);
   let records = $derived(demo.masters[section.id]);
   let filtered = $derived(records.filter(record => `${record.name} ${record.description}`.toLowerCase().includes(query.toLowerCase().trim()) && (status === 'all' || record.active === (status === 'active'))));
@@ -70,6 +73,24 @@
     pending = null;
   }
 
+  function requestDelete(record) {
+    deleteError = '';
+    deleteTarget = record;
+    deleteOpen = true;
+  }
+
+  async function confirmDelete() {
+    if (!deleteTarget) return;
+    const result = await demo.removeMaster(section.id, deleteTarget.id);
+    if (result?.ok === false) {
+      deleteError = result.error || result.errors?.record || 'Unable to delete this record.';
+      return;
+    }
+    onnotify(`${deleteTarget.name} deleted.`);
+    deleteOpen = false;
+    deleteTarget = null;
+  }
+
   function resetFilters() { query = ''; status = 'all'; }
 </script>
 
@@ -80,7 +101,7 @@
     {#snippet cellContent(record, column)}
       {#if column.key === 'name'}<span class="admin-record-name">{record.name}</span><span class="admin-record-description">{record.description || 'No description added'}</span>
       {:else if column.key === 'status'}<StatusBadge active={record.active} />
-      {:else}<div class="admin-row-actions"><button disabled={demo.canManage === false || Boolean(demo.saving)} onclick={() => startEdit(record)} aria-label={`Edit ${record.name}`}><Icon name="Pencil" size={13} />Edit</button><button disabled={demo.canManage === false || Boolean(demo.saving)} onclick={() => requestToggle(record)} aria-label={`${record.active ? 'Deactivate' : 'Activate'} ${record.name}`}><Icon name="Power" size={13} />{record.active ? 'Deactivate' : 'Activate'}</button></div>{/if}
+      {:else}<div class="admin-row-actions"><button disabled={demo.canManage === false || Boolean(demo.saving)} onclick={() => startEdit(record)} aria-label={`Edit ${record.name}`}><Icon name="Pencil" size={13} />Edit</button><button disabled={demo.canManage === false || Boolean(demo.saving)} onclick={() => requestToggle(record)} aria-label={`${record.active ? 'Deactivate' : 'Activate'} ${record.name}`}><Icon name="Power" size={13} />{record.active ? 'Deactivate' : 'Activate'}</button><button class="delete-action" disabled={demo.canManage === false || Boolean(demo.saving)} onclick={() => requestDelete(record)} aria-label={`Delete ${record.name}`}><Icon name="Trash2" size={13} />Delete</button></div>{/if}
     {/snippet}
   </ResponsiveTable>
   <div class="admin-table-footer"><span role="status">Showing {filtered.length} of {records.length} {section.label.toLowerCase()}</span>{#if query || status !== 'all'}<button onclick={resetFilters}>Reset filters</button>{/if}</div>
@@ -95,6 +116,12 @@
   <p class="admin-confirm-copy"><strong>{pending?.name}</strong> will remain in this list as inactive. You can activate it again whenever needed.</p>
   {#if error}<p class="request-error" role="alert">{error}</p>{/if}
   {#snippet footer()}<Button disabled={Boolean(demo.saving)} variant="outline" onclick={() => confirmOpen = false}>Keep active</Button><Button loading={Boolean(demo.saving)} disabled={demo.canManage === false} variant="danger" onclick={deactivate}>Deactivate</Button>{/snippet}
+</Modal>
+
+<Modal busy={Boolean(demo.saving)} bind:open={deleteOpen} title={`Delete ${deleteTarget?.name ?? 'record'}?`} description="Only unused records can be permanently deleted.">
+  <p class="admin-confirm-copy">This permanently removes <strong>{deleteTarget?.name}</strong> from {section.label.toLowerCase()}. If it is used in any past entry, deletion is blocked and you can deactivate it instead.</p>
+  {#if deleteError}<p class="request-error" role="alert">{deleteError}</p>{/if}
+  {#snippet footer()}<Button disabled={Boolean(demo.saving)} variant="outline" onclick={() => deleteOpen = false}>Cancel</Button><Button loading={Boolean(demo.saving)} disabled={demo.canManage === false} variant="danger" onclick={confirmDelete}>Delete</Button>{/snippet}
 </Modal>
 
 <TableReportModal
@@ -116,4 +143,5 @@
 
 <style>
   .head-right { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .delete-action { color: var(--danger); }
 </style>

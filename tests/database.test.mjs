@@ -197,6 +197,23 @@ test('Koodu migration and authenticated database operations', async t => {
       assert.equal(exp.paid_to_id, fin.id);
     });
 
+    await t.test('safe delete removes unused setup records and blocks records referenced in history', async () => {
+      const f = await farm();
+      const usedTask = 'task-farming';
+      const emp = (await mutate(f, 'saveEmployee', { name: 'Worker One', tags: 'E' })).result.record;
+      await mutate(f, 'saveAttendance', { date: '2026-11-22', employeeId: emp.id, taskId: usedTask, notes: 'Work' });
+      await rejects(() => mutate(f, 'removeMaster', { collection: 'tasks', id: usedTask }), '23514');
+      await rejects(() => mutate(f, 'removeEmployee', { id: emp.id }), '23514');
+
+      const unusedTask = (await mutate(f, 'saveMaster', { collection: 'tasks', name: 'Unused Task', description: '' })).result.record;
+      await mutate(f, 'removeMaster', { collection: 'tasks', id: unusedTask.id });
+      const unusedEmp = (await mutate(f, 'saveEmployee', { name: 'Temp Finance', tags: 'F' })).result.record;
+      await mutate(f, 'removeEmployee', { id: unusedEmp.id });
+      const s = await snapshot(f);
+      assert.equal(s.tasks.some(x => x.id === unusedTask.id), false);
+      assert.equal(s.employees.some(x => x.id === unusedEmp.id), false);
+    });
+
     await t.test('advance matching cannot duplicate cash spending or over-allocate funds', async () => {
       const f = await farm(); const p = await purchase(f, { amountPaid: '500', paymentModeId: 'pay-cash' });
       const transaction = (await snapshot(f)).financial_transactions[0];

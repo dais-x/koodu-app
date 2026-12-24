@@ -58,6 +58,24 @@ export class FarmDemo {
     return { ok: true, record };
   }
 
+  removeEmployee(id) {
+    const index = this.employees.findIndex(employee => employee.id === id);
+    if (index < 0) return { ok: false, error: 'This person is no longer available.' };
+    const used =
+      this.attendance.some(row => row.employeeId === id)
+      || this.trips.some(trip => trip.driverId === id || trip.coDriverId === id || trip.loaderId === id)
+      || this.driverSalaryPayments.some(payment => payment.driverId === id)
+      || this.manualTransactions.some(row => row.partyId === id)
+      || this.cashAdvances.some(adv => adv.partyId === id)
+      || this.advanceExpenses.some(exp => exp.paidToId === id);
+    if (used) return { ok: false, error: 'This record is used in existing history. Deactivate it instead so past reports stay intact.' };
+    for (const vehicle of this.masters.vehicles) {
+      if (vehicle.driverId === id) vehicle.driverId = '';
+    }
+    const [removed] = this.employees.splice(index, 1);
+    return { ok: true, record: removed };
+  }
+
   saveCustomer(draft) {
     const errors = validateCustomer(draft, { customers: this.customers });
     if (Object.keys(errors).length) return { ok: false, errors };
@@ -428,6 +446,32 @@ export class FarmDemo {
     if (!record) return { ok: false, error: 'This record is no longer available.' };
     record.active = !record.active;
     return { ok: true, record };
+  }
+
+  removeMaster(collection, id) {
+    const records = this.masters[collection];
+    if (!Array.isArray(records)) return { ok: false, error: 'Unknown reference list.' };
+    const index = records.findIndex(item => item.id === id);
+    if (index < 0) return { ok: false, error: 'This record is no longer available.' };
+    let used = false;
+    if (collection === 'tasks') used = this.attendance.some(row => row.taskId === id);
+    else if (collection === 'payments') {
+      used = this.salePayments.some(row => row.paymentModeId === id)
+        || this.vendorPayments.some(row => row.paymentModeId === id)
+        || this.driverSalaryPayments.some(row => row.paymentModeId === id)
+        || this.manualTransactions.some(row => row.paymentModeId === id)
+        || this.cashAdvances.some(row => row.paymentModeId === id);
+    } else if (collection === 'expenses') {
+      used = this.purchases.some(row => row.categoryId === id)
+        || this.tripExpenses.some(row => row.categoryId === id)
+        || this.manualTransactions.some(row => row.categoryId === id)
+        || this.advanceExpenses.some(row => row.categoryId === id);
+    } else if (collection === 'vehicles') {
+      used = this.trips.some(row => row.vehicleId === id);
+    }
+    if (used) return { ok: false, error: 'This record is used in existing history. Deactivate it instead so past reports stay intact.' };
+    const [removed] = records.splice(index, 1);
+    return { ok: true, record: removed };
   }
 
   assignedVehicles(driverId) {
