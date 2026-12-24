@@ -1,5 +1,5 @@
 import { isDateKey, historyRangeError } from './attendance.js';
-import { normalizePartyKey, stripFPrefix } from './people.js';
+import { normalizePartyKey, stripFPrefix, validateGpayLast4 } from './people.js';
 
 // Integer paise for this frontend demonstration, with two-decimal weight/rate inputs.
 export function toHundredths(value) {
@@ -11,6 +11,12 @@ export function toHundredths(value) {
 }
 
 export const maxSalePigs = 500;
+
+export const saleAnimalGroups = [
+  { key: 'pig', label: 'Pigs', singular: 'Pig', countField: 'pigCount', weightsField: 'pigWeightsKg', weightField: 'weightKg', discountField: 'discountKg', rateField: 'pricePerKg', ratePaiseField: 'ratePaise' },
+  { key: 'piglet', label: 'Piglets', singular: 'Piglet', countField: 'pigletCount', weightsField: 'pigletWeightsKg', weightField: 'pigletWeightKg', discountField: 'pigletDiscountKg', rateField: 'pigletPricePerKg', ratePaiseField: 'pigletRatePaise' },
+  { key: 'damaged', label: 'Damaged pigs', singular: 'Damaged pig', countField: 'damagedCount', weightsField: 'damagedWeightsKg', weightField: 'damagedWeightKg', discountField: 'damagedDiscountKg', rateField: 'damagedPricePerKg', ratePaiseField: 'damagedRatePaise' }
+];
 
 export function parsePigCount(value) {
   if (value === '' || value === null || value === undefined) return null;
@@ -56,6 +62,48 @@ export function saleTotalPaise(weightKg, pricePerKg, discountKg = 0) {
   return Math.round(net * price / 100);
 }
 
+export function computeSaleTotals(draft) {
+  let grandTotalPaise = 0;
+  let totalCount = 0;
+  let totalWeightHundredths = 0;
+  let hasAny = false;
+  let complete = true;
+  for (const group of saleAnimalGroups) {
+    const rawCount = draft[group.countField];
+    if (rawCount === '' || rawCount === null || rawCount === undefined || Number(rawCount) === 0) continue;
+    hasAny = true;
+    const count = parsePigCount(rawCount);
+    if (!count) { complete = false; continue; }
+    totalCount += count;
+    const weights = Array.isArray(draft[group.weightsField]) ? draft[group.weightsField].slice(0, count) : [];
+    const summary = sumPigWeightsHundredths(weights);
+    if (!summary.complete || summary.totalHundredths === null || weights.length !== count) { complete = false; continue; }
+    totalWeightHundredths += summary.totalHundredths;
+    const discountRaw = draft[group.discountField];
+    const discountValue = discountRaw === '' || discountRaw === null || discountRaw === undefined ? 0 : discountRaw;
+    const sub = saleTotalPaise(summary.totalHundredths / 100, draft[group.rateField], discountValue);
+    if (sub === null) { complete = false; continue; }
+    grandTotalPaise += sub;
+  }
+  if (!hasAny) return { hasAny: false, complete: false, totalCount: 0, totalWeightKg: null, totalPaise: null };
+  return {
+    hasAny: true,
+    complete,
+    totalCount,
+    totalWeightKg: totalWeightHundredths > 0 ? totalWeightHundredths / 100 : null,
+    totalPaise: complete && grandTotalPaise > 0 ? grandTotalPaise : null
+  };
+}
+
+export function saleCountSummary(sale) {
+  if (!sale) return '—';
+  const parts = [];
+  if (sale.pigCount > 0) parts.push(`${sale.pigCount} ${sale.pigCount === 1 ? 'pig' : 'pigs'}`);
+  if (sale.pigletCount > 0) parts.push(`${sale.pigletCount} ${sale.pigletCount === 1 ? 'piglet' : 'piglets'}`);
+  if (sale.damagedCount > 0) parts.push(`${sale.damagedCount} dmg`);
+  return parts.length ? parts.join(', ') : '—';
+}
+
 export function saleBalance(sale, payments) {
   const receivedPaise = payments.filter(payment => payment.saleId === sale.id).reduce((sum, payment) => sum + payment.amountPaise, 0);
   const duePaise = sale.totalPaise - receivedPaise;
@@ -75,47 +123,90 @@ export function validateSale(draft, { sales, payments, contacts, paymentModes })
     else if (cleanName.length > 80) errors.contactName = 'Use no more than 80 characters.';
     else if (contacts.some(contact => normalizePartyKey(contact.name) === cleanName.toLowerCase())) errors.contactName = 'This F. contact already exists. Choose them from the list.';
     if ((draft.contactDetails ?? '').length > 500) errors.contactDetails = 'Keep contact details within 500 characters.';
+    const gpayErr = validateGpayLast4(draft.contactGpayLast4);
+    if (gpayErr) errors.contactGpayLast4 = gpayErr;
   } else if (!contacts.some(contact => contact.id === draft.contactId)) errors.contactId = 'Choose an F. contact.';
-  const pigCount = parsePigCount(draft.pigCount);
-  const pigWeightErrors = [];
-  let totalWeightHundredths = null;
-  if (pigCount === null) errors.pigCount = `Enter a whole number of pigs from 1 to ${maxSalePigs}.`;
-  else {
-    const weights = Array.isArray(draft.pigWeightsKg) ? draft.pigWeightsKg : [];
-    let running = 0;
-    let invalid = false;
-    for (let index = 0; index < pigCount; index += 1) {
-      const scaled = toHundredths(weights[index]);
-      if (!scaled) {
-        pigWeightErrors[index] = 'Enter a weight above zero (max 2 decimals).';
-        invalid = true;
+
+  let anyGroup = false;
+  let totalPaise = 0;
+  let hasGroupError = false;
+
+  for (const group of saleAnimalGroups) {
+    const rawCount = draft[group.countField];
+    const isEmpty = rawCount === '' || rawCount === null || rawCount === undefined || Number(rawCount) === 0;
+    if (isEmpty) continue;
+    anyGroup = true;
+    const count = parsePigCount(rawCount);
+    const weightErrKey = group.key === 'pig' ? 'weightKg' : `${group.key}WeightKg`;
+    const weightsErrKey = group.key === 'pig' ? 'pigWeights' : `${group.key}Weights`;
+    const groupErrors = [];
+    let groupWeightH = null;
+
+    if (count === null) {
+      errors[group.countField] = `Enter a whole number of ${group.label.toLowerCase()} from 1 to ${maxSalePigs}.`;
+      hasGroupError = true;
+    } else {
+      const weights = Array.isArray(draft[group.weightsField]) ? draft[group.weightsField] : [];
+      let running = 0;
+      let invalid = false;
+      for (let index = 0; index < count; index += 1) {
+        const scaled = toHundredths(weights[index]);
+        if (!scaled) {
+          groupErrors[index] = 'Enter a weight above zero (max 2 decimals).';
+          invalid = true;
+        } else {
+          groupErrors[index] = '';
+          running += scaled;
+        }
+      }
+      if (weights.length !== count || invalid) {
+        errors[weightErrKey] = `Enter a valid weight above zero for every ${group.singular.toLowerCase()}.`;
+        hasGroupError = true;
+      } else if (!Number.isSafeInteger(running) || running <= 0) {
+        errors[weightErrKey] = 'These values are too large or too small to calculate reliably.';
+        hasGroupError = true;
       } else {
-        pigWeightErrors[index] = '';
-        running += scaled;
+        groupWeightH = running;
       }
     }
-    if (weights.length !== pigCount || invalid) errors.weightKg = 'Enter a valid weight above zero for every pig.';
-    else if (!Number.isSafeInteger(running) || running <= 0) errors.weightKg = 'These values are too large or too small to calculate reliably.';
-    else totalWeightHundredths = running;
+    if (groupErrors.some(Boolean)) errors[weightsErrKey] = groupErrors;
+
+    const discountRaw = draft[group.discountField];
+    const discountValue = discountRaw === '' || discountRaw === null || discountRaw === undefined ? 0 : discountRaw;
+    const discountH = toHundredths(discountValue);
+    if (discountH === null) {
+      errors[group.discountField] = 'Enter zero or a positive discount weight, with up to 2 decimal places.';
+      hasGroupError = true;
+    } else if (groupWeightH !== null && discountH >= groupWeightH) {
+      errors[group.discountField] = 'Discount kg must be less than the total weight.';
+      hasGroupError = true;
+    }
+    if (!toHundredths(draft[group.rateField])) {
+      errors[group.rateField] = 'Enter a price above zero, with up to 2 decimal places.';
+      hasGroupError = true;
+    }
+    if (groupWeightH !== null && discountH !== null && toHundredths(draft[group.rateField])) {
+      const sub = saleTotalPaise(groupWeightH / 100, draft[group.rateField], discountH / 100);
+      if (sub === null) { hasGroupError = true; errors.total = 'These values are too large or too small to calculate reliably.'; }
+      else totalPaise += sub;
+    }
   }
-  if (pigWeightErrors.some(Boolean)) errors.pigWeights = pigWeightErrors;
-  const weightKg = totalWeightHundredths === null ? null : totalWeightHundredths / 100;
-  const discountValue = draft.discountKg === '' || draft.discountKg === null || draft.discountKg === undefined ? 0 : draft.discountKg;
-  const discountHundredths = toHundredths(discountValue);
-  if (discountHundredths === null) errors.discountKg = 'Enter zero or a positive discount weight, with up to 2 decimal places.';
-  else if (totalWeightHundredths !== null && discountHundredths >= totalWeightHundredths) errors.discountKg = 'Discount kg must be less than the total weight.';
-  if (!toHundredths(draft.pricePerKg)) errors.pricePerKg = 'Enter a price above zero, with up to 2 decimal places.';
-  const totalPaise = weightKg !== null && discountHundredths !== null ? saleTotalPaise(weightKg, draft.pricePerKg, discountHundredths / 100) : null;
-  if (!totalPaise && !errors.pigCount && !errors.weightKg && !errors.discountKg && !errors.pricePerKg) errors.total = 'These values are too large or too small to calculate reliably.';
+
+  if (!anyGroup) {
+    errors.pigCount = 'Add at least one pig, piglet, or damaged pig.';
+    hasGroupError = true;
+  }
+
+  const finalTotal = !hasGroupError && totalPaise > 0 ? totalPaise : null;
   if ((draft.notes ?? '').length > 500) errors.notes = 'Keep sale notes within 500 characters.';
   if (existing) {
     const received = saleBalance(existing, payments).receivedPaise;
-    if (totalPaise !== null && totalPaise < received) errors.total = 'The sale total cannot be lower than its recorded collections.';
+    if (finalTotal !== null && finalTotal < received) errors.total = 'The sale total cannot be lower than its recorded collections.';
     if (payments.some(payment => payment.saleId === existing.id && payment.date < draft.date)) errors.date = 'The sale date cannot be after an existing collection date.';
   } else {
     const initial = toHundredths(draft.amountReceived ?? 0);
     if (initial === null) errors.amountReceived = 'Enter zero or a positive amount, with up to 2 decimal places.';
-    else if (totalPaise !== null && initial > totalPaise) errors.amountReceived = 'Amount received cannot exceed the sale total.';
+    else if (finalTotal !== null && initial > finalTotal) errors.amountReceived = 'Amount received cannot exceed the sale total.';
     if (initial > 0 && !paymentModes.some(mode => mode.id === draft.paymentModeId && mode.active)) errors.paymentModeId = 'Choose an active payment mode.';
   }
   return errors;

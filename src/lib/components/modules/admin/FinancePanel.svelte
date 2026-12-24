@@ -36,6 +36,7 @@
   let id = $state('');
   let name = $state('');
   let details = $state('');
+  let gpayLast4 = $state('');
   let active = $state(true);
   let errors = $state({});
 
@@ -52,6 +53,7 @@
           label: contactLabel(contact),
           code: contact.code,
           details: contact.details ?? '',
+          gpayLast4: contact.gpayLast4 ?? '',
           paidPaise: tx.paidPaise,
           receivedPaise: tx.receivedPaise,
           duePaise,
@@ -61,7 +63,7 @@
       .sort((a, b) => a.label.localeCompare(b.label));
   });
 
-  let rows = $derived(contactRows.filter(row => `${row.label} ${row.code} ${row.details}`.toLowerCase().includes(query.trim().toLowerCase())));
+  let rows = $derived(contactRows.filter(row => `${row.label} ${row.code} ${row.gpayLast4} ${row.details}`.toLowerCase().includes(query.trim().toLowerCase())));
   let reportRows = $derived(reportOpen ? rows.map(row => ({
     id: row.id,
     name: row.label,
@@ -75,6 +77,7 @@
     id = contact?.id ?? '';
     name = contact?.name ?? '';
     details = contact?.details ?? '';
+    gpayLast4 = contact?.gpayLast4 ?? '';
     active = contact?.active !== false;
     errors = {};
     open = true;
@@ -83,7 +86,7 @@
   async function save(event) {
     event.preventDefault();
     const form = event.currentTarget;
-    const result = await demo.saveContact({ id: id || undefined, name, details, active });
+    const result = await demo.saveContact({ id: id || undefined, name, details, gpayLast4, active });
     if (!result.ok) { errors = result.errors; await tick(); form.querySelector('[aria-invalid="true"], [role="alert"]')?.focus(); return; }
     open = false;
     query = '';
@@ -132,7 +135,7 @@
         {#if column.key === 'name'}
           <button type="button" class="person-open" onclick={() => onopencontact(row.id)}>
             <span class="admin-record-name">{row.label}</span>
-            <span class="admin-record-description">{row.code}{#if row.details} · {row.details}{/if}</span>
+            <span class="admin-record-description">{row.code}{#if row.gpayLast4} · GPay ••••{row.gpayLast4}{/if}{#if row.details} · {row.details}{/if}</span>
           </button>
         {:else if column.key === 'paid'}<span class="purchase-money">{formatPaise(row.paidPaise)}</span>
         {:else if column.key === 'received'}<span class="purchase-money">{formatPaise(row.receivedPaise)}</span>
@@ -153,6 +156,7 @@
   <Modal busy={Boolean(demo.saving)} bind:open title={id ? 'Edit F. contact' : 'Add F. contact'} description="Available in Sales, Purchases, and Daily book.">
     <form id={`${uid}-form`} class="admin-form" onsubmit={save} novalidate>
       <Input label="Name" bind:value={name} required maxlength={80} placeholder="e.g. CP Feed or Biju" error={errors.name} autocomplete="off" hint="Shown as F.{name.trim() || 'Name'}." />
+      <Input label="GPay account last 4 digits (optional)" bind:value={gpayLast4} maxlength={4} inputmode="numeric" placeholder="e.g. 4821" error={errors.gpayLast4} hint="Last 4 digits shown in GPay for quick verification." />
       <Textarea label="Phone / details (optional)" bind:value={details} maxlength={500} placeholder="Phone or note" error={errors.details} />
       <Checkbox label="Active" bind:checked={active} />
       {#if errors.record}<p class="request-error" role="alert">{errors.record}</p>{/if}

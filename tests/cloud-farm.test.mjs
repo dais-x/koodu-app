@@ -150,7 +150,7 @@ test('cloud store executes the real migration through an RPC-shaped PostgreSQL t
       const profile = employeeTrips(coDriver.record.id, { trips: farm.trips, expenses: farm.tripExpenses, vehicles: farm.masters.vehicles, employees: farm.employees });
       assert.equal(profile.length, 1);
       assert.equal(profile[0].role, 'co-driver');
-      assert.deepEqual(profile[0].others.map(entry => [entry.label, entry.person.name]), [['Driver', 'Cloud driver'], ['Loader', 'Cloud loader']]);
+      assert.deepEqual(profile[0].others.map(entry => [entry.label, entry.person.name]), [['Driver', 'Cloud driver'], ['Loader 2', 'Cloud loader']]);
     });
 
     await t.test('lost response retains a durable request and confirmation never duplicates a sale or receipt', async () => {

@@ -13,15 +13,15 @@
   let { ondetails = () => {}, onpay = () => {} } = $props();
   const demo = getFarmDemo();
   const columns = [
-    { key: 'driver', label: 'Driver' },
+    { key: 'driver', label: 'Employee' },
     { key: 'trips', label: 'Trips', align: 'right' },
-    { key: 'agreed', label: 'Agreed', align: 'right' },
+    { key: 'agreed', label: 'Earned', align: 'right' },
     { key: 'paid', label: 'Paid', align: 'right' },
-    { key: 'due', label: 'Due', align: 'right' },
+    { key: 'due', label: 'Owed', align: 'right' },
     { key: 'status', label: 'Status' },
     { key: 'actions', label: 'Actions' }
   ];
-  const statuses = [{ value: 'all', label: 'All drivers' }, { value: 'payable', label: 'Salary payable' }, { value: 'unset', label: 'Pay not set' }, { value: 'settled', label: 'Settled' }];
+  const statuses = [{ value: 'all', label: 'All crew' }, { value: 'payable', label: 'Salary owed' }, { value: 'unset', label: 'Pay not set' }, { value: 'settled', label: 'Settled' }];
   let query = $state('');
   let status = $state('all');
   let reportOpen = $state(false);
@@ -39,13 +39,13 @@
 
 <section class="panel" aria-labelledby="driver-pay-heading">
   <div class="panel-heading">
-    <div><h2 id="driver-pay-heading">Driver pay</h2><p>Agreed trip amounts less recorded salary payments. All logged work.</p></div>
+    <div><h2 id="driver-pay-heading">Crew pay</h2><p>Drivers, Loader 1 and Loader 2 — trip earnings less recorded salary payments.</p></div>
     <Button variant="outline" onclick={() => reportOpen = true}><Icon name="Printer" size={16} />Print report</Button>
   </div>
-  <div class="pay-filters"><Input label="Search drivers" type="search" bind:value={query} placeholder="Driver name or code…" /><Select label="Pay status" bind:value={status} options={statuses} /></div>
-  <ResponsiveTable alwaysTable {rows} {columns} caption="Driver pay" emptyTitle="No matching people" emptyDescription="Try another name or reset your filters.">
+  <div class="pay-filters"><Input label="Search crew" type="search" bind:value={query} placeholder="Name or code…" /><Select label="Pay status" bind:value={status} options={statuses} /></div>
+  <ResponsiveTable alwaysTable {rows} {columns} caption="Crew pay" emptyTitle="No matching employees" emptyDescription="Try another name or reset your filters.">
     {#snippet cellContent(person, column)}
-      {#if column.key === 'driver'}<button type="button" class="fleet-link" onclick={() => ondetails(person.id)} aria-label={`View pay for ${personLabel(person)}`}><strong>{personLabel(person)}</strong></button>{#if !person.active}<span class="fleet-secondary">Inactive</span>{/if}
+      {#if column.key === 'driver'}<button type="button" class="fleet-link" onclick={() => ondetails(person.id)} aria-label={`View pay for ${personLabel(person)}`}><strong>{personLabel(person)}</strong></button><span class="fleet-secondary">{person.driverTripCount} driver · {person.loaderTripCount} loader</span>{#if !person.active}<span class="fleet-secondary">Inactive</span>{/if}
       {:else if column.key === 'trips'}<span>{person.tripCount}</span>{#if person.unsetCount}<span class="fleet-secondary fleet-warning">{person.unsetCount} unset</span>{/if}
       {:else if column.key === 'agreed'}<span class="fleet-money">{formatPaise(person.agreedPaise)}</span>
       {:else if column.key === 'paid'}<span class="fleet-money">{formatPaise(person.paidPaise)}</span>
@@ -54,26 +54,26 @@
       {:else}<div class="pay-actions">{#if person.duePaise > 0}<Button variant="default" onclick={() => onpay(person.id)} aria-label={`Pay ${personLabel(person)}`}>Pay</Button>{:else}<Button variant="outline" onclick={() => ondetails(person.id)} aria-label={`View pay for ${personLabel(person)}`}>View</Button>{/if}</div>{/if}
     {/snippet}
   </ResponsiveTable>
-  <div class="fleet-footer"><span role="status">Showing {rows.length} of {people.length} people with driver work</span>{#if query || status !== 'all'}<button onclick={() => { query = ''; status = 'all'; }}>Reset filters</button>{:else}<span>Trip pay is entered manually; no salary formula is assumed.</span>{/if}</div>
+  <div class="fleet-footer"><span role="status">Showing {rows.length} of {people.length} people with trip work</span>{#if query || status !== 'all'}<button onclick={() => { query = ''; status = 'all'; }}>Reset filters</button>{:else}<span>Payments reflect on each employee’s report automatically.</span>{/if}</div>
 </section>
 
 <TableReportModal
   bind:open={reportOpen}
-  title="Driver pay report"
-  subtitle="Agreed trip pay, salary payments and remaining payables"
+  title="Crew pay report"
+  subtitle="Driver, Loader 1 and Loader 2 trip earnings, salary payments and balance owed"
   filters={`Status: ${status}${query ? ` · Search: "${query}"` : ''}`}
   summary={[
-    { label: 'Drivers', value: String(rows.length) },
-    { label: 'Agreed pay', value: formatPaise(rows.reduce((s, r) => s + r.agreedPaise, 0)) },
+    { label: 'Employees', value: String(rows.length) },
+    { label: 'Total earned', value: formatPaise(rows.reduce((s, r) => s + r.agreedPaise, 0)) },
     { label: 'Paid', value: formatPaise(rows.reduce((s, r) => s + r.paidPaise, 0)) },
-    { label: 'Payable', value: formatPaise(rows.reduce((s, r) => s + r.duePaise, 0)) }
+    { label: 'Owed', value: formatPaise(rows.reduce((s, r) => s + r.duePaise, 0)) }
   ]}
   columns={[
-    { key: 'driver', label: 'Driver' },
+    { key: 'driver', label: 'Employee' },
     { key: 'trips', label: 'Trips', align: 'right' },
-    { key: 'agreed', label: 'Agreed', align: 'right' },
+    { key: 'agreed', label: 'Earned', align: 'right' },
     { key: 'paid', label: 'Paid', align: 'right' },
-    { key: 'due', label: 'Payable', align: 'right' }
+    { key: 'due', label: 'Owed', align: 'right' }
   ]}
   rows={reportRows}
 />

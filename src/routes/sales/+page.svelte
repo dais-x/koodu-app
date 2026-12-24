@@ -15,7 +15,7 @@
   import TableReportModal from '$lib/components/ui/TableReportModal.svelte';
   import { getFarmDemo } from '$lib/stores/context.js';
   import { localDateKey, historyRangeError } from '$lib/utils/attendance.js';
-  import { filterSales, summarizeSales } from '$lib/utils/sales.js';
+  import { filterSales, saleCountSummary, summarizeSales } from '$lib/utils/sales.js';
   import { contactLabel } from '$lib/utils/people.js';
   import { formatDate, formatPaise, formatWeight } from '$lib/utils/format.js';
   const demo = getFarmDemo();
@@ -99,7 +99,7 @@
     date: formatDate(s.date),
     sale: s.code,
     customer: s.contact ? contactLabel(s.contact) : 'Unknown',
-    weight: `${s.pigCount ? `${s.pigCount} pigs · ` : ''}${formatWeight(s.weightKg)}${s.discountKg > 0 ? ` (−${formatWeight(s.discountKg)})` : ''}`,
+    weight: `${saleCountSummary(s)} · ${formatWeight((s.weightKg ?? 0) + (s.pigletWeightKg ?? 0) + (s.damagedWeightKg ?? 0))}`,
     total: formatPaise(s.totalPaise),
     received: formatPaise(s.receivedPaise),
     due: formatPaise(s.duePaise),

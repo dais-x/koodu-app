@@ -133,28 +133,28 @@ describe('employee profile', () => {
   it('shows trips with role, vehicle and crew, and filters by role', async () => {
     const { getByRole, getByText, getAllByText } = render(ProfileHarness, { props: { employeeId: 'driver-arun' } });
     expect(getByRole('heading', { name: /Arun Kumar/ })).toBeTruthy();
-    expect(getByText('2 driver · 0 co-driver · 0 loader')).toBeTruthy();
-    expect(getAllByText('Perumbavoor market').length).toBe(2);
-    expect(getByText(/With: Co-driver: E\.Meera Das · Loader: E\.Nithin Raj/)).toBeTruthy();
-    await fireEvent.click(getByRole('button', { name: /Loader/ }));
+    expect(getByText('2 driver · 0 loader 1 · 0 loader 2')).toBeTruthy();
+    expect(getAllByText('Perumbavoor market').length).toBe(3);
+    expect(getByText(/With: Loader 1: E\.Meera Das · Loader 2: E\.Nithin Raj/)).toBeTruthy();
+    await fireEvent.click(getByRole('button', { name: /Loader 2/ }));
     expect(getByText('No trips in this role')).toBeTruthy();
     await fireEvent.click(getByRole('button', { name: /All trips/ }));
-    expect(getAllByText('Perumbavoor market').length).toBe(2);
+    expect(getAllByText('Perumbavoor market').length).toBe(3);
   });
 
-  it('shows co-driver participation and opens attendance and pay tabs', async () => {
-    const { getByRole, getByText, getAllByText, queryByRole, unmount } = render(ProfileHarness, { props: { employeeId: 'employee-02' } });
+  it('shows loader participation and opens attendance and pay tabs', async () => {
+    const { getByRole, getByText, getAllByText, unmount } = render(ProfileHarness, { props: { employeeId: 'employee-02' } });
     expect(getByRole('heading', { name: /Meera Das/ })).toBeTruthy();
-    expect(getByText('0 driver · 1 co-driver · 0 loader')).toBeTruthy();
-    expect(getAllByText('Co-driver').length).toBeGreaterThan(0);
-    expect(queryByRole('button', { name: /Driver pay/ })).toBeNull();
+    expect(getByText('0 driver · 1 loader 1 · 0 loader 2')).toBeTruthy();
+    expect(getAllByText('Loader 1').length).toBeGreaterThan(0);
+    expect(getByRole('button', { name: /Trip pay/ })).toBeTruthy();
     await fireEvent.click(getByRole('button', { name: /Attendance/ }));
     expect(getByRole('heading', { name: 'Attendance this month' })).toBeTruthy();
     expect(getByText('No attendance this month')).toBeTruthy();
     unmount();
     const { getByRole: getRoleForDriver } = render(ProfileHarness, { props: { employeeId: 'driver-arun' } });
-    await fireEvent.click(getRoleForDriver('button', { name: /Driver pay/ }));
-    expect(getRoleForDriver('heading', { name: 'Driver pay' })).toBeTruthy();
+    await fireEvent.click(getRoleForDriver('button', { name: /Trip pay/ }));
+    expect(getRoleForDriver('heading', { name: 'Trip pay' })).toBeTruthy();
     expect(getRoleForDriver('heading', { name: /Salary payments/ })).toBeTruthy();
     await fireEvent.click(getRoleForDriver('button', { name: /Transactions/ }));
     expect(getRoleForDriver('heading', { name: 'Transaction history' })).toBeTruthy();

@@ -91,7 +91,7 @@ test('Koodu migration and authenticated database operations', async t => {
       assert.equal(s.pig_count, 2); assert.deepEqual(s.pig_weights_hundredths, [120, 130]); assert.equal(s.discount_weight_hundredths, 0);
       const discounted = await sale(f, { contactName: 'Discount customer', pigCount: 3, pigWeightsKg: ['40', '42.5', '47.5'], discountKg: '10', pricePerKg: '200', amountReceived: '0' });
       assert.equal(discounted.weight_hundredths, 13000); assert.equal(discounted.discount_weight_hundredths, 1000); assert.equal(discounted.total_paise, 2400000);
-      await rejects(() => sale(f, { contactName: 'Bad count', pigCount: 0, pigWeightsKg: [] }), '22023');
+      await rejects(() => sale(f, { contactName: 'Bad count', pigCount: 0, pigWeightsKg: [] }), '23514');
       await rejects(() => sale(f, { contactName: 'Mismatch', pigCount: 2, pigWeightsKg: ['10'] }), '23514');
       await rejects(() => sale(f, { contactName: 'Zero pig', pigCount: 2, pigWeightsKg: ['10', '0'] }), '23514');
       await rejects(() => sale(f, { contactName: 'Too much disc', pigCount: 2, pigWeightsKg: ['10', '10'], discountKg: '20' }), '23514');
@@ -399,6 +399,54 @@ test('Koodu migration and authenticated database operations', async t => {
       assert.equal(renamedVendor.name, 'Renamed vendor'); assert.equal(renamedVendor.details, 'Vendor contact');
       await rejects(() => mutate(f, 'saveCustomer', { id: customerId, name: 'Obsolete' }), '22023');
       await rejects(() => mutate(f, 'saveVendor', { id: vendorId, name: 'Obsolete' }), '22023');
+    });
+
+    await t.test('piglets/damaged sales, gpay last4, destinations, maintenance, loader pay and on-the-fly adds work atomically', async () => {
+      const f = await farm();
+      await rejects(() => mutate(f, 'saveContact', { name: 'Bad GPay', gpayLast4: '12' }), '23514');
+      const contact = (await mutate(f, 'saveContact', { name: 'GPay Buyer', details: 'Shop', gpayLast4: '4821' })).result.record;
+      assert.equal(contact.gpay_last4, '4821');
+
+      const mixedSale = (await mutate(f, 'saveSale', {
+        date: '2026-11-22', contactId: contact.id,
+        pigCount: 1, pigWeightsKg: ['60'], discountKg: '0', pricePerKg: '240',
+        pigletCount: 2, pigletWeightsKg: ['10', '12'], pigletDiscountKg: '2', pigletPricePerKg: '200',
+        damagedCount: 1, damagedWeightsKg: ['40'], damagedDiscountKg: '0', damagedPricePerKg: '100',
+        amountReceived: '0'
+      })).result.record;
+      assert.equal(mixedSale.total_paise, 2240000);
+
+      const pigletOnly = (await mutate(f, 'saveSale', {
+        date: '2026-11-22', contactId: contact.id,
+        pigletCount: 2, pigletWeightsKg: ['8', '12'], pigletDiscountKg: '0', pigletPricePerKg: '250',
+        amountReceived: '0'
+      })).result.record;
+      assert.equal(pigletOnly.pig_count, null);
+      assert.equal(pigletOnly.total_paise, 500000);
+
+      const driver = (await mutate(f, 'saveEmployee', { name: 'Trip Driver' })).result.record;
+      const l1 = (await mutate(f, 'saveEmployee', { name: 'Loader One' })).result.record;
+      const l2 = (await mutate(f, 'saveEmployee', { name: 'Loader Two' })).result.record;
+      const trip = (await mutate(f, 'saveTrip', {
+        date: '2026-11-22',
+        vehicleId: 'new', vehicleRegistration: 'KL 07 ZZ 9999', vehicleName: 'New pickup',
+        destinationId: 'new', destinationName: 'Thrissur Market',
+        driverId: driver.id, coDriverId: l1.id, loaderId: l2.id,
+        fuel: '500', food: '100', tolls: '50', maintenance: '350', other: '0',
+        salary: '1200', coDriverPay: '200', loaderPay: '200'
+      })).result.record;
+      assert.equal(trip.salary_paise, 120000);
+      assert.equal(trip.co_driver_pay_paise, 20000);
+      assert.equal(trip.loader_pay_paise, 20000);
+
+      const state = await snapshot(f);
+      assert.equal(state.destinations.some(d => d.name === 'Thrissur Market'), true);
+      assert.equal(state.financial_transactions.some(t => t.expense_kind === 'maintenance' && t.amount_paise === 35000), true);
+      await rejects(() => mutate(f, 'removeMaster', { collection: 'destinations', id: trip.destination_id }), '23514');
+
+      // Loader 1 salary payment allowed up to ₹200, rejected above ₹200
+      await mutate(f, 'recordDriverSalary', { driverId: l1.id, date: '2026-11-22', amount: '200', paymentModeId: 'pay-cash', notes: 'Loader 1 settlement' });
+      await rejects(() => mutate(f, 'recordDriverSalary', { driverId: l1.id, date: '2026-11-22', amount: '1', paymentModeId: 'pay-cash', notes: 'Overpay' }), '23514');
     });
 
     await t.test('all exposed business tables have RLS and only the intended RPCs are executable', async () => {

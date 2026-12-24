@@ -426,8 +426,8 @@ test('fleet fixtures reconcile separate trip expenses, agreed pay and salary pay
   demo.initializeFleet('2026-11-27');
   assert.equal(demo.trips.length, 5);
   assert.equal(demo.tripExpenses.reduce((sum, expense) => sum + expense.amountPaise, 0), 665000);
-  assert.deepEqual(driverPaySummary('driver-arun', demo.trips, demo.driverSalaryPayments), { tripCount: 2, agreedPaise: 165000, paidPaise: 80000, duePaise: 85000, unsetCount: 0 });
-  assert.deepEqual(driverPaySummary('driver-rajesh', demo.trips, demo.driverSalaryPayments), { tripCount: 1, agreedPaise: 0, paidPaise: 0, duePaise: 0, unsetCount: 1 });
+  assert.deepEqual(driverPaySummary('driver-arun', demo.trips, demo.driverSalaryPayments), { tripCount: 2, driverTripCount: 2, loaderTripCount: 0, agreedPaise: 165000, paidPaise: 80000, duePaise: 85000, unsetCount: 0 });
+  assert.deepEqual(driverPaySummary('driver-rajesh', demo.trips, demo.driverSalaryPayments), { tripCount: 1, driverTripCount: 1, loaderTripCount: 0, agreedPaise: 0, paidPaise: 0, duePaise: 0, unsetCount: 1 });
   const before = demo.tripExpenses.length;
   demo.initializeFleet('2026-11-28');
   assert.equal(demo.trips.length, 5);
@@ -673,8 +673,8 @@ test('trip roles validate distinct active people and employee profiles include e
   assert.equal(meera.length, 1);
   assert.equal(meera[0].id, 'trip-01');
   assert.equal(meera[0].role, 'co-driver');
-  assert.equal(meera[0].roleLabel, 'Co-driver');
-  assert.deepEqual(meera[0].others.map(entry => [entry.label, entry.person.name]), [['Driver', 'Arun Kumar'], ['Loader', 'Nithin Raj']]);
+  assert.equal(meera[0].roleLabel, 'Loader 1');
+  assert.deepEqual(meera[0].others.map(entry => [entry.label, entry.person.name]), [['Driver', 'Arun Kumar'], ['Loader 2', 'Nithin Raj']]);
   assert.equal(tripCrew(demo.trips.find(trip => trip.id === 'trip-01'), demo.employees).loader.name, 'Nithin Raj');
   const latha = employeeTrips('employee-04', options);
   assert.equal(latha[0].role, 'loader');
@@ -778,7 +778,9 @@ test('finance contacts, Aadhar validation, employee transactions and trip locati
   assert.equal(expSummary.fuelPaise, 110000);
   assert.equal(expSummary.foodPaise, 15000);
   assert.equal(expSummary.tollsPaise, 8000);
-  assert.equal(expSummary.totalExpensePaise, 133000);
+  assert.equal(expSummary.directExpensePaise, 133000);
+  assert.equal(expSummary.crewPayPaise, 80000);
+  assert.equal(expSummary.totalExpensePaise, 213000);
 });
 
 test('safe delete removes unused Farm setup records and blocks records linked to history', () => {
@@ -808,4 +810,74 @@ test('safe delete removes unused Farm setup records and blocks records linked to
   assert.equal(demo.removeContact(unusedContact.id).ok, true);
   assert.equal(demo.contacts.some(c => c.id === unusedContact.id), false);
   assert.equal(demo.removeContact('contact-feed').ok, false);
+});
+
+test('piglets/damaged sales, GPay last 4, on-the-fly vehicle/destination, maintenance and loader pay work end-to-end', () => {
+  const demo = new FarmDemo();
+  demo.initializeSales('2026-11-27');
+  demo.initializeFleet('2026-11-27');
+
+  // GPay last 4 validation
+  assert.equal(demo.saveContact({ name: 'Bad GPay', gpayLast4: '12' }).ok, false);
+  const gpayContact = demo.saveContact({ name: 'Biju Buyer', gpayLast4: '4821' });
+  assert.equal(gpayContact.ok, true);
+  assert.equal(gpayContact.record.gpayLast4, '4821');
+
+  // Sale with regular pigs + piglets + damaged pigs in one bill
+  const multiSale = demo.saveSale({
+    date: '2026-11-27',
+    contactId: gpayContact.record.id,
+    pigCount: 1, pigWeightsKg: [60], discountKg: 0, pricePerKg: 240,
+    pigletCount: 2, pigletWeightsKg: [10, 12], pigletDiscountKg: 2, pigletPricePerKg: 200,
+    damagedCount: 1, damagedWeightsKg: [40], damagedDiscountKg: 0, damagedPricePerKg: 100,
+    amountReceived: 0, notes: ''
+  });
+  assert.equal(multiSale.ok, true);
+  // 60*240 + (22-2)*200 + 40*100 = 14400 + 4000 + 4000 = 22400 INR = 2240000 paise
+  assert.equal(multiSale.record.totalPaise, 2240000);
+
+  // Piglets-only sale
+  const pigletOnly = demo.saveSale({
+    date: '2026-11-27',
+    contactId: gpayContact.record.id,
+    pigCount: 0, pigWeightsKg: [], discountKg: 0, pricePerKg: 0,
+    pigletCount: 2, pigletWeightsKg: [8, 12], pigletDiscountKg: 0, pigletPricePerKg: 250,
+    amountReceived: 0, notes: ''
+  });
+  assert.equal(pigletOnly.ok, true);
+  assert.equal(pigletOnly.record.totalPaise, 500000);
+
+  // Trip with on-the-fly vehicle, on-the-fly destination, maintenance expense, Driver + Loader 1 + Loader 2 pay
+  const trip = demo.saveTrip({
+    date: '2026-11-27',
+    vehicleId: 'new', vehicleRegistration: 'KL 07 ZZ 9999', vehicleName: 'New van',
+    destinationId: 'new', destinationName: 'Thrissur Farm Market',
+    driverId: 'driver-rajesh', coDriverId: 'employee-05', loaderId: 'employee-06',
+    fuel: 500, food: 100, tolls: 50, maintenance: 350, other: 0,
+    salary: 1200, coDriverPay: 200, loaderPay: 200
+  });
+  assert.equal(trip.ok, true);
+  assert.ok(demo.masters.vehicles.some(v => v.registration === 'KL 07 ZZ 9999'));
+  assert.ok(demo.masters.destinations.some(d => d.name === 'Thrissur Farm Market'));
+
+  const filtered = filterTrips({ trips: demo.trips, expenses: demo.tripExpenses, vehicles: demo.masters.vehicles, employees: demo.employees, vehicleId: trip.record.vehicleId });
+  const summary = summarizeTripExpenses(filtered, demo.tripExpenses);
+  assert.equal(summary.maintenancePaise, 35000);
+  assert.equal(summary.directExpensePaise, 100000);
+  assert.equal(summary.crewPayPaise, 160000);
+  assert.equal(summary.totalExpensePaise, 260000);
+
+  // Loader 1 owed 200, pays 200 later, reflects on employee report
+  const l1Pay = demo.recordDriverSalary({ driverId: 'employee-05', date: '2026-11-27', amount: 200, paymentModeId: 'pay-cash', notes: 'Month end loader pay' });
+  assert.equal(l1Pay.ok, true);
+  const report = employeeReportLedger({
+    records: demo.attendance, employees: demo.employees, tasks: demo.masters.tasks,
+    trips: demo.trips, salaryPayments: demo.driverSalaryPayments,
+    employeeId: 'employee-05', from: '2026-11-25', to: '2026-11-27'
+  });
+  assert.equal(report.summary.tripPayEarnedPaise, 20000);
+  assert.equal(report.summary.salaryPaidPaise, 20000);
+  assert.equal(report.summary.tripPayDuePaise, 0);
+  // trip-01 (unset loader 2), new trip (+200), salary payment (-200)
+  assert.equal(report.tripPayEvents.length, 3);
 });

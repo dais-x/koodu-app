@@ -29,6 +29,12 @@
     { key: 'bal', label: 'Bal', align: 'right' },
     { key: 'actions', label: 'Actions' }
   ];
+  const tripPayColumns = [
+    { key: 'date', label: 'Date' },
+    { key: 'ref', label: 'Ref' },
+    { key: 'label', label: 'Details' },
+    { key: 'amount', label: 'Amount', align: 'right' }
+  ];
   let employeeId = $state('');
   let reportEl = $state();
   let period = $state('month');
@@ -53,6 +59,8 @@
           records: demo.attendance,
           employees: demo.employees,
           tasks: demo.masters.tasks,
+          trips: demo.trips,
+          salaryPayments: demo.driverSalaryPayments,
           employeeId,
           from: range.from,
           to: range.to,
@@ -60,7 +68,9 @@
         })
   );
   let rows = $derived(ledger.rows);
+  let tripPayEvents = $derived(ledger.tripPayEvents ?? []);
   let summary = $derived(ledger.summary);
+  const modeName = id => demo.masters.payments.find(mode => mode.id === id)?.name ?? '—';
   let periodLabel = $derived(employeeReportPeriods.find(option => option.value === period)?.label ?? '');
 
   onMount(() => {
@@ -148,7 +158,10 @@
         <div><span>Daily wages</span><strong>{formatPaise(summary.totalWagePaise)}</strong><small>Paid {formatPaise(summary.totalWagePaidPaise)} · Due {formatPaise(summary.totalWageDuePaise)}</small></div>
       {/if}
       <div><span>Petrol (school duty)</span><strong>{formatPaise(summary.totalPetrolPaise)}</strong><small>{summary.schoolDutyDays} duty days · Due {formatPaise(summary.totalPetrolDuePaise)}</small></div>
-      <div class="payable-card"><span>Total payable</span><strong>{formatPaise(summary.totalPayablePaise)}</strong><small>{includePetrolInWage ? 'Includes petrol due' : 'Excludes petrol due'}</small></div>
+      {#if tripPayEvents.length}
+        <div><span>Trip pay / Salary</span><strong>{formatPaise(summary.tripPayDuePaise)}</strong><small>Earned {formatPaise(summary.tripPayEarnedPaise)} · Paid {formatPaise(summary.salaryPaidPaise)}</small></div>
+      {/if}
+      <div class="payable-card"><span>Total payable</span><strong>{formatPaise(summary.totalPayablePaise)}</strong><small>{includePetrolInWage ? 'Includes petrol & trip due' : 'Excludes petrol due'}</small></div>
     </div>
 
     <div class="employee-print-log-heading">
@@ -229,6 +242,40 @@
       </ResponsiveTable>
     </div>
 
+    {#if tripPayEvents.length}
+      <div class="trip-pay-section">
+        <div class="trip-pay-heading">
+          <h3>Trip pay &amp; salary payments</h3>
+          <span>Earned {formatPaise(summary.tripPayEarnedPaise)} · Paid {formatPaise(summary.salaryPaidPaise)} · Balance {formatPaise(summary.tripPayDuePaise)}</span>
+        </div>
+        <ResponsiveTable
+          alwaysTable
+          rows={tripPayEvents}
+          columns={tripPayColumns}
+          caption={`Trip earnings and salary payments for ${personLabel(employee)}`}
+          emptyTitle="No trip pay entries"
+          emptyDescription="Trip pay and salary payments in this period appear here."
+        >
+          {#snippet cellContent(entry, column)}
+            {#if column.key === 'date'}
+              <span class="work-date">{formatDate(entry.date)}</span>
+            {:else if column.key === 'ref'}
+              <span class="task-text">{entry.ref}</span>
+            {:else if column.key === 'label'}
+              <span class="task-text">{entry.label}</span>
+              {#if entry.kind === 'paid'}<span class="status-text">{modeName(entry.paymentModeId)}{#if entry.notes} · {entry.notes}{/if}</span>{:else if entry.notes}<span class="status-text">{entry.notes}</span>{/if}
+            {:else if entry.amountPaise === null}
+              <span class="muted">Not set</span>
+            {:else}
+              <strong class={['money-cell', { 'paid-text': entry.kind === 'paid', 'due-text': entry.kind === 'earned' }]}>
+                {entry.kind === 'paid' ? '−' : '+'}{formatPaise(entry.amountPaise)}
+              </strong>
+            {/if}
+          {/snippet}
+        </ResponsiveTable>
+      </div>
+    {/if}
+
     <div class="employee-print-system-note">
       <div>
         <strong>Computer-generated report</strong>
@@ -261,7 +308,12 @@
   .employee-identity h3 { font-size: 17px; overflow-wrap: anywhere; }
   .employee-identity p, .report-period { color: var(--muted); font-size: var(--phone-label, 12px); margin-top: 5px; }
   .report-period { margin-top: 12px; }
-  .employee-work-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin: 0 24px 24px; padding: 14px 0; border-block: 1px solid var(--border); }
+  .employee-work-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; margin: 0 24px 24px; padding: 14px 0; border-block: 1px solid var(--border); }
+  .trip-pay-section { margin-top: 20px; border-top: 1px solid var(--border); }
+  .trip-pay-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; padding: 16px 24px 12px; }
+  .trip-pay-heading h3 { font-size: 14px; }
+  .trip-pay-heading span { font-size: var(--phone-caption, 11px); color: var(--muted); font-variant-numeric: tabular-nums; }
+  .paid-text { color: var(--success); }
   .employee-work-summary > div { min-width: 0; }
   .employee-work-summary span { display: block; font-size: var(--phone-caption, 11px); color: var(--muted); }
   .employee-work-summary strong { display: block; font-size: 19px; font-weight: 600; font-variant-numeric: tabular-nums; margin-top: 4px; overflow-wrap: anywhere; }

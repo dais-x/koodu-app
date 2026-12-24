@@ -11,21 +11,22 @@
   import { historyRangeError } from '$lib/utils/attendance.js';
   import { formatDate, formatPaise } from '$lib/utils/format.js';
   import { personLabel } from '$lib/utils/people.js';
-  let { vehicleId = $bindable('all'), ondetails = () => {} } = $props();
+  let { vehicleId = $bindable('all'), ondetails = () => {}, onopenvehicle = null } = $props();
   const demo = getFarmDemo();
   const columns = [
     { key: 'date', label: 'Date' },
-    { key: 'destination', label: 'Location' },
+    { key: 'destination', label: 'Destination' },
     { key: 'vehicle', label: 'Vehicle' },
     { key: 'driver', label: 'Driver' },
-    { key: 'crew', label: 'Crew' },
+    { key: 'crew', label: 'Loaders' },
     { key: 'expenses', label: 'Expenses', align: 'right' },
-    { key: 'salary', label: 'Driver pay', align: 'right' }
+    { key: 'salary', label: 'Crew pay', align: 'right' },
+    { key: 'total', label: 'Total', align: 'right' }
   ];
   let from = $state(''); let to = $state(''); let query = $state(''); let driverId = $state('all'); let location = $state('all'); let reportOpen = $state(false);
   let vehicles = $derived([{ value: 'all', label: 'All vehicles' }, ...demo.masters.vehicles.map(vehicle => ({ value: vehicle.id, label: vehicle.registration }))]);
-  let drivers = $derived([{ value: 'all', label: 'All drivers' }, ...demo.employees.filter(person => demo.trips.some(trip => trip.driverId === person.id)).map(person => ({ value: person.id, label: personLabel(person) }))]);
-  let locations = $derived([{ value: 'all', label: 'All locations' }, ...tripLocations(demo.trips).map(dest => ({ value: dest, label: dest }))]);
+  let drivers = $derived([{ value: 'all', label: 'All crew' }, ...demo.employees.filter(person => demo.trips.some(trip => trip.driverId === person.id || trip.coDriverId === person.id || trip.loaderId === person.id)).map(person => ({ value: person.id, label: personLabel(person) }))]);
+  let locations = $derived([{ value: 'all', label: 'All destinations' }, ...tripLocations(demo.trips, demo.masters.destinations).map(dest => ({ value: dest, label: dest }))]);
   let rangeError = $derived(historyRangeError(from, to));
   let rows = $derived(filterTrips({ trips: demo.trips, expenses: demo.tripExpenses, vehicles: demo.masters.vehicles, employees: demo.employees, from, to, query, vehicleId, driverId, location }));
   let expenseSummary = $derived(summarizeTripExpenses(rows, demo.tripExpenses));
@@ -38,41 +39,42 @@
     vehicle: trip.vehicle?.registration ?? '—',
     crew: [
       trip.driver ? `Driver: ${personLabel(trip.driver)}` : '',
-      trip.coDriver ? `Co-driver: ${personLabel(trip.coDriver)}` : '',
-      trip.loader ? `Loader: ${personLabel(trip.loader)}` : ''
+      trip.coDriver ? `Loader 1: ${personLabel(trip.coDriver)}` : '',
+      trip.loader ? `Loader 2: ${personLabel(trip.loader)}` : ''
     ].filter(Boolean).join('\n') || '—',
-    expenses: `Fuel ${formatPaise(tripCostByKind(trip.id, 'fuel'))}\nFood ${formatPaise(tripCostByKind(trip.id, 'food'))}\nTolls ${formatPaise(tripCostByKind(trip.id, 'tolls'))}\nOther ${formatPaise(tripCostByKind(trip.id, 'other'))}\nTotal ${formatPaise(trip.expensePaise)}`,
-    salary: trip.salaryPaise === null ? 'Not set' : formatPaise(trip.salaryPaise)
+    expenses: `Fuel ${formatPaise(tripCostByKind(trip.id, 'fuel'))}\nFood ${formatPaise(tripCostByKind(trip.id, 'food'))}\nTolls ${formatPaise(tripCostByKind(trip.id, 'tolls'))}\nMaint. ${formatPaise(tripCostByKind(trip.id, 'maintenance'))}\nOther ${formatPaise(tripCostByKind(trip.id, 'other'))}`,
+    salary: formatPaise(trip.crewPayPaise),
+    total: formatPaise(trip.expensePaise)
   })) : []);
   let reportSummary = $derived(reportOpen ? [
     { label: 'Trips', value: String(expenseSummary.tripCount) },
-    { label: 'Fuel / Food', value: `${formatPaise(expenseSummary.fuelPaise)}`, detail: `Food ${formatPaise(expenseSummary.foodPaise)}` },
-    { label: 'Tolls / Other', value: `${formatPaise(expenseSummary.tollsPaise)}`, detail: `Other ${formatPaise(expenseSummary.otherPaise)}` },
-    { label: 'Total expenses', value: formatPaise(expenseSummary.totalExpensePaise), detail: `Agreed pay ${formatPaise(expenseSummary.agreedSalaryPaise)}` }
+    { label: 'Fuel / Maint.', value: formatPaise(expenseSummary.fuelPaise), detail: `Maint. ${formatPaise(expenseSummary.maintenancePaise)}` },
+    { label: 'Food / Tolls / Other', value: formatPaise(expenseSummary.foodPaise + expenseSummary.tollsPaise + expenseSummary.otherPaise) },
+    { label: 'Total cost', value: formatPaise(expenseSummary.totalExpensePaise), detail: `Crew pay ${formatPaise(expenseSummary.crewPayPaise)}` }
   ] : []);
   function reset() { from = ''; to = ''; query = ''; vehicleId = 'all'; driverId = 'all'; location = 'all'; }
 </script>
 
 <section class="panel" aria-labelledby="trip-history-heading">
   <div class="panel-heading">
-    <div><h2 id="trip-history-heading">Trip history</h2><p>Filter by location, vehicle, driver or date to inspect all crew roles and expenses.</p></div>
+    <div><h2 id="trip-history-heading">Trip history</h2><p>Filter by destination, vehicle, crew or date. Total = Fuel + Food + Tolls + Maintenance + Other + Crew pay.</p></div>
     <Button variant="outline" onclick={() => reportOpen = true}><Icon name="Printer" size={16} />Print report</Button>
   </div>
   <div class="trip-filters">
     <Input label="From date" type="date" lang="en-GB" bind:value={from} />
     <Input label="To date" type="date" lang="en-GB" bind:value={to} />
-    <Select label="Location" bind:value={location} options={locations} />
+    <Select label="Destination" bind:value={location} options={locations} />
     <Select label="Vehicle" bind:value={vehicleId} options={vehicles} />
-    <Select label="Driver" bind:value={driverId} options={drivers} />
-    <Input label="Search trips" type="search" bind:value={query} placeholder="Destination, vehicle, driver or crew…" />
+    <Select label="Crew" bind:value={driverId} options={drivers} />
+    <Input label="Search trips" type="search" bind:value={query} placeholder="Destination, vehicle, driver or loader…" />
   </div>
   {#if rows.length}
     <div class="expense-strip" aria-label="Filtered trip expense breakdown">
       <div><span>Fuel</span><strong>{formatPaise(expenseSummary.fuelPaise)}</strong></div>
-      <div><span>Driver food</span><strong>{formatPaise(expenseSummary.foodPaise)}</strong></div>
-      <div><span>Tolls</span><strong>{formatPaise(expenseSummary.tollsPaise)}</strong></div>
-      <div><span>Other</span><strong>{formatPaise(expenseSummary.otherPaise)}</strong></div>
-      <div class="strip-total"><span>Total expenses</span><strong>{formatPaise(expenseSummary.totalExpensePaise)}</strong></div>
+      <div><span>Maintenance</span><strong>{formatPaise(expenseSummary.maintenancePaise)}</strong></div>
+      <div><span>Food / Tolls / Other</span><strong>{formatPaise(expenseSummary.foodPaise + expenseSummary.tollsPaise + expenseSummary.otherPaise)}</strong></div>
+      <div><span>Crew pay</span><strong>{formatPaise(expenseSummary.crewPayPaise)}</strong></div>
+      <div class="strip-total"><span>Total trip cost</span><strong>{formatPaise(expenseSummary.totalExpensePaise)}</strong></div>
     </div>
   {/if}
   {#if rangeError}<p class="fleet-error range-error" role="alert">{rangeError}</p>{/if}
@@ -80,30 +82,32 @@
     {#snippet cellContent(trip, column)}
       {#if column.key === 'date'}{formatDate(trip.date)}
       {:else if column.key === 'destination'}<button type="button" class="fleet-link" onclick={() => ondetails(trip.id)} aria-label={`View ${trip.code} to ${trip.destination}`}><strong>{trip.destination}</strong><span>{trip.code}</span></button>
-      {:else if column.key === 'vehicle'}<span>{trip.vehicle?.registration ?? '—'}</span>
+      {:else if column.key === 'vehicle'}{#if onopenvehicle && trip.vehicle}<button type="button" class="fleet-person-link" onclick={() => onopenvehicle(trip.vehicle.id)}>{trip.vehicle.registration}</button>{:else}<span>{trip.vehicle?.registration ?? '—'}</span>{/if}
       {:else if column.key === 'driver'}<span>{trip.driver ? personLabel(trip.driver) : '—'}</span>
-      {:else if column.key === 'crew'}{@const crewList = [trip.coDriver ? personLabel(trip.coDriver) : '', trip.loader ? personLabel(trip.loader) : ''].filter(Boolean)}<span>{crewList.length ? crewList.join(', ') : '—'}</span>
-      {:else if column.key === 'expenses'}<strong class="fleet-money">{formatPaise(trip.expensePaise)}</strong>
-      {:else if trip.salaryPaise === null}<Badge tone="warning">Not set</Badge>{:else}<strong class="fleet-money">{formatPaise(trip.salaryPaise)}</strong>{/if}
+      {:else if column.key === 'crew'}{@const crewList = [trip.coDriver ? `L1: ${personLabel(trip.coDriver)}` : '', trip.loader ? `L2: ${personLabel(trip.loader)}` : ''].filter(Boolean)}<span>{crewList.length ? crewList.join(', ') : '—'}</span>
+      {:else if column.key === 'expenses'}<span class="fleet-money">{formatPaise(trip.directExpensePaise)}</span>
+      {:else if column.key === 'salary'}{#if trip.salaryPaise === null && !trip.crewPayPaise}<Badge tone="warning">Not set</Badge>{:else}<span class="fleet-money">{formatPaise(trip.crewPayPaise)}</span>{/if}
+      {:else}<strong class="fleet-money">{formatPaise(trip.expensePaise)}</strong>{/if}
     {/snippet}
   </ResponsiveTable>
-  <div class="fleet-footer"><span role="status">Showing {rows.length} of {demo.trips.length} trips</span>{#if from || to || query || vehicleId !== 'all' || driverId !== 'all' || location !== 'all'}<button onclick={reset}>Reset filters</button>{:else}<span>Expenses exclude driver salary.</span>{/if}</div>
+  <div class="fleet-footer"><span role="status">Showing {rows.length} of {demo.trips.length} trips</span>{#if from || to || query || vehicleId !== 'all' || driverId !== 'all' || location !== 'all'}<button onclick={reset}>Reset filters</button>{:else}<span>Total includes expenses and crew pay.</span>{/if}</div>
 </section>
 
 <TableReportModal
   bind:open={reportOpen}
   title="Trip history & expenses report"
-  subtitle="Crew roles and full expense breakdown per trip"
-  filters={`Location: ${location === 'all' ? 'All' : location}${from || to ? ` · Dates: ${from ? formatDate(from) : 'Start'} – ${to ? formatDate(to) : 'End'}` : ''}${vehicleId !== 'all' ? ` · Vehicle: ${vehicles.find(v => v.value === vehicleId)?.label ?? ''}` : ''}${driverId !== 'all' ? ` · Driver: ${drivers.find(d => d.value === driverId)?.label ?? ''}` : ''}${query ? ` · Search: "${query}"` : ''}`}
+  subtitle="Crew roles, expenses, maintenance and crew pay per trip"
+  filters={`Destination: ${location === 'all' ? 'All' : location}${from || to ? ` · Dates: ${from ? formatDate(from) : 'Start'} – ${to ? formatDate(to) : 'End'}` : ''}${vehicleId !== 'all' ? ` · Vehicle: ${vehicles.find(v => v.value === vehicleId)?.label ?? ''}` : ''}${driverId !== 'all' ? ` · Crew: ${drivers.find(v => v.value === driverId)?.label ?? ''}` : ''}${query ? ` · Search: "${query}"` : ''}`}
   summary={reportSummary}
   columns={[
     { key: 'date', label: 'Date' },
     { key: 'trip', label: 'Trip' },
-    { key: 'location', label: 'Location' },
+    { key: 'location', label: 'Destination' },
     { key: 'vehicle', label: 'Vehicle' },
-    { key: 'crew', label: 'Crew (Driver / Co / Loader)' },
+    { key: 'crew', label: 'Crew (Driver / L1 / L2)' },
     { key: 'expenses', label: 'Expenses', align: 'right' },
-    { key: 'salary', label: 'Agreed pay', align: 'right' }
+    { key: 'salary', label: 'Crew pay', align: 'right' },
+    { key: 'total', label: 'Total', align: 'right' }
   ]}
   rows={reportRows}
 />

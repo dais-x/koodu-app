@@ -4,7 +4,7 @@
   import Button from '$lib/components/ui/Button.svelte';
   import Badge from '$lib/components/ui/Badge.svelte';
   import { getFarmDemo } from '$lib/stores/context.js';
-  import { tripExpenseTypes, tripCostPaise, tripCrew } from '$lib/utils/fleet.js';
+  import { tripExpenseTypes, tripCostPaise, tripCrew, tripCrewPayPaise, tripTotalCostPaise } from '$lib/utils/fleet.js';
   import { personLabel } from '$lib/utils/people.js';
   import { formatDate, formatPaise } from '$lib/utils/format.js';
   let { onedit = () => {}, onperson = () => {}, onnotify = () => {} } = $props();
@@ -37,22 +37,45 @@
   {#if trip}
     {#if error}<p class="fleet-error" role="alert">{error}</p>{/if}
     <dl class="fleet-detail-list"><div><dt>Date</dt><dd>{formatDate(trip.date)}</dd></div><div><dt>Vehicle</dt><dd>{vehicle?.registration ?? 'Unknown vehicle'}<span class="fleet-secondary">{vehicle?.name}</span></dd></div><div><dt>Destination</dt><dd>{trip.destination}</dd></div>
-      {#snippet crewRow(label, person)}
-        <div><dt>{label}</dt><dd>{#if person}<button type="button" class="fleet-person-link" onclick={() => onperson(person.id)}>{personLabel(person)}</button>{:else}<span class="fleet-secondary">Not recorded</span>{/if}</dd></div>
+      {#snippet crewRow(label, person, payPaise)}
+        <div>
+          <dt>{label}</dt>
+          <dd>
+            {#if person}
+              <button type="button" class="fleet-person-link" onclick={() => onperson(person.id)}>{personLabel(person)}</button>
+              {#if payPaise !== null && payPaise !== undefined}<span class="fleet-secondary">{formatPaise(payPaise)}</span>{/if}
+            {:else}
+              <span class="fleet-secondary">Not recorded</span>
+            {/if}
+          </dd>
+        </div>
       {/snippet}
-      {@render crewRow('Driver', crew?.driver)}
-      {@render crewRow('Co-driver', crew?.coDriver)}
-      {@render crewRow('Loader / helper', crew?.loader)}
+      {@render crewRow('Driver', crew?.driver, trip.salaryPaise)}
+      {@render crewRow('Loader 1', crew?.coDriver, trip.coDriverPayPaise)}
+      {@render crewRow('Loader 2', crew?.loader, trip.loaderPayPaise)}
     </dl>
-    <section class="fleet-detail-section"><h3>Trip expenses</h3><div class="expense-register"><dl class="fleet-detail-list">{#each tripExpenseTypes as type (type.key)}<div><dt>{type.label}</dt><dd class="fleet-money">{formatPaise(cost(type.key)?.amountPaise ?? 0)}</dd></div>{/each}</dl><div class="fleet-total expense-total"><span>Total expenses</span><strong>{formatPaise(tripCostPaise(trip.id, demo.tripExpenses))}</strong></div></div>{#if cost('other')?.notes}<p class="fleet-hint other-note">Other: {cost('other').notes}</p>{/if}</section>
-    <section class="fleet-detail-section"><h3>Agreed driver pay</h3>{#if trip.salaryPaise === null}<Badge tone="warning">Pay not set</Badge><p class="fleet-hint pay-hint">Edit this trip when the amount has been agreed.</p>{:else}<strong class="fleet-money">{formatPaise(trip.salaryPaise)}</strong><p class="fleet-hint pay-hint">Manually entered for this trip. Payments are monitored in Driver pay.</p>{/if}</section>
+    <section class="fleet-detail-section">
+      <h3>Trip expenses</h3>
+      <div class="expense-register">
+        <dl class="fleet-detail-list">
+          {#each tripExpenseTypes as type (type.key)}
+            <div><dt>{type.label}</dt><dd class="fleet-money">{formatPaise(cost(type.key)?.amountPaise ?? 0)}</dd></div>
+          {/each}
+          <div><dt>Crew pay</dt><dd class="fleet-money">{formatPaise(tripCrewPayPaise(trip))}</dd></div>
+        </dl>
+        <div class="fleet-total expense-total"><span>Total trip cost</span><strong>{formatPaise(tripTotalCostPaise(trip, demo.tripExpenses))}</strong></div>
+      </div>
+      {#if cost('other')?.notes}<p class="fleet-hint other-note">Other: {cost('other').notes}</p>{/if}
+      <p class="fleet-hint pay-hint">Direct expenses: {formatPaise(tripCostPaise(trip.id, demo.tripExpenses))} · Crew pay owed: {formatPaise(tripCrewPayPaise(trip))}</p>
+    </section>
+    {#if trip.salaryPaise === null}<section class="fleet-detail-section"><Badge tone="warning">Driver pay not set</Badge><p class="fleet-hint pay-hint">Edit this trip when the amount has been agreed.</p></section>{/if}
     {#if trip.notes}<section class="fleet-detail-section"><h3>Work / trip notes</h3><p class="fleet-notes">{trip.notes}</p></section>{/if}
   {:else}<p class="fleet-hint">This trip is no longer available.</p>{/if}
   {#snippet footer()}{#if trip}{#if !completed}<button class="fleet-remove-link" onclick={askRemove}>Remove trip</button>{/if}<Button variant="outline" onclick={edit}>Edit entry</Button>{/if}<Button disabled={Boolean(demo.saving)} onclick={done}>Done</Button>{/snippet}
 </Modal>
 
 <Modal busy={Boolean(demo.saving)} bind:open={confirmOpen} onclose={restoreDetails} title="Remove this trip?" description={trip?.code ?? 'Confirm trip removal'}>
-  <p class="fleet-hint">The trip and its recorded expenses will be removed. Existing salary payments are preserved. Removal is prevented if those payments would exceed the remaining agreed pay.</p>
+  <p class="fleet-hint">The trip and its recorded expenses will be removed. Existing salary payments are preserved. Removal is prevented if those payments would exceed any crew member’s remaining agreed pay.</p>
   {#if error}<p class="request-error" role="alert">{error}</p>{/if}
   {#snippet footer()}<Button disabled={Boolean(demo.saving)} variant="outline" onclick={() => confirmOpen = false}>Keep trip</Button><Button loading={Boolean(demo.saving)} disabled={demo.canWrite === false} variant="danger" onclick={remove}>Remove trip</Button>{/snippet}
 </Modal>

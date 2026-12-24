@@ -87,7 +87,7 @@ export function contactOptions(contacts = [], selectedId = '') {
       .sort((a, b) => normalizePartyKey(a.name).localeCompare(normalizePartyKey(b.name)))
       .map(contact => ({
         value: contact.id,
-        label: `${contactLabel(contact)}${contact.active === false ? ' (inactive)' : ''}`
+        label: `${contactLabel(contact)}${contact.gpayLast4 ? ` · GPay ••••${contact.gpayLast4}` : ''}${contact.active === false ? ' (inactive)' : ''}`
       })),
     { value: 'new', label: '+ New F. contact' }
   ];
@@ -127,6 +127,13 @@ export function partySelectOptions(contacts = [], employees = [], selectedValue 
   return [...financeRows, ...workerRows];
 }
 
+export function validateGpayLast4(value) {
+  const digits = String(value ?? '').replace(/\s/g, '');
+  if (!digits) return '';
+  if (!/^\d{4}$/.test(digits)) return 'Enter exactly 4 digits for the GPay account, or leave blank.';
+  return '';
+}
+
 export function validateContact(draft, contacts = []) {
   const errors = {};
   const previous = draft.id ? contacts.find(contact => contact.id === draft.id) : null;
@@ -139,11 +146,15 @@ export function validateContact(draft, contacts = []) {
   }
   const details = typeof draft.details === 'string' ? draft.details.trim() : previous?.details ?? '';
   if (details.length > 500) errors.details = 'Keep details within 500 characters.';
+  const rawGpay = draft.gpayLast4 === undefined ? (previous?.gpayLast4 ?? '') : String(draft.gpayLast4 ?? '').replace(/\s/g, '');
+  const gpayError = validateGpayLast4(rawGpay);
+  if (gpayError) errors.gpayLast4 = gpayError;
   return {
     errors,
     values: {
       name,
       details,
+      gpayLast4: rawGpay,
       active: typeof draft.active === 'boolean' ? draft.active : previous?.active !== false
     }
   };

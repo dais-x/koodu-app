@@ -60,8 +60,8 @@
   let roleOptions = $derived([
     { value: 'all', label: 'All trips', meta: trips.length },
     { value: 'driver', label: 'Driver', meta: tripsByRole.driver },
-    { value: 'co-driver', label: 'Co-driver', meta: tripsByRole['co-driver'] },
-    { value: 'loader', label: 'Loader', meta: tripsByRole.loader }
+    { value: 'co-driver', label: 'Loader 1', meta: tripsByRole['co-driver'] },
+    { value: 'loader', label: 'Loader 2', meta: tripsByRole.loader }
   ]);
   let filteredTrips = $derived(roleFilter === 'all' ? trips : trips.filter(trip => trip.role === roleFilter));
   let lastTrip = $derived(trips[0] ?? null);
@@ -71,12 +71,12 @@
   let txSummary = $derived(transactionSummary(transactions));
   let payments = $derived(demo.driverSalaryPayments.filter(payment => payment.driverId === employeeId).sort((a, b) => b.date.localeCompare(a.date)));
   let paySummary = $derived(driverPaySummary(employeeId, demo.trips, demo.driverSalaryPayments));
-  let hasPay = $derived(tripsByRole.driver > 0 || payments.length > 0);
+  let hasPay = $derived(trips.length > 0 || payments.length > 0);
   let tabOptions = $derived([
     { value: 'trips', label: 'Trips', meta: trips.length },
     { value: 'transactions', label: 'Transactions', meta: transactions.length },
     { value: 'attendance', label: 'Attendance', meta: attendanceRows.length },
-    ...(hasPay ? [{ value: 'pay', label: 'Driver pay' }] : [])
+    ...(hasPay ? [{ value: 'pay', label: 'Trip pay' }] : [])
   ]);
   let modeName = id => demo.masters.payments.find(mode => mode.id === id)?.name ?? 'Unknown mode';
   let isEditEH = $derived(String(editTags ?? '').toUpperCase().includes('EH'));
@@ -296,7 +296,7 @@
       </section>
     {:else}
     <div class="profile-stats" aria-label={`Summary for ${personLabel(employee)}`}>
-      <div><span>Trips</span><strong>{trips.length}</strong><small>{tripsByRole.driver} driver · {tripsByRole['co-driver']} co-driver · {tripsByRole.loader} loader</small></div>
+      <div><span>Trips</span><strong>{trips.length}</strong><small>{tripsByRole.driver} driver · {tripsByRole['co-driver']} loader 1 · {tripsByRole.loader} loader 2</small></div>
       <div><span>Transactions</span><strong>{transactions.length}</strong><small>Paid {formatPaise(txSummary.paidPaise)} · Recd {formatPaise(txSummary.receivedPaise)}</small></div>
       <div><span>Last trip</span><strong>{lastTrip ? formatDate(lastTrip.date) : '—'}</strong><small>{lastTrip?.destination ?? 'No trips yet'}</small></div>
       <div><span>Attendance this month</span><strong>{attendanceSummary.daysPresent}</strong><small>{attendanceSummary.daysPresent === 1 ? 'day' : 'days'} present · {attendanceSummary.daysWithNotes} with work notes</small></div>
@@ -307,7 +307,7 @@
     {#if tab === 'trips'}
       <section class="profile-section" aria-labelledby={`${uid}-trips-heading`}>
         <div class="profile-section-heading">
-          <div><h2 id={`${uid}-trips-heading`}>Trip history</h2><p>Every logged trip where {employee.name.split(' ')[0]} is driver, co-driver or loader across any vehicle.</p></div>
+          <div><h2 id={`${uid}-trips-heading`}>Trip history</h2><p>Every logged trip where {employee.name.split(' ')[0]} is driver, loader 1 or loader 2 across any vehicle.</p></div>
           <Button variant="outline" onclick={logTrip} disabled={demo.canWrite === false || !employee.active}><Icon name="Plus" size={15} />Log trip</Button>
         </div>
         <div class="profile-role-filter"><SegmentedControl bind:value={roleFilter} options={roleOptions} label="Filter trips by role" mobileColumns={2} /></div>
@@ -389,13 +389,13 @@
     {:else if tab === 'pay'}
       <section class="profile-section" aria-labelledby={`${uid}-pay-heading`}>
         <div class="profile-section-heading">
-          <div><h2 id={`${uid}-pay-heading`}>Driver pay</h2><p>Manually agreed pay for trips driven by {personLabel(employee)}.</p></div>
-          <a class="profile-link" href={resolve('/fleet')}>Manage driver pay in Fleet</a>
+          <div><h2 id={`${uid}-pay-heading`}>Trip pay</h2><p>Earnings across Driver, Loader 1 and Loader 2 trips, and recorded salary payments.</p></div>
+          <a class="profile-link" href={resolve('/fleet')}>Manage crew pay in Trips</a>
         </div>
-        <div class="profile-attendance-summary" aria-label="Driver pay summary">
-          <div><span>Agreed trip pay</span><strong>{formatPaise(paySummary.agreedPaise)}</strong></div>
+        <div class="profile-attendance-summary" aria-label="Trip pay summary">
+          <div><span>Total earned</span><strong>{formatPaise(paySummary.agreedPaise)}</strong></div>
           <div><span>Salary paid</span><strong>{formatPaise(paySummary.paidPaise)}</strong></div>
-          <div><span>Known payable</span><strong>{formatPaise(paySummary.duePaise)}</strong></div>
+          <div><span>Balance owed</span><strong>{formatPaise(paySummary.duePaise)}</strong></div>
         </div>
         {#if paySummary.unsetCount}<p class="profile-note" role="status">{paySummary.unsetCount} {paySummary.unsetCount === 1 ? 'trip has' : 'trips have'} no agreed pay set. The payable above is a known subtotal.</p>{/if}
         <h3 class="profile-subheading">Salary payments ({payments.length})</h3>

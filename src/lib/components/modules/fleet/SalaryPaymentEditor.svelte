@@ -46,17 +46,17 @@
   }
 </script>
 
-<Modal busy={Boolean(demo.saving)} bind:open title={editingId ? 'Edit salary payment' : 'Record salary payment'} description={driver ? personLabel(driver) : 'Driver payment'}>
+<Modal busy={Boolean(demo.saving)} bind:open title={editingId ? 'Edit salary payment' : 'Record salary payment'} description={driver ? personLabel(driver) : 'Employee trip salary'}>
   <form id={`${uid}-form`} class="fleet-form" onsubmit={save} novalidate>
-    <div class="fleet-total"><span>{editingId ? 'Payable before this payment' : 'Known salary payable'}</span><strong>{formatPaise(summary.duePaise)}</strong></div>
-    {#if summary.unsetCount}<p class="fleet-hint">{summary.unsetCount} {summary.unsetCount === 1 ? 'trip has' : 'trips have'} no agreed pay set and {summary.unsetCount === 1 ? 'is' : 'are'} excluded from this amount.</p>{/if}
+    <div class="fleet-total"><span>{editingId ? 'Balance before this payment' : 'Known salary owed'}</span><strong>{formatPaise(summary.duePaise)}</strong></div>
+    {#if summary.unsetCount}<p class="fleet-hint">{summary.unsetCount} {summary.unsetCount === 1 ? 'trip has' : 'trips have'} no pay set and {summary.unsetCount === 1 ? 'is' : 'are'} excluded from this amount.</p>{/if}
     <Input label="Payment date" type="date" lang="en-GB" bind:value={date} required error={errors.date} />
     <div><Input label="Amount paid (₹)" type="number" inputmode="decimal" min="0.01" step="0.01" bind:value={amount} required placeholder="Enter a partial or full payment" error={errors.amount} /><button type="button" class="fleet-text-link" onclick={() => amount = summary.duePaise / 100}>Use known balance</button></div>
     <Select label="Payment mode" bind:value={paymentModeId} options={modes} required placeholder="Choose a payment mode" error={errors.paymentModeId} />
-    {#if !modes.length}<p class="fleet-error" role="alert">No active payment mode. <a href={resolve('/admin?section=payments')}>Configure one in Admin & settings.</a></p>{/if}
+    {#if !modes.length}<p class="fleet-error" role="alert">No active payment mode. <a href={resolve('/admin?section=payments')}>Configure one in Setup.</a></p>{/if}
     <details bind:open={noteOpen}><summary>Payment note (optional)</summary><Textarea label="Payment note" bind:value={notes} maxlength={250} error={errors.notes} /></details>
     {#if errors.record}<p class="fleet-error" role="alert" tabindex="-1">{errors.record}</p>{/if}
-    <p class="fleet-hint">Record the amount already paid to this driver.</p>
+    <p class="fleet-hint">Covers Driver, Loader 1 and Loader 2 trip earnings, and reflects on the employee’s report.</p>
   </form>
   {#snippet footer()}<Button disabled={Boolean(demo.saving)} variant="outline" onclick={() => open = false}>Cancel</Button><Button loading={Boolean(demo.saving)} type="submit" form={`${uid}-form`} disabled={demo.canWrite === false || !modes.length}><Icon name="Check" size={15} />{editingId ? 'Save changes' : 'Record payment'}</Button>{/snippet}
 </Modal>

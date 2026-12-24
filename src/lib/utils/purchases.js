@@ -1,6 +1,6 @@
 import { isDateKey, historyRangeError } from './attendance.js';
 import { toHundredths } from './sales.js';
-import { normalizePartyKey, stripFPrefix } from './people.js';
+import { normalizePartyKey, stripFPrefix, validateGpayLast4 } from './people.js';
 
 export const purchaseTypes = [{ value: 'feed', label: 'Pig feed' }, { value: 'supplies', label: 'Operational supplies' }, { value: 'operating', label: 'Operational expense' }];
 export const purchaseTypeName = value => purchaseTypes.find(type => type.value === value)?.label ?? 'Unknown type';
@@ -25,6 +25,8 @@ export function validatePurchase(draft, { purchases, payments, contacts, categor
     else if (cleanName.length > 80) errors.contactName = 'Keep the contact name within 80 characters.';
     else if (contacts.some(contact => normalizePartyKey(contact.name) === cleanName.toLowerCase())) errors.contactName = 'This F. contact already exists. Choose them from the list.';
     if ((draft.contactDetails ?? '').length > 500) errors.contactDetails = 'Keep contact details within 500 characters.';
+    const gpayErr = validateGpayLast4(draft.contactGpayLast4);
+    if (gpayErr) errors.contactGpayLast4 = gpayErr;
   } else if (!contacts.some(contact => contact.id === draft.contactId)) errors.contactId = 'Choose an F. contact.';
   const amount = toHundredths(draft.amount);
   if (!amount) errors.amount = 'Enter an amount above zero, with up to 2 decimal places.';

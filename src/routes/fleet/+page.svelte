@@ -11,26 +11,40 @@
   import Toast from '$lib/components/ui/Toast.svelte';
   import TripHistory from '$lib/components/modules/fleet/TripHistory.svelte';
   import DriverPayPanel from '$lib/components/modules/fleet/DriverPayPanel.svelte';
+  import VehicleDetailPanel from '$lib/components/modules/fleet/VehicleDetailPanel.svelte';
   import TripEditor from '$lib/components/modules/fleet/TripEditor.svelte';
   import TripDetails from '$lib/components/modules/fleet/TripDetails.svelte';
   import SalaryPaymentEditor from '$lib/components/modules/fleet/SalaryPaymentEditor.svelte';
   import DriverPayDetails from '$lib/components/modules/fleet/DriverPayDetails.svelte';
   import { getFarmDemo } from '$lib/stores/context.js';
   import { localDateKey } from '$lib/utils/attendance.js';
-  import { driverPaySummary } from '$lib/utils/fleet.js';
+  import { driverPaySummary, tripCrewPayPaise } from '$lib/utils/fleet.js';
   import { formatPaise } from '$lib/utils/format.js';
   const demo = getFarmDemo();
-  const views = [{ value: 'trips', label: 'Trips' }, { value: 'pay', label: 'Driver pay' }];
+  const views = [
+    { value: 'trips', label: 'Trips' },
+    { value: 'vehicles', label: 'Vehicles' },
+    { value: 'pay', label: 'Crew pay' }
+  ];
   let view = $state('trips');
   let ready = $state(false);
   let vehicleFilter = $state('all');
+  let selectedVehicleId = $state('');
   let message = $state(''); let tone = $state('success');
   let tripEditor; let tripDetails; let salaryEditor; let payDetails;
-  let expenseTotal = $derived(demo.tripExpenses.reduce((sum, expense) => sum + expense.amountPaise, 0));
+  let expenseTotal = $derived(
+    demo.tripExpenses.reduce((sum, expense) => sum + expense.amountPaise, 0)
+    + demo.trips.reduce((sum, trip) => sum + tripCrewPayPaise(trip), 0)
+  );
   let payable = $derived(demo.employees.reduce((sum, person) => sum + driverPaySummary(person.id, demo.trips, demo.driverSalaryPayments).duePaise, 0));
   let unset = $derived(demo.trips.filter(trip => trip.salaryPaise === null).length);
   onMount(() => {
     demo.initializeFleet(localDateKey()); ready = true;
+    const requestedVehicle = page.url.searchParams.get('vehicle');
+    if (requestedVehicle && demo.masters.vehicles.some(v => v.id === requestedVehicle)) {
+      selectedVehicleId = requestedVehicle;
+      view = 'vehicles';
+    }
     const salary = page.url.searchParams.get('salary');
     if (salary) { const payment = demo.driverSalaryPayments.find(item => item.id === salary); if (payment) void tick().then(() => salaryEditor.show(payment.driverId, payment.id)); }
     const trip = page.url.searchParams.get('trip');
@@ -46,16 +60,20 @@
   function payDriver(id) { salaryEditor.show(id); }
   function editPayment(driverId, paymentId) { salaryEditor.show(driverId, paymentId); }
   function viewPerson(id) { if (id) void goto(resolve(`/admin?section=employees&person=${encodeURIComponent(id)}`)); }
+  function openVehicle(id) { if (id) { selectedVehicleId = id; view = 'vehicles'; } }
+  function logTripForVehicle(id) { tripEditor.show('', { vehicleId: id }); }
 </script>
 
-<svelte:head><title>Trips · Koodu</title><meta name="description" content="Log trips, expenses and driver pay in Koodu." /></svelte:head>
+<svelte:head><title>Trips · Koodu</title><meta name="description" content="Log trips, maintenance, crew pay and vehicle ledgers in Koodu." /></svelte:head>
 
-<div class="fleet-heading"><div><h1>Trips</h1><p>Trips, crew, expenses, and driver pay.</p></div><Button mobileAction="Log trip" onclick={() => tripEditor.show()} disabled={!ready}><Icon name="Plus" size={16} />Log trip</Button></div>
+<div class="fleet-heading"><div><h1>Trips</h1><p>Trips, destinations, vehicles, maintenance, and crew pay.</p></div><Button mobileAction="Log trip" onclick={() => tripEditor.show()} disabled={!ready}><Icon name="Plus" size={16} />Log trip</Button></div>
 {#if !ready}<div class="panel loading-panel"><Loading label="Loading trips…" /></div>
 {:else}
-  <div class="fleet-overview" aria-label="Trips summary"><div><span>Vehicles</span><strong>{demo.masters.vehicles.length}</strong></div><div><span>Trips</span><strong>{demo.trips.length}</strong></div><div><span>Trip expenses</span><strong>{formatPaise(expenseTotal)}</strong></div><div><span>Driver pay due</span><strong>{formatPaise(payable)}</strong>{#if unset}<small>{unset} not set</small>{/if}</div></div>
+  <div class="fleet-overview" aria-label="Trips summary"><div><span>Vehicles</span><strong>{demo.masters.vehicles.length}</strong></div><div><span>Trips</span><strong>{demo.trips.length}</strong></div><div><span>Total trip cost</span><strong>{formatPaise(expenseTotal)}</strong></div><div><span>Crew pay owed</span><strong>{formatPaise(payable)}</strong>{#if unset}<small>{unset} not set</small>{/if}</div></div>
   <div class="fleet-views"><SegmentedControl bind:value={view} options={views} label="Trips view" /></div>
-  {#if view === 'trips'}<TripHistory bind:vehicleId={vehicleFilter} ondetails={viewTrip} />{:else}<DriverPayPanel ondetails={viewDriver} onpay={payDriver} />{/if}
+  {#if view === 'trips'}<TripHistory bind:vehicleId={vehicleFilter} ondetails={viewTrip} onopenvehicle={openVehicle} />
+  {:else if view === 'vehicles'}<VehicleDetailPanel bind:selectedVehicleId ondetails={viewTrip} onlogtrip={logTripForVehicle} />
+  {:else}<DriverPayPanel ondetails={viewDriver} onpay={payDriver} />{/if}
 {/if}
 <TripEditor bind:this={tripEditor} onnotify={deferNotice} onsaved={id => tripDetails.show(id, true, savedNotice)} />
 <TripDetails bind:this={tripDetails} onedit={editTrip} onperson={viewPerson} onnotify={notify} />

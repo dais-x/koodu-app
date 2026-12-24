@@ -7,7 +7,7 @@ import { validateCashAdvance, validateAdvanceMatch, validateAdvanceExpense, adva
 import { validateContact, validateEmployee } from '$lib/utils/people.js';
 
 export class CloudFarm {
-  masters = $state.raw({ tasks: [], payments: [], expenses: [], drivers: [], vehicles: [] });
+  masters = $state.raw({ tasks: [], payments: [], expenses: [], vehicles: [], destinations: [] });
   employees = $state.raw([]); contacts = $state.raw([]); attendance = $state.raw([]); sales = $state.raw([]); salePayments = $state.raw([]);
   trips = $state.raw([]); tripExpenses = $state.raw([]); driverSalaryPayments = $state.raw([]);
   purchases = $state.raw([]); vendorPayments = $state.raw([]); manualTransactions = $state.raw([]);
@@ -152,7 +152,7 @@ export class CloudFarm {
   saveAttendance(draft) { return this.validated('saveAttendance', draft, validateAttendance(draft, { employees: this.employees, tasks: this.masters.tasks, records: this.attendance })); }
   saveSale(draft) { return this.validated('saveSale', draft, validateSale(draft, { sales: this.sales, payments: this.salePayments, contacts: this.contacts, paymentModes: this.masters.payments })); }
   recordSalePayment(draft) { return this.validated('recordSalePayment', draft, validateCollection(draft, { sales: this.sales, payments: this.salePayments, paymentModes: this.masters.payments })); }
-  saveTrip(draft) { return this.validated('saveTrip', draft, validateTrip(draft, { trips: this.trips, vehicles: this.masters.vehicles, employees: this.employees, salaryPayments: this.driverSalaryPayments })); }
+  saveTrip(draft) { return this.validated('saveTrip', draft, validateTrip(draft, { trips: this.trips, vehicles: this.masters.vehicles, employees: this.employees, destinations: this.masters.destinations, salaryPayments: this.driverSalaryPayments })); }
   recordDriverSalary(draft) { return this.validated('recordDriverSalary', draft, validateSalaryPayment(draft, { employees: this.employees, trips: this.trips, payments: this.driverSalaryPayments, paymentModes: this.masters.payments })); }
   savePurchase(draft) { return this.validated('savePurchase', draft, { ...validatePurchase(draft, { purchases: this.purchases, payments: this.vendorPayments, contacts: this.contacts, categories: this.masters.expenses, paymentModes: this.masters.payments }), ...advanceFunding(draft, this, draft.amountPaid).errors }); }
   recordVendorPayment(draft) { return this.validated('recordVendorPayment', draft, { ...validateVendorPayment(draft, { purchases: this.purchases, payments: this.vendorPayments, paymentModes: this.masters.payments, advanceMatches: this.advanceMatches, cashAdvances: this.cashAdvances }), ...(draft.id ? {} : advanceFunding(draft, this, draft.amount).errors) }); }

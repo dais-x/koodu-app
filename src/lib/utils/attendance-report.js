@@ -44,7 +44,17 @@ export function dateRangeKeys(from, to) {
   return dates;
 }
 
-export function employeeReportLedger({ records = [], employees = [], tasks = [], employeeId = '', from = '', to = '', includePetrolInWage = true }) {
+export function employeeReportLedger({
+  records = [],
+  employees = [],
+  tasks = [],
+  trips = [],
+  salaryPayments = [],
+  employeeId = '',
+  from = '',
+  to = '',
+  includePetrolInWage = true
+}) {
   const employee = employees.find(item => item.id === employeeId);
   if (!employee || !isDateKey(from) || !isDateKey(to) || historyRangeError(from, to)) {
     return { rows: [], summary: null };
@@ -159,11 +169,53 @@ export function employeeReportLedger({ records = [], employees = [], tasks = [],
   });
 
   const monthlyWagePaise = wageType === 'monthly' ? Math.max(0, employee.defaultWagePaise ?? 0) : 0;
+
+  // Trip pay earned (Driver, Loader 1, Loader 2) & salary payments in the period
+  const tripPayEvents = [];
+  let tripPayEarnedPaise = 0;
+  let salaryPaidPaise = 0;
+  for (const trip of trips) {
+    if (trip.date < from || trip.date > to) continue;
+    let roleLabel;
+    let payPaise;
+    if (trip.driverId === employeeId) { roleLabel = 'Driver'; payPaise = trip.salaryPaise ?? null; }
+    else if (trip.coDriverId === employeeId) { roleLabel = 'Loader 1'; payPaise = trip.coDriverPayPaise ?? null; }
+    else if (trip.loaderId === employeeId) { roleLabel = 'Loader 2'; payPaise = trip.loaderPayPaise ?? null; }
+    else continue;
+    if (payPaise !== null && payPaise > 0) tripPayEarnedPaise += payPaise;
+    tripPayEvents.push({
+      id: `trip-pay:${trip.id}`,
+      date: trip.date,
+      kind: 'earned',
+      label: `${roleLabel} · ${trip.destination}`,
+      ref: trip.code,
+      amountPaise: payPaise,
+      notes: trip.notes || ''
+    });
+  }
+  for (const payment of salaryPayments) {
+    if (payment.driverId !== employeeId || payment.date < from || payment.date > to) continue;
+    salaryPaidPaise += payment.amountPaise;
+    tripPayEvents.push({
+      id: `salary-pay:${payment.id}`,
+      date: payment.date,
+      kind: 'paid',
+      label: 'Salary payment',
+      ref: 'Paid',
+      amountPaise: payment.amountPaise,
+      notes: payment.notes || '',
+      paymentModeId: payment.paymentModeId
+    });
+  }
+  tripPayEvents.sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+  const tripPayDuePaise = tripPayEarnedPaise - salaryPaidPaise;
+
   const baseWageDuePaise = wageType === 'monthly' ? monthlyWagePaise + runningWageDuePaise : runningWageDuePaise;
-  const totalPayablePaise = baseWageDuePaise + (includePetrolInWage ? runningPetrolDuePaise : 0);
+  const totalPayablePaise = baseWageDuePaise + (includePetrolInWage ? runningPetrolDuePaise : 0) + tripPayDuePaise;
 
   return {
     rows,
+    tripPayEvents,
     summary: {
       totalDays: dates.length,
       daysPresent,
@@ -179,6 +231,9 @@ export function employeeReportLedger({ records = [], employees = [], tasks = [],
       totalPetrolPaise,
       totalPetrolPaidPaise,
       totalPetrolDuePaise: runningPetrolDuePaise,
+      tripPayEarnedPaise,
+      salaryPaidPaise,
+      tripPayDuePaise,
       totalPayablePaise,
       includePetrolInWage
     }

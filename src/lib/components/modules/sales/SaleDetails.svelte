@@ -21,6 +21,7 @@
   let customerOpen = $state(false);
   let customerName = $state('');
   let customerContact = $state('');
+  let customerGpayLast4 = $state('');
   let customerErrors = $state({});
   let sale = $derived(demo.sales.find(item => item.id === saleId));
   let customer = $derived(demo.contacts.find(item => item.id === sale?.contactId));
@@ -36,11 +37,11 @@
   async function edit() { const id = saleId; open = false; await tick(); onedit(id); }
   async function collect() { const id = saleId; open = false; await tick(); oncollect(id); }
   async function editPayment(id) { const currentSale = saleId; open = false; await tick(); oneditpayment(currentSale, id); }
-  function openCustomer() { if (!customer) return; customerName = customer.name; customerContact = customer.details ?? ''; customerErrors = {}; customerOpen = true; }
+  function openCustomer() { if (!customer) return; customerName = customer.name; customerContact = customer.details ?? ''; customerGpayLast4 = customer.gpayLast4 ?? ''; customerErrors = {}; customerOpen = true; }
   async function saveCustomer(event) {
     event.preventDefault();
     if (!customer) return;
-    const result = await demo.saveContact({ id: customer.id, name: customerName, details: customerContact, active: customer.active !== false });
+    const result = await demo.saveContact({ id: customer.id, name: customerName, details: customerContact, gpayLast4: customerGpayLast4, active: customer.active !== false });
     if (!result.ok) { customerErrors = result.errors; return; }
     customerOpen = false; onnotify('F. contact updated.');
   }
@@ -57,15 +58,39 @@
 <Modal busy={Boolean(demo.saving)} bind:open title={sale ? `${sale.code} · Sale details` : 'Sale details'} description={customer ? contactLabel(customer) : 'F. contact sale record'}>
   {#if sale && balance}
     <div class="detail-status"><PaymentStatus status={balance.status} pigIcon /><span>{formatDate(sale.date)}</span></div>
-    {#if customer}<p class="customer-contact">{customer.details || 'No contact details'} · <button class="customer-edit-link" onclick={openCustomer}>Edit contact</button></p>{/if}
-    <dl class="weight-details">
-      {#if sale.pigCount}<div><dt>No. of pigs</dt><dd>{sale.pigCount}</dd></div>{/if}
-      <div><dt>Total weight</dt><dd>{formatWeight(sale.weightKg)}</dd></div>
-      {#if sale.discountKg > 0}<div><dt>Discount kg</dt><dd>−{formatWeight(sale.discountKg)}</dd></div><div><dt>Net weight</dt><dd>{formatWeight(netWeightKg(sale.weightKg, sale.discountKg) ?? sale.weightKg)}</dd></div>{/if}
-      <div><dt>Price per kg</dt><dd>{formatPaise(sale.ratePaise)}</dd></div>
-    </dl>
-    {#if sale.pigWeightsKg?.length}
-      <details class="pig-breakdown"><summary>Individual pig weights ({sale.pigWeightsKg.length})</summary><ul>{#each sale.pigWeightsKg as weight, index (index)}<li><span>Pig {index + 1}</span><strong>{formatWeight(weight)}</strong></li>{/each}</ul></details>
+    {#if customer}<p class="customer-contact">{#if customer.gpayLast4}GPay ••••{customer.gpayLast4} · {/if}{customer.details || 'No contact details'} · <button class="customer-edit-link" onclick={openCustomer}>Edit contact</button></p>{/if}
+    {#if sale.pigCount > 0 || (sale.weightKg > 0)}
+      <dl class="weight-details">
+        {#if sale.pigCount}<div><dt>No. of pigs</dt><dd>{sale.pigCount}</dd></div>{/if}
+        <div><dt>Total weight</dt><dd>{formatWeight(sale.weightKg)}</dd></div>
+        {#if sale.discountKg > 0}<div><dt>Discount kg</dt><dd>−{formatWeight(sale.discountKg)}</dd></div><div><dt>Net weight</dt><dd>{formatWeight(netWeightKg(sale.weightKg, sale.discountKg) ?? sale.weightKg)}</dd></div>{/if}
+        <div><dt>Price per kg</dt><dd>{formatPaise(sale.ratePaise)}</dd></div>
+      </dl>
+      {#if sale.pigWeightsKg?.length}
+        <details class="pig-breakdown"><summary>Individual pig weights ({sale.pigWeightsKg.length})</summary><ul>{#each sale.pigWeightsKg as weight, index (index)}<li><span>Pig {index + 1}</span><strong>{formatWeight(weight)}</strong></li>{/each}</ul></details>
+      {/if}
+    {/if}
+    {#if sale.pigletCount > 0}
+      <dl class="weight-details">
+        <div><dt>Piglets</dt><dd>{sale.pigletCount}</dd></div>
+        <div><dt>Weight</dt><dd>{formatWeight(sale.pigletWeightKg)}</dd></div>
+        {#if sale.pigletDiscountKg > 0}<div><dt>Discount kg</dt><dd>−{formatWeight(sale.pigletDiscountKg)}</dd></div>{/if}
+        <div><dt>Rate / kg</dt><dd>{formatPaise(sale.pigletRatePaise)}</dd></div>
+      </dl>
+      {#if sale.pigletWeightsKg?.length}
+        <details class="pig-breakdown"><summary>Individual piglet weights ({sale.pigletWeightsKg.length})</summary><ul>{#each sale.pigletWeightsKg as weight, index (index)}<li><span>Piglet {index + 1}</span><strong>{formatWeight(weight)}</strong></li>{/each}</ul></details>
+      {/if}
+    {/if}
+    {#if sale.damagedCount > 0}
+      <dl class="weight-details">
+        <div><dt>Damaged pigs</dt><dd>{sale.damagedCount}</dd></div>
+        <div><dt>Weight</dt><dd>{formatWeight(sale.damagedWeightKg)}</dd></div>
+        {#if sale.damagedDiscountKg > 0}<div><dt>Discount kg</dt><dd>−{formatWeight(sale.damagedDiscountKg)}</dd></div>{/if}
+        <div><dt>Rate / kg</dt><dd>{formatPaise(sale.damagedRatePaise)}</dd></div>
+      </dl>
+      {#if sale.damagedWeightsKg?.length}
+        <details class="pig-breakdown"><summary>Individual damaged pig weights ({sale.damagedWeightsKg.length})</summary><ul>{#each sale.damagedWeightsKg as weight, index (index)}<li><span>Damaged {index + 1}</span><strong>{formatWeight(weight)}</strong></li>{/each}</ul></details>
+      {/if}
     {/if}
     <div class="sales-calculation"><div><span>Sale total</span><strong>{formatPaise(sale.totalPaise)}</strong></div><div><span>Amount received</span><strong>{formatPaise(balance.receivedPaise)}</strong></div><div class="balance"><span>Outstanding balance</span><strong>{formatPaise(balance.duePaise)}</strong></div></div>
     {#if sale.notes}<div class="sale-note"><h3>Sale note</h3><p>{sale.notes}</p></div>{/if}
@@ -86,6 +111,7 @@
 <Modal busy={Boolean(demo.saving)} bind:open={customerOpen} title="Edit F. contact" description={customer ? contactLabel(customer) : 'F. contact details'}>
   <form id={`${uid}-customer-form`} class="sales-form" onsubmit={saveCustomer} novalidate>
     <Input label="Contact name" bind:value={customerName} required maxlength={80} error={customerErrors.name} />
+    <Input label="GPay last 4 digits (optional)" bind:value={customerGpayLast4} maxlength={4} inputmode="numeric" placeholder="e.g. 4821" error={customerErrors.gpayLast4} />
     <Input label="Phone / details (optional)" bind:value={customerContact} maxlength={500} placeholder="Phone or a short contact reference" error={customerErrors.details} />
     {#if customerErrors.record}<p class="sales-form-error" role="alert" tabindex="-1">{customerErrors.record}</p>{/if}
   </form>

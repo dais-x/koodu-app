@@ -1,4 +1,5 @@
 <script>
+  import { resolve } from '$app/paths';
   import Icon from '$lib/components/ui/Icon.svelte';
   import Button from '$lib/components/ui/Button.svelte';
   import Input from '$lib/components/ui/Input.svelte';
@@ -98,14 +99,14 @@
 
 <section class="panel" aria-labelledby={`${uid}-heading`}>
   <div class="panel-heading">
-    <div><h2 id={`${uid}-heading`}>Vehicle register</h2><p>Add your farm vehicles. Drivers, co-drivers and loaders are chosen per trip, not fixed to a vehicle.</p></div>
+    <div><h2 id={`${uid}-heading`}>Vehicle register</h2><p>Add your farm vehicles. Driver, Loader 1 and Loader 2 are chosen per trip, not fixed to a vehicle.</p></div>
     <div class="head-right"><Badge tone="success">{activeCount} active</Badge><Button variant="outline" onclick={() => reportOpen = true}><Icon name="Printer" size={16} />Print report</Button></div>
   </div>
   <div class="admin-toolbar"><div class="admin-search"><Input label="Search vehicles" type="search" bind:value={query} placeholder="Registration or vehicle label…" /></div><div class="admin-filter"><Select label="Status" bind:value={status} options={statuses} /></div><div class="toolbar-action"><Button disabled={demo.canManage === false || Boolean(demo.saving)} mobileAction="Add vehicle" onclick={() => startEdit()}><Icon name="Plus" size={16} />Add vehicle</Button></div></div>
   <ResponsiveTable rows={filtered} {columns} caption="Vehicle register" emptyTitle="No vehicles found" emptyDescription="Try a different search, reset filters, or add a vehicle.">
     {#snippet cellContent(vehicle, column)}
-      {#if column.key === 'registration'}<span class="admin-record-name">{vehicle.registration}</span><span class="admin-record-description">{vehicle.name || 'No vehicle label added'}</span>
-      {:else if column.key === 'trips'}<span>{demo.trips.filter(t => t.vehicleId === vehicle.id).length} trips</span>
+      {#if column.key === 'registration'}<a class="vehicle-open" href={resolve(`/fleet?vehicle=${encodeURIComponent(vehicle.id)}`)}><span class="admin-record-name">{vehicle.registration}</span><span class="admin-record-description">{vehicle.name || 'No vehicle label added'}</span></a>
+      {:else if column.key === 'trips'}<a class="vehicle-open" href={resolve(`/fleet?vehicle=${encodeURIComponent(vehicle.id)}`)}>{demo.trips.filter(t => t.vehicleId === vehicle.id).length} trips</a>
       {:else if column.key === 'status'}<StatusBadge active={vehicle.active} />
       {:else}<div class="admin-row-actions"><button disabled={demo.canManage === false || Boolean(demo.saving)} onclick={() => startEdit(vehicle)} aria-label={`Edit ${vehicle.registration}`}><Icon name="Pencil" size={13} />Edit</button><button disabled={demo.canManage === false || Boolean(demo.saving)} onclick={() => requestToggle(vehicle)} aria-label={`${vehicle.active ? 'Deactivate' : 'Activate'} ${vehicle.registration}`}><Icon name="Power" size={13} />{vehicle.active ? 'Deactivate' : 'Activate'}</button><button class="delete-action" disabled={demo.canManage === false || Boolean(demo.saving)} onclick={() => requestDelete(vehicle)} aria-label={`Delete ${vehicle.registration}`}><Icon name="Trash2" size={13} />Delete</button></div>{/if}
     {/snippet}
@@ -114,7 +115,7 @@
 </section>
 
 <Modal busy={Boolean(demo.saving)} bind:open={formOpen} title={editingId ? 'Edit vehicle' : 'Add vehicle'} description="Register a vehicle. Crew members are selected individually on each trip.">
-  <form id={`${uid}-form`} class="admin-form" onsubmit={save} novalidate><Input label="Registration number" bind:value={registration} placeholder="e.g. KL 07 CN 4821" required maxlength={20} error={errors.registration} hint="Use the registration shown on the vehicle." /><Input label="Vehicle label (optional)" bind:value={name} placeholder="e.g. Farm pickup" maxlength={60} /><p class="admin-form-note">Vehicles are not bound to a single driver. Pick the driver, co-driver and loader for each trip.</p></form>
+  <form id={`${uid}-form`} class="admin-form" onsubmit={save} novalidate><Input label="Registration number" bind:value={registration} placeholder="e.g. KL 07 CN 4821" required maxlength={20} error={errors.registration} hint="Use the registration shown on the vehicle." /><Input label="Vehicle label (optional)" bind:value={name} placeholder="e.g. Farm pickup" maxlength={60} /><p class="admin-form-note">Vehicles are not bound to a single driver. Pick Driver, Loader 1 and Loader 2 for each trip.</p></form>
   {#snippet footer()}<Button disabled={Boolean(demo.saving)} variant="outline" onclick={() => formOpen = false}>Cancel</Button><Button loading={Boolean(demo.saving)} disabled={demo.canManage === false} type="submit" form={`${uid}-form`}><Icon name="Check" size={15} />{editingId ? 'Save changes' : 'Add vehicle'}</Button>{/snippet}
 </Modal>
 
@@ -151,4 +152,6 @@
 <style>
   .head-right { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
   .delete-action { color: var(--danger); }
+  .vehicle-open { display: block; color: inherit; text-decoration: none; }
+  .vehicle-open:hover .admin-record-name, a.vehicle-open:hover { color: var(--forest); text-decoration: underline; }
 </style>

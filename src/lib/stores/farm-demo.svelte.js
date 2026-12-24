@@ -205,7 +205,7 @@ export class FarmDemo {
     if (Object.keys(errors).length) return { ok: false, errors };
     let contactId = draft.contactId;
     if (contactId === 'new') {
-      const created = this.saveContact({ name: draft.contactName, details: draft.contactDetails ?? '' });
+      const created = this.saveContact({ name: draft.contactName, details: draft.contactDetails ?? '', gpayLast4: draft.contactGpayLast4 ?? '' });
       if (!created.ok) return created;
       contactId = created.record.id;
     }
@@ -253,9 +253,58 @@ export class FarmDemo {
   }
 
   saveTrip(draft) {
-    const errors = validateTrip(draft, { trips: this.trips, vehicles: this.masters.vehicles, employees: this.employees, salaryPayments: this.driverSalaryPayments });
+    const errors = validateTrip(draft, { trips: this.trips, vehicles: this.masters.vehicles, employees: this.employees, destinations: this.masters.destinations, salaryPayments: this.driverSalaryPayments });
     if (Object.keys(errors).length) return { ok: false, errors };
-    const values = { date: draft.date, vehicleId: draft.vehicleId, driverId: draft.driverId, coDriverId: draft.coDriverId ?? '', loaderId: draft.loaderId ?? '', destination: draft.destination.trim(), notes: (draft.notes ?? '').trim(), salaryPaise: draft.salary === '' || draft.salary === undefined || draft.salary === null ? null : toHundredths(draft.salary) };
+    let vehicleId = draft.vehicleId;
+    if (vehicleId === 'new') {
+      const created = this.saveMaster('vehicles', { registration: draft.vehicleRegistration, name: draft.vehicleName ?? '' });
+      if (!created.ok) return { ok: false, errors: { vehicleRegistration: created.error } };
+      vehicleId = created.record.id;
+    }
+    let destinationId = draft.destinationId ?? '';
+    let destination = '';
+    if (destinationId === 'new') {
+      const destName = String(draft.destinationName ?? '').trim().replace(/\s+/g, ' ');
+      const existingDest = this.masters.destinations.find(d => d.name.trim().toLowerCase() === destName.toLowerCase());
+      if (existingDest) {
+        destinationId = existingDest.id;
+        destination = existingDest.name;
+      } else {
+        const created = this.saveMaster('destinations', { name: destName, description: '' });
+        if (!created.ok) return { ok: false, errors: { destinationName: created.error } };
+        destinationId = created.record.id;
+        destination = created.record.name;
+      }
+    } else if (destinationId) {
+      const dest = this.masters.destinations.find(d => d.id === destinationId);
+      destination = dest?.name ?? String(draft.destination ?? '').trim();
+    } else {
+      destination = String(draft.destination ?? '').trim();
+      const existingDest = this.masters.destinations.find(d => d.name.trim().toLowerCase() === destination.toLowerCase());
+      if (existingDest) {
+        destinationId = existingDest.id;
+        destination = existingDest.name;
+      } else if (destination) {
+        const created = this.saveMaster('destinations', { name: destination, description: '' });
+        if (created.ok) { destinationId = created.record.id; destination = created.record.name; }
+      }
+    }
+    const coDriverId = draft.coDriverId ?? '';
+    const loaderId = draft.loaderId ?? '';
+    const parsePay = val => (val === '' || val === undefined || val === null ? null : toHundredths(val));
+    const values = {
+      date: draft.date,
+      vehicleId,
+      driverId: draft.driverId,
+      coDriverId,
+      loaderId,
+      destinationId,
+      destination,
+      notes: (draft.notes ?? '').trim(),
+      salaryPaise: parsePay(draft.salary),
+      coDriverPayPaise: coDriverId ? parsePay(draft.coDriverPay) : null,
+      loaderPayPaise: loaderId ? parsePay(draft.loaderPay) : null
+    };
     let trip = this.trips.find(item => item.id === draft.id);
     if (trip) Object.assign(trip, values);
     else {
@@ -278,7 +327,11 @@ export class FarmDemo {
     const trip = this.trips.find(item => item.id === id);
     if (!trip) return { ok: false, error: 'This trip is no longer available.' };
     const remaining = this.trips.filter(item => item.id !== id);
-    if (driverPaySummary(trip.driverId, remaining, this.driverSalaryPayments).duePaise < 0) return { ok: false, error: 'Removing this trip would put recorded salary payments above agreed pay. Correct those payment records first.' };
+    for (const empId of [trip.driverId, trip.coDriverId, trip.loaderId].filter(Boolean)) {
+      if (driverPaySummary(empId, remaining, this.driverSalaryPayments).duePaise < 0) {
+        return { ok: false, error: 'Removing this trip would put recorded salary payments above agreed pay. Correct those payment records first.' };
+      }
+    }
     this.trips.splice(this.trips.indexOf(trip), 1);
     this.tripExpenses = this.tripExpenses.filter(expense => expense.tripId !== id);
     return { ok: true };
@@ -317,14 +370,44 @@ export class FarmDemo {
     if (Object.keys(errors).length) return { ok: false, errors };
     let contactId = draft.contactId;
     if (contactId === 'new') {
-      const created = this.saveContact({ name: draft.contactName, details: draft.contactDetails ?? '' });
+      const created = this.saveContact({ name: draft.contactName, details: draft.contactDetails ?? '', gpayLast4: draft.contactGpayLast4 ?? '' });
       if (!created.ok) return created;
       contactId = created.record.id;
     }
-    const pigWeightsKg = draft.pigWeightsKg.map(weight => toHundredths(weight) / 100);
-    const weightKg = pigWeightsKg.reduce((sum, weight) => sum + toHundredths(weight), 0) / 100;
-    const discountKg = (draft.discountKg === '' || draft.discountKg === null || draft.discountKg === undefined ? 0 : toHundredths(draft.discountKg)) / 100;
-    const values = { date: draft.date, contactId, pigCount: Number(draft.pigCount), pigWeightsKg, weightKg, discountKg, ratePaise: toHundredths(draft.pricePerKg), totalPaise: saleTotalPaise(weightKg, draft.pricePerKg, discountKg), notes: (draft.notes ?? '').trim() };
+    const parseGroup = (countRaw, weightsRaw, discountRaw, rateRaw) => {
+      const count = Number(countRaw) || 0;
+      if (!count) return { count: 0, weightsKg: [], weightKg: 0, discountKg: 0, ratePaise: 0, subtotalPaise: 0 };
+      const weightsKg = (Array.isArray(weightsRaw) ? weightsRaw.slice(0, count) : []).map(weight => toHundredths(weight) / 100);
+      const weightKg = weightsKg.reduce((sum, weight) => sum + toHundredths(weight), 0) / 100;
+      const discountKg = (discountRaw === '' || discountRaw === null || discountRaw === undefined ? 0 : toHundredths(discountRaw)) / 100;
+      const ratePaise = toHundredths(rateRaw) ?? 0;
+      const subtotalPaise = saleTotalPaise(weightKg, rateRaw, discountKg) ?? 0;
+      return { count, weightsKg, weightKg, discountKg, ratePaise, subtotalPaise };
+    };
+    const pigs = parseGroup(draft.pigCount, draft.pigWeightsKg, draft.discountKg, draft.pricePerKg);
+    const piglets = parseGroup(draft.pigletCount, draft.pigletWeightsKg, draft.pigletDiscountKg, draft.pigletPricePerKg);
+    const damaged = parseGroup(draft.damagedCount, draft.damagedWeightsKg, draft.damagedDiscountKg, draft.damagedPricePerKg);
+    const values = {
+      date: draft.date,
+      contactId,
+      pigCount: pigs.count,
+      pigWeightsKg: pigs.weightsKg,
+      weightKg: pigs.weightKg,
+      discountKg: pigs.discountKg,
+      ratePaise: pigs.ratePaise,
+      pigletCount: piglets.count,
+      pigletWeightsKg: piglets.weightsKg,
+      pigletWeightKg: piglets.weightKg,
+      pigletDiscountKg: piglets.discountKg,
+      pigletRatePaise: piglets.ratePaise,
+      damagedCount: damaged.count,
+      damagedWeightsKg: damaged.weightsKg,
+      damagedWeightKg: damaged.weightKg,
+      damagedDiscountKg: damaged.discountKg,
+      damagedRatePaise: damaged.ratePaise,
+      totalPaise: pigs.subtotalPaise + piglets.subtotalPaise + damaged.subtotalPaise,
+      notes: (draft.notes ?? '').trim()
+    };
     const existing = this.sales.find(sale => sale.id === draft.id);
     if (existing) { Object.assign(existing, values); return { ok: true, record: existing }; }
     const record = { ...values, id: crypto.randomUUID(), code: `SAL-${String(this.nextSaleNumber++).padStart(4, '0')}` };
@@ -438,7 +521,8 @@ export class FarmDemo {
     }
     const name = clean(record.name);
     if (!name) return { ok: false, error: 'Enter a name.' };
-    if (name.length > 60) return { ok: false, error: 'Keep the name within 60 characters.' };
+    const maxNameLen = collection === 'destinations' ? 120 : 60;
+    if (name.length > maxNameLen) return { ok: false, error: `Keep the name within ${maxNameLen} characters.` };
     if (records.some(item => item.id !== existing?.id && item.name.trim().replace(/\s+/g, ' ').toLowerCase() === name.toLowerCase())) {
       return { ok: false, error: 'This name already exists. Edit the existing record instead.' };
     }
@@ -446,6 +530,11 @@ export class FarmDemo {
     if (description.length > 120) return { ok: false, error: 'Keep the description within 120 characters.' };
     if (existing) {
       Object.assign(existing, { name, description });
+      if (collection === 'destinations') {
+        for (const trip of this.trips) {
+          if (trip.destinationId === existing.id) trip.destination = name;
+        }
+      }
       return { ok: true, record: existing };
     }
     const saved = { id: crypto.randomUUID(), name, description, active: true };
@@ -482,6 +571,8 @@ export class FarmDemo {
         || this.advanceExpenses.some(row => row.categoryId === id);
     } else if (collection === 'vehicles') {
       used = this.trips.some(row => row.vehicleId === id);
+    } else if (collection === 'destinations') {
+      used = this.trips.some(row => row.destinationId === id);
     }
     if (used) return { ok: false, error: 'This record is used in existing history. Deactivate it instead so past reports stay intact.' };
     const [removed] = records.splice(index, 1);

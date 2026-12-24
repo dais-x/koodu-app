@@ -20,7 +20,7 @@
   const demo = getFarmDemo(); const uid = $props.id();
   let open = $state(false); let editingId = $state(''); let date = $state(''); let repeating = $state(false);
   let kind = $state('feed'); let item = $state(''); let contactId = $state('');
-  let contactName = $state(''); let contactDetails = $state(''); let amount = $state(undefined);
+  let contactName = $state(''); let contactDetails = $state(''); let contactGpayLast4 = $state(''); let amount = $state(undefined);
   let categoryId = $state(''); let recurring = $state(false); let reference = $state('');
   let amountPaid = $state(0); let paymentModeId = $state(''); let notes = $state('');
   let noteOpen = $state(false); let errors = $state({});
@@ -42,7 +42,7 @@
     if (id && !record) { onnotify('This entry is no longer available.', 'error'); return; }
     editingId = copy ? '' : record?.id ?? ''; repeating = copy; date = copy ? localDateKey() : record?.date ?? localDateKey();
     kind = record?.kind ?? 'feed'; item = record?.item ?? ''; contactId = record?.contactId ?? '';
-    contactName = ''; contactDetails = ''; amount = record ? record.amountPaise / 100 : undefined;
+    contactName = ''; contactDetails = ''; contactGpayLast4 = ''; amount = record ? record.amountPaise / 100 : undefined;
     categoryId = record?.categoryId ?? ''; recurring = record?.recurring ?? false; reference = record?.reference ?? '';
     amountPaid = 0; paymentModeId = ''; notes = record?.notes ?? ''; noteOpen = Boolean(notes); errors = {}; open = true;
     advanceId = selectedAdvanceId; advanceAmount = undefined;
@@ -57,7 +57,7 @@
 
   async function save(event) {
     event.preventDefault(); const form = event.currentTarget;
-    const result = await demo.savePurchase({ id: editingId || undefined, date, kind, item, contactId, contactName, contactDetails, amount, categoryId, recurring, reference, amountPaid, paymentModeId, notes, advanceId, advanceAmount });
+    const result = await demo.savePurchase({ id: editingId || undefined, date, kind, item, contactId, contactName, contactDetails, contactGpayLast4, amount, categoryId, recurring, reference, amountPaid, paymentModeId, notes, advanceId, advanceAmount });
     if (!result.ok) { errors = result.errors; await tick(); form.querySelector('[aria-invalid="true"], [role="alert"]')?.focus(); return; }
     open = false; onnotify(`${result.record.code} ${editingId ? 'updated' : 'added'}.`);
     await tick(); onsaved(result.record.id);
@@ -72,7 +72,7 @@
     <Select label="Entry type" bind:value={kind} options={purchaseTypes} required error={errors.kind} />
     <Input label="Item / expense description" bind:value={item} required maxlength={100} placeholder={kind === 'feed' ? 'e.g. Pig feed · Grower mix' : kind === 'operating' ? 'e.g. Farm shed rent' : 'e.g. Cleaning supplies'} error={errors.item} />
     <Select label="Vendor / F. contact" bind:value={contactId} options={contacts} required placeholder="Choose a contact" error={errors.contactId} />
-    {#if contactId === 'new'}<Input label="Contact name" bind:value={contactName} required maxlength={80} placeholder="e.g. CP Feed" error={errors.contactName} /><Input label="Phone / note (optional)" bind:value={contactDetails} maxlength={500} placeholder="Phone or note" error={errors.contactDetails} />{/if}
+    {#if contactId === 'new'}<Input label="Contact name" bind:value={contactName} required maxlength={80} placeholder="e.g. CP Feed" error={errors.contactName} /><Input label="GPay last 4 digits (optional)" bind:value={contactGpayLast4} maxlength={4} inputmode="numeric" placeholder="e.g. 4821" error={errors.contactGpayLast4} /><Input label="Phone / note (optional)" bind:value={contactDetails} maxlength={500} placeholder="Phone or note" error={errors.contactDetails} />{/if}
     <Input label="Total amount (₹)" type="number" inputmode="decimal" min="0.01" step="0.01" bind:value={amount} required placeholder="Enter the purchase or expense amount" error={errors.amount} />
     {#if kind === 'operating'}<Select label="Expense category" bind:value={categoryId} options={categories} required placeholder="Choose an expense category" error={errors.categoryId} />{#if !categories.length}<p class="purchase-error" role="alert">No active category. <a href={resolve('/admin?section=expenses')}>Configure expense categories in Admin.</a></p>{/if}<div><Checkbox label="This is a recurring expense" bind:checked={recurring} />{#if recurring}<p class="purchase-hint">Only this occurrence is recorded. Future charges and payments are not generated.</p>{/if}</div>{/if}
     <Input label={recurring && kind === 'operating' ? 'Period / reference (optional)' : 'Bill / reference (optional)'} bind:value={reference} maxlength={80} placeholder={recurring ? 'e.g. November rent' : 'Optional vendor reference'} error={errors.reference} />

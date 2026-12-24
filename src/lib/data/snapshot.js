@@ -10,12 +10,18 @@ export function mapRecord(row) {
   if ('weightHundredths' in result) result.weightKg = result.weightHundredths / 100;
   if ('discountWeightHundredths' in result) result.discountKg = result.discountWeightHundredths / 100;
   if (Array.isArray(result.pigWeightsHundredths)) result.pigWeightsKg = result.pigWeightsHundredths.map(weight => weight / 100);
+  if ('pigletWeightHundredths' in result) result.pigletWeightKg = result.pigletWeightHundredths / 100;
+  if ('pigletDiscountWeightHundredths' in result) result.pigletDiscountKg = result.pigletDiscountWeightHundredths / 100;
+  if (Array.isArray(result.pigletWeightsHundredths)) result.pigletWeightsKg = result.pigletWeightsHundredths.map(weight => weight / 100);
+  if ('damagedWeightHundredths' in result) result.damagedWeightKg = result.damagedWeightHundredths / 100;
+  if ('damagedDiscountWeightHundredths' in result) result.damagedDiscountKg = result.damagedDiscountWeightHundredths / 100;
+  if (Array.isArray(result.damagedWeightsHundredths)) result.damagedWeightsKg = result.damagedWeightsHundredths.map(weight => weight / 100);
   return result;
 }
 
 export function emptyFarm() {
   return {
-    masters: { tasks: [], payments: [], expenses: [], vehicles: [] },
+    masters: { tasks: [], payments: [], expenses: [], vehicles: [], destinations: [] },
     employees: [], contacts: [], attendance: [], sales: [], salePayments: [],
     trips: [], tripExpenses: [], driverSalaryPayments: [], purchases: [],
     vendorPayments: [], manualTransactions: [], cashAdvances: [], advanceMatches: [], advanceExpenses: []
@@ -31,11 +37,14 @@ export function mapSnapshot(raw) {
   const transactions = list('financial_transactions');
   return {
     masters: {
-      tasks: list('tasks'), payments: list('payment_modes'), expenses: list('expense_categories'),
-      vehicles: list('vehicles').map(row => ({ ...row, driverId: row.driverId ?? '' }))
+      tasks: list('tasks'),
+      payments: list('payment_modes'),
+      expenses: list('expense_categories'),
+      vehicles: list('vehicles').map(row => ({ ...row, driverId: row.driverId ?? '' })),
+      destinations: Array.isArray(raw.destinations) ? raw.destinations.map(mapRecord) : []
     },
     employees: list('employees').map(row => ({ ...row, defaultWagePaise: row.defaultWagePaise ?? 0, aadharNumber: row.aadharNumber ?? '' })),
-    contacts: list('contacts').map(row => ({ ...row, details: row.details ?? '', active: row.active !== false })),
+    contacts: list('contacts').map(row => ({ ...row, details: row.details ?? '', gpayLast4: row.gpayLast4 ?? '', active: row.active !== false })),
     attendance: list('attendance').map(row => ({
       ...row,
       workItems: Array.isArray(row.workItems) ? row.workItems : (row.notes ? String(row.notes).split(/\r?\n/).map(item => item.trim()).filter(Boolean) : []),
@@ -45,8 +54,27 @@ export function mapSnapshot(raw) {
       petrolExpensePaise: row.petrolExpensePaise ?? 0,
       petrolPaidPaise: row.petrolPaidPaise ?? 0
     })),
-    sales: list('sales'),
-    trips: list('trips').map(row => ({ ...row, coDriverId: row.coDriverId ?? '', loaderId: row.loaderId ?? '' })),
+    sales: list('sales').map(row => ({
+      ...row,
+      pigletCount: row.pigletCount ?? 0,
+      pigletWeightsKg: Array.isArray(row.pigletWeightsKg) ? row.pigletWeightsKg : [],
+      pigletWeightKg: row.pigletWeightKg ?? 0,
+      pigletDiscountKg: row.pigletDiscountKg ?? 0,
+      pigletRatePaise: row.pigletRatePaise ?? 0,
+      damagedCount: row.damagedCount ?? 0,
+      damagedWeightsKg: Array.isArray(row.damagedWeightsKg) ? row.damagedWeightsKg : [],
+      damagedWeightKg: row.damagedWeightKg ?? 0,
+      damagedDiscountKg: row.damagedDiscountKg ?? 0,
+      damagedRatePaise: row.damagedRatePaise ?? 0
+    })),
+    trips: list('trips').map(row => ({
+      ...row,
+      destinationId: row.destinationId ?? '',
+      coDriverId: row.coDriverId ?? '',
+      loaderId: row.loaderId ?? '',
+      coDriverPayPaise: row.coDriverPayPaise ?? null,
+      loaderPayPaise: row.loaderPayPaise ?? null
+    })),
     purchases: list('purchases').map(row => ({ ...row, categoryId: row.categoryId ?? '' })),
     salePayments: transactions.filter(row => row.source === 'sales'),
     vendorPayments: transactions.filter(row => row.source === 'purchases'),

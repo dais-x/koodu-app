@@ -35,6 +35,7 @@
   let editOpen = $state(false);
   let editName = $state('');
   let editDetails = $state('');
+  let editGpayLast4 = $state('');
   let editActive = $state(true);
   let editErrors = $state({});
   let transactionEditor = $state();
@@ -64,6 +65,7 @@
     if (!contact) return;
     editName = contact.name;
     editDetails = contact.details ?? '';
+    editGpayLast4 = contact.gpayLast4 ?? '';
     editActive = contact.active !== false;
     editErrors = {};
     editOpen = true;
@@ -76,6 +78,7 @@
       id: contactId,
       name: editName,
       details: editDetails,
+      gpayLast4: editGpayLast4,
       active: editActive
     });
     if (!result.ok) {
@@ -109,6 +112,7 @@
         <div class="profile-title-line"><h2 id={`${uid}-heading`}>{contactLabel(contact)}</h2><StatusBadge active={contact.active !== false} /></div>
         <p class="profile-code">
           {contact.code} · F. contact (Vendor / Customer / Finance)
+          {#if contact.gpayLast4} · GPay ••••{contact.gpayLast4}{/if}
           {#if contact.details} · {contact.details}{/if}
         </p>
       </div>
@@ -157,6 +161,7 @@
   <Modal busy={Boolean(demo.saving)} bind:open={editOpen} title="Edit F. contact" description={contact.code}>
     <form id={`${uid}-edit-form`} class="admin-form" onsubmit={saveEdit} novalidate>
       <Input label="Name" bind:value={editName} required maxlength={80} placeholder="e.g. CP Feed or Biju" error={editErrors.name} autocomplete="off" hint="Shown as F.{editName.trim() || 'Name'}." />
+      <Input label="GPay account last 4 digits (optional)" bind:value={editGpayLast4} maxlength={4} inputmode="numeric" placeholder="e.g. 4821" error={editErrors.gpayLast4} hint="Last 4 digits shown in GPay for quick verification." />
       <Textarea label="Phone / details (optional)" bind:value={editDetails} maxlength={500} placeholder="Phone or note" error={editErrors.details} />
       <Checkbox label="Active" bind:checked={editActive} />
       {#if editErrors.record}<p class="request-error" role="alert">{editErrors.record}</p>{/if}
