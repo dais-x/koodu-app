@@ -2,9 +2,12 @@ import { gsap } from 'gsap';
 
 // Core GSAP defaults (gsap-core). Core engine only — no ScrollTrigger plugin or per-button observers.
 gsap.defaults({
-  duration: 0.34,
-  ease: 'power3.out'
+  duration: 0.32,
+  ease: 'power2.out'
 });
+
+// Prevent frame-jump snapping when a route mounts right after a slow frame on low-end GPUs.
+gsap.ticker.lagSmoothing(500, 33);
 
 const MOTION_QUERY = 'screen and (prefers-reduced-motion: no-preference)';
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
@@ -12,7 +15,7 @@ const COMPACT_QUERY = '(max-width: 600px)';
 const BLOCK_SELECTOR =
   '.panel, [class$="-heading"], .stat-card, .metric-card, .profile-stats > div, [class$="-summary"] > div, .fleet-overview > div, .login-form-area, .outstanding, .view-selector, .section-selector, .date-toolbar';
 const MAX_BLOCKS = 10;
-const MAX_STAGGER_TOTAL = 0.22;
+const MAX_STAGGER_TOTAL = 0.18;
 
 function getBlockTargets(root) {
   const matched = gsap.utils
@@ -41,15 +44,18 @@ function playEntrance(root, { headingFirst = true, isCompact = false } = {}) {
   const rest = headingFirst
     ? targets.filter((el) => !headings.includes(el))
     : targets;
-  const distance = isCompact ? 12 : 18;
-  const step = rest.length > 1 ? Math.min(0.045, MAX_STAGGER_TOTAL / (rest.length - 1)) : 0;
+  const distance = isCompact ? 10 : 12;
+  const step = rest.length > 1 ? Math.min(0.038, MAX_STAGGER_TOTAL / (rest.length - 1)) : 0;
 
+  // Promote layers only during the tween and clear willChange on finish (gsap-performance).
   const tl = gsap.timeline({
     defaults: {
-      duration: isCompact ? 0.28 : 0.36,
-      ease: 'power3.out',
+      duration: isCompact ? 0.28 : 0.34,
+      ease: 'power2.out',
+      force3D: true,
+      willChange: 'transform,opacity',
       overwrite: 'auto',
-      clearProps: 'transform,opacity'
+      clearProps: 'transform,opacity,willChange'
     }
   });
   if (headings.length) {
@@ -59,7 +65,7 @@ function playEntrance(root, { headingFirst = true, isCompact = false } = {}) {
     tl.from(
       rest,
       { y: distance, opacity: 0, stagger: step },
-      headings.length ? 0.06 : 0
+      headings.length ? 0.05 : 0
     );
   }
   return tl;
@@ -133,12 +139,14 @@ export function enterMotion(node) {
         activeTimeline = playEntrance(node, { headingFirst: false, isCompact });
       } else {
         activeTimeline = gsap.from(node, {
-          y: isCompact ? 10 : 14,
+          y: isCompact ? 10 : 12,
           opacity: 0,
           duration: 0.3,
-          ease: 'power3.out',
+          ease: 'power2.out',
+          force3D: true,
+          willChange: 'transform,opacity',
           overwrite: 'auto',
-          clearProps: 'transform,opacity'
+          clearProps: 'transform,opacity,willChange'
         });
       }
       window.addEventListener('beforeprint', finish);
@@ -164,7 +172,7 @@ export function tabMotion(key) {
 
 /**
  * Entrance animation for native <dialog> modals when opened from reactive state.
- * Bottom-sheet slide on phone (<=600px); crisp lift + scale on tablet/desktop.
+ * Bottom-sheet slide on phone (<=600px); smooth lift + scale on tablet/desktop.
  */
 export function dialogMotion(node) {
   if (!node) return () => {};
@@ -180,13 +188,15 @@ export function dialogMotion(node) {
       const { animate, isCompact } = context.conditions;
       if (!animate) return;
       activeTween = gsap.from(node, {
-        y: isCompact ? 48 : 22,
-        scale: isCompact ? 1 : 0.96,
+        y: isCompact ? 42 : 16,
+        scale: isCompact ? 1 : 0.97,
         autoAlpha: 0,
-        duration: isCompact ? 0.3 : 0.26,
-        ease: 'power3.out',
+        duration: isCompact ? 0.3 : 0.28,
+        ease: 'power2.out',
+        force3D: true,
+        willChange: 'transform,opacity',
         overwrite: 'auto',
-        clearProps: 'transform,opacity,visibility'
+        clearProps: 'transform,opacity,visibility,willChange'
       });
       window.addEventListener('beforeprint', finish);
       return () => {
@@ -209,9 +219,11 @@ export function drawerMotion(node) {
     gsap.from(node, {
       xPercent: -100,
       duration: 0.28,
-      ease: 'power3.out',
+      ease: 'power2.out',
+      force3D: true,
+      willChange: 'transform',
       overwrite: 'auto',
-      clearProps: 'transform'
+      clearProps: 'transform,willChange'
     });
   }, node);
   return () => mm.revert();
@@ -243,17 +255,17 @@ export function toastMotion(node, { tone = 'success', ondismiss = () => {} } = {
         }
         return;
       }
-      tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
+      tl = gsap.timeline({ defaults: { ease: 'power2.out', force3D: true } });
       tl.addLabel('enter', 0).fromTo(
         node,
-        { y: 18, scale: 0.96, autoAlpha: 0 },
-        { y: 0, scale: 1, autoAlpha: 1, duration: 0.26, overwrite: 'auto' },
+        { y: 16, scale: 0.96, autoAlpha: 0 },
+        { y: 0, scale: 1, autoAlpha: 1, duration: 0.28, overwrite: 'auto' },
         'enter'
       );
       if (tone !== 'error') {
         tl.addLabel('exit', '+=2.8').to(
           node,
-          { y: 10, autoAlpha: 0, duration: 0.2, ease: 'power2.in', onComplete: finish },
+          { y: 10, autoAlpha: 0, duration: 0.22, ease: 'power2.in', onComplete: finish },
           'exit'
         );
       }
@@ -273,8 +285,9 @@ export function toastMotion(node, { tone = 'success', ondismiss = () => {} } = {
       exitTween = gsap.to(node, {
         y: 10,
         autoAlpha: 0,
-        duration: 0.16,
+        duration: 0.18,
         ease: 'power2.in',
+        force3D: true,
         overwrite: 'auto',
         onComplete: () => {
           mm.revert();
@@ -337,7 +350,7 @@ export function selectionMotion(activeIndex) {
 
     state.tween?.kill();
     if (!state.ready || prefersReduced) {
-      gsap.set(indicator, { x, y, autoAlpha: 1 });
+      gsap.set(indicator, { x, y, autoAlpha: 1, force3D: true });
       state.ready = true;
       return;
     }
@@ -347,7 +360,8 @@ export function selectionMotion(activeIndex) {
       y,
       autoAlpha: 1,
       duration: 0.28,
-      ease: 'power3.out',
+      ease: 'power2.out',
+      force3D: true,
       overwrite: 'auto',
       onUpdate: () => {
         if (!indicator.isConnected) state.tween?.kill();

@@ -28,10 +28,11 @@
 
 <style>
   .segmented { position: relative; display: inline-grid; grid-template-columns: repeat(var(--segments), minmax(0, 1fr)); max-width: 100%; gap: 3px; padding: 4px; border: 1px solid var(--border); border-radius: 8px; background: var(--muted-surface); }
-  .segment-indicator { position: absolute; top: 0; left: 0; border-radius: 5px; background: var(--surface); border: 1px solid var(--segment-border); box-shadow: var(--segment-shadow); pointer-events: none; opacity: 0; visibility: hidden; z-index: 0; }
+  .segment-indicator { position: absolute; top: 0; left: 0; border-radius: 5px; background: var(--surface); border: 1px solid var(--segment-border); box-shadow: var(--segment-shadow); pointer-events: none; opacity: 0; visibility: hidden; z-index: 0; will-change: transform; }
   button { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 9px 13px; background: transparent; border: 1px solid transparent; border-radius: 5px; color: var(--muted-foreground); font-size: var(--phone-label, 12px); font-weight: 500; transition: background 160ms, box-shadow 160ms, color 160ms; }
   button:hover { color: var(--foreground); }
   button[aria-pressed='true'] { background: var(--surface); color: var(--foreground); border-color: var(--segment-border); box-shadow: var(--segment-shadow); }
+  .segmented:global(.has-indicator) button { transition: color 180ms ease; }
   .segmented:global(.has-indicator) button[aria-pressed='true'] { background: transparent; border-color: transparent; box-shadow: none; }
   button span { white-space: nowrap; }
   .count { min-width: 17px; font-size: var(--phone-caption, 10px); padding: 0 4px; border-radius: 3px; color: var(--muted-foreground); background: var(--muted-surface); }
