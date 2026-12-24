@@ -1,10 +1,10 @@
 <script>
   import { MediaQuery } from 'svelte/reactivity';
   import EmptyState from './EmptyState.svelte';
-  let { rows = [], columns = [], caption = 'Records', cellContent, emptyTitle = 'No matching records', emptyDescription = 'Try a different search or reset your filters.', cardsOnTablet = false } = $props();
+  let { rows = [], columns = [], caption = 'Records', cellContent, emptyTitle = 'No matching records', emptyDescription = 'Try a different search or reset your filters.', cardsOnTablet = false, alwaysTable = false } = $props();
   const phoneQuery = new MediaQuery('screen and (max-width: 600px)', false);
   const tabletQuery = new MediaQuery('screen and (max-width: 1000px)', false);
-  let showCards = $derived(cardsOnTablet ? tabletQuery.current : phoneQuery.current);
+  let showCards = $derived(!alwaysTable && (cardsOnTablet ? tabletQuery.current : phoneQuery.current));
 </script>
 
 {#snippet cell(row, column)}
@@ -14,7 +14,7 @@
 
 {#if rows.length}
   {#if !showCards}
-    <div class="desktop-table">
+    <div class={['desktop-table', { 'grid-table': alwaysTable }]}>
       <table>
         <caption class="sr-only">{caption}</caption>
         <thead>
@@ -98,6 +98,11 @@
   tr:last-child td { border-bottom: 0; }
   tbody tr { transition: background 140ms ease; }
   tbody tr:hover { background: var(--table-hover); }
+  .grid-table th, .grid-table td { border-right: 1px solid var(--border); padding: 10px 12px; }
+  .grid-table th:last-child, .grid-table td:last-child { border-right: 0; }
+  .grid-table th { border-top: 1px solid var(--border); }
+  .grid-table tbody tr:nth-child(even) { background: var(--table-header); }
+  .grid-table tbody tr:hover { background: var(--accent); }
 
   /* Uniform styling for common cell elements rendered by any module inside ResponsiveTable. */
   .desktop-table :global(:is(.sales-money, .purchase-money, .fleet-money, .report-money, .wage-amount, .profile-money)) {

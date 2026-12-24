@@ -20,7 +20,7 @@
   import { purchaseTypes, purchaseTypeName, filterPurchases, summarizePurchases } from '$lib/utils/purchases.js';
   import { formatDate, formatPaise } from '$lib/utils/format.js';
   const demo = getFarmDemo();
-  const views = [{ value: 'history', label: 'Purchase history' }, { value: 'vendors', label: 'Vendor payables' }];
+  const views = [{ value: 'history', label: 'Purchase history' }, { value: 'vendors', label: 'Vendor balances' }];
   const statuses = [{ value: 'all', label: 'All statuses' }, { value: 'outstanding', label: 'Outstanding only' }, { value: 'paid', label: 'Paid' }, { value: 'partial', label: 'Partially paid' }, { value: 'pending', label: 'Pending' }];
   const kinds = [{ value: 'all', label: 'All entry types' }, ...purchaseTypes];
   let view = $state('history'); let ready = $state(false); let query = $state(''); let status = $state('all');
@@ -59,8 +59,8 @@
 <div class="purchases-heading"><div><h1>Purchase history</h1><p>Log purchases and operational costs. Keep vendor dues clear.</p></div><Button mobileAction="New purchase / expense" onclick={() => editor.show()} disabled={!ready || demo.canWrite === false}><Icon name="Plus" size={16} />New entry</Button></div>
 {#if !ready}<div class="panel loading-panel"><Loading label="Loading purchases…" /></div>
 {:else}
-  <div class="purchases-summary" aria-label={view === 'history' ? 'Summary for shown entries' : 'Summary for all vendor entries'}><div><span>Purchases & expenses</span><strong>{formatPaise(summary.totalPaise)}</strong></div><div><span>Amount paid</span><strong>{formatPaise(summary.paidPaise)}</strong></div><div><span>Outstanding payables</span><strong class="purchase-warning">{formatPaise(summary.duePaise)}</strong></div><div><span>Operational expenses</span><strong>{formatPaise(summary.operatingPaise)}</strong></div></div>
-  <p class="summary-note">{view === 'history' ? 'Summary for shown entries.' : 'Summary for all vendor entries.'} Operational expenses are included in the total. Paid includes all payments against these entries.</p>
+  <div class="purchases-summary" aria-label={view === 'history' ? 'Summary for shown entries' : 'Summary for all vendor entries'}><div><span>Total purchases</span><strong>{formatPaise(summary.totalPaise)}</strong></div><div><span>Paid</span><strong>{formatPaise(summary.paidPaise)}</strong></div><div><span>Total owed</span><strong class="purchase-warning">{formatPaise(summary.duePaise)}</strong></div><div><span>Other expenses</span><strong>{formatPaise(summary.operatingPaise)}</strong></div></div>
+  <p class="summary-note">{view === 'history' ? 'Totals for the bills shown below.' : 'Totals across all vendors.'}</p>
   <div class="purchase-views"><SegmentedControl bind:value={view} options={views} label="Purchase view" /></div>
   {#if view === 'history'}<section class="panel" aria-labelledby="purchase-history-heading"><div class="panel-heading"><div><h2 id="purchase-history-heading">Purchases & expenses</h2><p>Feed, operational supplies and individual recurring expense occurrences.</p></div><Button variant="outline" onclick={() => reportOpen = true}><Icon name="Printer" size={16} />Print report</Button></div>
     <div class="main-filters"><Input label="Search entries" type="search" bind:value={query} placeholder="Vendor, item, reference or notes…" /><Select label="Payment status" bind:value={status} options={statuses} /></div>
