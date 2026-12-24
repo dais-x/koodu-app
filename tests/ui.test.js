@@ -19,8 +19,10 @@ vi.mock('$lib/stores/context.js', () => ({
 vi.mock('$lib/utils/motion.js', () => ({
   controlMotion: () => () => {},
   dialogMotion: () => () => {},
+  drawerMotion: () => () => {},
   enterMotion: () => () => {},
   selectionMotion: () => () => {},
+  toastMotion: () => ({ dismiss: () => {}, revert: () => {} }),
   workspaceMotion: () => () => {}
 }));
 

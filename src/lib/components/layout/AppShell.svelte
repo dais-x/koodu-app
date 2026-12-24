@@ -1,6 +1,6 @@
 <script>
   import { resolve } from '$app/paths';
-  import { setContext } from 'svelte';
+  import { setContext, untrack } from 'svelte';
   import { goto } from '$app/navigation';
   import { mobileLayoutKey, mobileFallback } from '$lib/navigation/layout.js';
   import Icon from '$lib/components/ui/Icon.svelte';
@@ -9,13 +9,29 @@
   import WorkspaceSync from './WorkspaceSync.svelte';
   import { getAccount } from '$lib/stores/account.svelte.js';
   import { getFarmDemo } from '$lib/stores/context.js';
+  import { drawerMotion, workspaceMotion } from '$lib/utils/motion.js';
   const account = getAccount(); const farm = getFarmDemo();
   let { children, active = 'attendance', currentPage = 'Employees' } = $props();
   let collapsed = $state(false);
   let drawer;
+  let stopDrawerMotion;
   let actions = $state.raw([]);
   let headerHeight = $state(68);
   let barHeight = $state(80);
+  function openDrawer() {
+    if (!drawer || drawer.open) return;
+    drawer.showModal();
+    stopDrawerMotion?.();
+    stopDrawerMotion = drawerMotion(drawer);
+  }
+  function closeDrawer() {
+    if (drawer?.open) drawer.close();
+  }
+  function onDrawerClose() {
+    stopDrawerMotion?.();
+    stopDrawerMotion = undefined;
+  }
+  $effect(() => () => stopDrawerMotion?.());
   $effect(() => {
     const root = document.documentElement;
     root.style.setProperty('--app-scroll-top', `${headerHeight + 16}px`);
@@ -25,10 +41,18 @@
       root.style.removeProperty('--app-scroll-bottom');
     };
   });
+  let nextActionId = 0;
   setContext(mobileLayoutKey, {
     register(value) {
-      actions = [...actions, value];
-      return () => { actions = actions.filter(item => item !== value); };
+      const entry = { ...value, id: ++nextActionId };
+      untrack(() => {
+        actions = [...actions, entry];
+      });
+      return () => {
+        untrack(() => {
+          actions = actions.filter(item => item.id !== entry.id);
+        });
+      };
     }
   });
 </script>
@@ -44,15 +68,15 @@
   </aside>
   <div class="workspace" style:--mobile-header-height={`${headerHeight}px`} style:--mobile-bar-height={`${barHeight}px`}>
     <header class="topbar" bind:clientHeight={headerHeight}>
-      <div class="breadcrumb"><button class="icon-button mobile-menu" aria-label="Open navigation" aria-haspopup="dialog" onclick={() => drawer.showModal()}><Icon name="Menu" size={20} /></button><span class="mobile-brand"><Brand small /></span><span class="desktop-crumb">Workspace<Icon name="ChevronRight" size={14} /></span><span class="breadcrumb-page">{currentPage}</span></div>
+      <div class="breadcrumb"><button class="icon-button mobile-menu" aria-label="Open navigation" aria-haspopup="dialog" onclick={openDrawer}><Icon name="Menu" size={20} /></button><span class="mobile-brand"><Brand small /></span><span class="desktop-crumb">Workspace<Icon name="ChevronRight" size={14} /></span><span class="breadcrumb-page">{currentPage}</span></div>
       <WorkspaceSync />
     </header>
     {#if !account.demoMode && farm.message}<div class="workspace-message" role={farm.pending || farm.stale ? 'alert' : 'status'}>{farm.message}</div>{/if}
     {#if !account.demoMode && account.error}<div class="workspace-message" role="alert">{account.error}</div>{/if}
-    <main id="main" tabindex="-1">{@render children?.()}</main>
+    <main id="main" tabindex="-1" {@attach workspaceMotion(active)}>{@render children?.()}</main>
     <div class="mobile-action-bar" aria-label="Page actions" bind:clientHeight={barHeight} style:--action-count={Math.max(1, actions.length)}>
       {#if actions.length}
-        {#each actions as item, index (`${item.label}-${index}`)}
+        {#each actions as item, index (item.id)}
           <button class="mobile-primary-action" class:secondary-action={actions.length > 1 && index === 0} disabled={item.disabled ?? false} onclick={() => item.run()}>{item.label}</button>
         {/each}
       {:else}
@@ -62,10 +86,10 @@
   </div>
 </div>
 
-<dialog class="navigation-drawer" bind:this={drawer} aria-labelledby="navigation-title">
-  <div class="drawer-header"><Brand /><button class="icon-button" aria-label="Close navigation" onclick={() => drawer.close()}><Icon name="X" size={20} /></button></div>
+<dialog class="navigation-drawer" bind:this={drawer} aria-labelledby="navigation-title" onclose={onDrawerClose}>
+  <div class="drawer-header"><Brand /><button class="icon-button" aria-label="Close navigation" onclick={closeDrawer}><Icon name="X" size={20} /></button></div>
   <h2 id="navigation-title" class="sr-only">Workspace navigation</h2>
-  <Navigation {active} onselect={() => drawer.close()} />
+  <Navigation {active} onselect={closeDrawer} />
 </dialog>
 
 <style>

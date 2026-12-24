@@ -7,6 +7,7 @@
   import { formatDate } from '$lib/utils/format.js';
   import { localDateKey } from '$lib/utils/attendance.js';
   import { printReport } from '$lib/native/print.js';
+  import { dialogMotion } from '$lib/utils/motion.js';
 
   let {
     open = $bindable(false),
@@ -28,6 +29,7 @@
     if (!dialog) return;
     if (open && !dialog.open) {
       dialog.showModal();
+      return dialogMotion(dialog);
     } else if (!open && dialog.open) {
       dialog.close();
     }

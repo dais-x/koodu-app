@@ -19,7 +19,7 @@ export default async function ({ mode }) {
       }
     },
     resolve: { preserveSymlinks: true },
-    optimizeDeps: { noDiscovery: true, include: [], exclude: ['svelte', 'clsx'] },
-    build: { target: 'esnext', minify: false }
+    optimizeDeps: { include: ['@supabase/supabase-js', 'gsap'], exclude: ['svelte', 'clsx'] },
+    build: { target: 'esnext' }
   };
 }

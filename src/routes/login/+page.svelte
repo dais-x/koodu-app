@@ -11,6 +11,7 @@
   import { getMobileSecurity } from '$lib/stores/mobile-security.svelte.js';
   import { getAccount } from '$lib/stores/account.svelte.js';
   import AccountForm from '$lib/components/auth/AccountForm.svelte';
+  import { enterMotion } from '$lib/utils/motion.js';
   const demo = getFarmDemo();
   const security = getMobileSecurity();
   const account = getAccount();
@@ -46,7 +47,7 @@
 
 <a class="skip-link" href="#login-main">Skip to login</a>
 <div class="login-page"><header class="login-header">{#if security.mobile && !security.eligible}<Brand />{:else}<a href={resolve('/')} aria-label="Koodu home"><Brand /></a><a href={resolve('/')} class="back-link">Back to workspace<Icon name="ArrowUpRight" size={15} /></a>{/if}</header>
-  <main id="login-main" class="login-main" tabindex="-1">
+  <main id="login-main" class="login-main" tabindex="-1" {@attach enterMotion}>
     {#if !account.demoMode}<AccountForm />{:else}<section class="login-form-area" aria-labelledby="login-title"><h1 id="login-title">Welcome back</h1><p class="login-subtitle">Sign in to your farm management workspace.</p>
       <form onsubmit={submit} novalidate><Input label="Username" bind:value={username} placeholder="Enter your username" autocomplete="username" required error={errors.username} maxlength={60} autocapitalize="none" spellcheck={false} /><Input label="Password" bind:value={password} type={showPassword ? 'text' : 'password'} placeholder="Enter your password" autocomplete="current-password" required error={errors.password} maxlength={100} /><Checkbox label="Show password" bind:checked={showPassword} />{#if credentialError}<p class="login-error" role="alert"><Icon name="CircleAlert" size={17} />{credentialError}</p>{/if}<Button type="submit" loading={signingIn}><Icon name="LogIn" size={16} />Sign in</Button></form>
     </section>{/if}

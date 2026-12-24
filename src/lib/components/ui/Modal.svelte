@@ -1,11 +1,15 @@
 <script>
   import Icon from '$lib/components/ui/Icon.svelte';
+  import { dialogMotion } from '$lib/utils/motion.js';
   let { open = $bindable(false), title, description = '', children, footer, busy = false, onclose = () => {} } = $props();
   let dialog;
   const uid = $props.id();
   $effect(() => {
     if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
+    if (open && !dialog.open) {
+      dialog.showModal();
+      return dialogMotion(dialog);
+    }
     if (!open && dialog.open) dialog.close();
   });
   function close() { open = false; onclose(); }
