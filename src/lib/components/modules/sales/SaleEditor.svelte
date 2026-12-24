@@ -10,6 +10,7 @@
   import { getFarmDemo } from '$lib/stores/context.js';
   import { localDateKey } from '$lib/utils/attendance.js';
   import { saleTotalPaise, toHundredths, saleBalance, parsePigCount, sumPigWeightsHundredths, netWeightKg, maxSalePigs } from '$lib/utils/sales.js';
+  import { dealPartyOptions } from '$lib/utils/people.js';
   import { formatPaise, formatWeight } from '$lib/utils/format.js';
   let { onnotify = () => {}, onsaved = () => {} } = $props();
   const demo = getFarmDemo();
@@ -30,7 +31,7 @@
   let noteOpen = $state(false);
   let errors = $state({});
   let existing = $derived(demo.sales.find(sale => sale.id === editingId));
-  let customerOptions = $derived([...demo.customers.map(customer => ({ value: customer.id, label: customer.name })), { value: 'new', label: '+ New customer' }]);
+  let customerOptions = $derived(dealPartyOptions(demo, 'customer'));
   let paymentOptions = $derived(demo.masters.payments.filter(mode => mode.active).map(mode => ({ value: mode.id, label: mode.name })));
   let pigCount = $derived(parsePigCount(pigCountInput));
   let activePigWeights = $derived(pigCount ? Array.from({ length: pigCount }, (_, index) => pigWeights[index]) : []);
@@ -87,12 +88,13 @@
   async function save(event) {
     event.preventDefault();
     const form = event.currentTarget;
+    const isPartyRef = customerId.startsWith('party:');
     const result = await demo.saveSale({
       id: editingId || undefined,
       date,
-      customerId,
-      customerName,
-      customerContact,
+      customerId: isPartyRef ? 'new' : customerId,
+      customerName: isPartyRef ? customerId.slice(6) : customerName,
+      customerContact: isPartyRef ? '' : customerContact,
       pigCount: pigCountInput,
       pigWeightsKg: pigCount ? activePigWeights : [],
       discountKg: discountKg ?? 0,
@@ -112,8 +114,8 @@
 <Modal busy={Boolean(demo.saving)} bind:open title={editingId ? 'Edit sale' : 'New pig sale'} description="Enter the number of pigs, each pig’s weight, any discount kg and the price per kilogram.">
   <form id={`${uid}-form`} class="sales-form" onsubmit={save} novalidate>
     <Input label="Sale date" type="date" bind:value={date} required lang="en-GB" error={errors.date} />
-    <Select label="Customer" bind:value={customerId} options={customerOptions} placeholder="Choose a customer" required error={errors.customerId} />
-    {#if customerId === 'new'}<Input label="Customer name" bind:value={customerName} required maxlength={80} placeholder="e.g. Green Valley Meats" error={errors.customerName} /><Input label="Contact details (optional)" bind:value={customerContact} maxlength={80} placeholder="Phone or a short contact reference" error={errors.customerContact} />{/if}
+    <Select label="Customer / F. contact" bind:value={customerId} options={customerOptions} placeholder="Choose a contact" required error={errors.customerId} />
+    {#if customerId === 'new'}<Input label="Contact name" bind:value={customerName} required maxlength={80} placeholder="e.g. F.Green Valley Meats" error={errors.customerName} /><Input label="Phone / note (optional)" bind:value={customerContact} maxlength={80} placeholder="Phone or note" error={errors.customerContact} />{/if}
     <Input label="No. of pigs" type="number" inputmode="numeric" min="1" max={maxSalePigs} step="1" bind:value={() => pigCountInput, updatePigCount} placeholder="e.g. 5" required error={errors.pigCount} hint={existing && !existing.pigCount ? `Previously recorded total weight: ${formatWeight(existing.weightKg)}. Enter the count and each pig’s weight to update.` : 'Weight fields appear below for each pig.'} />
     {#if pigCount}
       <div class="sales-pig-weights">

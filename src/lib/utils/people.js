@@ -136,7 +136,52 @@ export function validateEmployee(draft, employees = []) {
   };
 }
 
-const normName = value => String(value ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+export function normalizePartyKey(value) {
+  return String(value ?? '').trim().replace(/^f\.\s*/i, '').replace(/\s+/g, ' ').toLowerCase();
+}
+
+/**
+ * Unified dropdown options for everyone the farm deals with:
+ * F. contacts, vendors, and customers — deduplicated by name (ignoring "F." prefix).
+ * Value is the existing customer/vendor ID when present, or `party:<name>` so forms
+ * automatically create the linked row on save with zero duplicate mental models.
+ */
+export function dealPartyOptions(state = {}, target = 'vendor') {
+  const existing = target === 'customer' ? (state.customers ?? []) : (state.vendors ?? []);
+  const others = target === 'customer' ? (state.vendors ?? []) : (state.customers ?? []);
+  const byKey = new Map();
+  const seen = new Map();
+
+  for (const row of existing) {
+    const key = normalizePartyKey(row.name);
+    if (!key) continue;
+    byKey.set(key, row);
+    seen.set(key, { value: row.id, label: row.name, sortKey: key });
+  }
+  for (const person of (state.employees ?? []).filter(hasFinanceTag)) {
+    const label = personLabel(person);
+    const key = normalizePartyKey(person.name);
+    if (!key) continue;
+    if (byKey.has(key)) {
+      const match = byKey.get(key);
+      seen.set(key, { value: match.id, label: `${label}${person.active ? '' : ' (inactive)'}`, sortKey: key });
+    } else if (person.active) {
+      seen.set(key, { value: `party:${label}`, label, sortKey: key });
+    }
+  }
+  for (const row of others) {
+    const key = normalizePartyKey(row.name);
+    if (!key || seen.has(key)) continue;
+    seen.set(key, { value: `party:${row.name}`, label: row.name, sortKey: key });
+  }
+
+  return [
+    ...[...seen.values()].sort((a, b) => a.sortKey.localeCompare(b.sortKey)).map(({ value, label }) => ({ value, label })),
+    { value: 'new', label: '+ New F. contact' }
+  ];
+}
+
+const normName = normalizePartyKey;
 
 export function employeeTransactions(employeeId, state = {}) {
   const employees = state.employees ?? [];
