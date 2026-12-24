@@ -1,4 +1,5 @@
-import { shiftDate } from '../utils/attendance.js';
+import { createMockContacts } from './contacts.js';
+export { createMockContacts };
 
 export function createMockEmployees() {
   return [
@@ -10,13 +11,13 @@ export function createMockEmployees() {
     { id: 'employee-06', code: 'EMP-006', name: 'Devika Mohan', tags: 'E', details: '', defaultWagePaise: 65000, aadharNumber: '', active: true },
     { id: 'driver-arun', code: 'EMP-007', name: 'Arun Kumar', tags: 'E', details: 'Driver', defaultWagePaise: 80000, aadharNumber: '', active: true },
     { id: 'driver-binu', code: 'EMP-008', name: 'Binu Thomas', tags: 'E', details: 'Driver', defaultWagePaise: 80000, aadharNumber: '', active: true },
-    { id: 'driver-rajesh', code: 'EMP-009', name: 'Rajesh Nair', tags: 'E', details: 'Driver', defaultWagePaise: 80000, aadharNumber: '', active: true },
-    { id: 'finance-ramesh', code: 'EMP-010', name: 'Ramesh Nair', tags: 'F', details: 'Local finance contact', defaultWagePaise: 0, aadharNumber: '', active: true },
-    { id: 'finance-sujatha', code: 'EMP-011', name: 'Sujatha Menon', tags: 'F', details: 'Accounts & advances', defaultWagePaise: 0, aadharNumber: '', active: true }
+    { id: 'driver-rajesh', code: 'EMP-009', name: 'Rajesh Nair', tags: 'E', details: 'Driver', defaultWagePaise: 80000, aadharNumber: '', active: true }
   ];
 }
 
 // Seed relative to the browser's local date, once per preview session.
+import { shiftDate } from '../utils/attendance.js';
+
 export function createMockAttendance(date) {
   return [
     { id: 'attendance-01', date, employeeId: 'employee-01', taskId: 'task-farming', notes: 'Cleaned the pens and prepared the morning feed.', workItems: ['Cleaned the pens', 'Prepared the morning feed'], wagePaise: 70000, wagePaidPaise: 70000, schoolDuty: false, petrolExpensePaise: 0, petrolPaidPaise: 0 },

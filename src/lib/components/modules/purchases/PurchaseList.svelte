@@ -4,6 +4,7 @@
   import ResponsiveTable from '$lib/components/ui/ResponsiveTable.svelte';
   import PaymentStatus from '$lib/components/modules/sales/PaymentStatus.svelte';
   import { purchaseTypeName } from '$lib/utils/purchases.js';
+  import { contactLabel } from '$lib/utils/people.js';
   import { formatDate, formatPaise } from '$lib/utils/format.js';
   let { rows = [], rangeError = '', ondetails = () => {}, onpay = () => {} } = $props();
   const columns = [
@@ -23,7 +24,7 @@
   {#snippet cellContent(record, column)}
     {#if column.key === 'date'}{formatDate(record.date)}
     {:else if column.key === 'item'}<button type="button" class="purchase-link" onclick={() => ondetails(record.id)} aria-label={`View ${record.code}, ${record.item}`}><strong>{record.item}</strong><span>{record.code}</span></button>{#if record.recurring} <Badge>Recurring</Badge>{/if}
-    {:else if column.key === 'vendor'}<span>{record.vendor?.name ?? 'Unknown vendor'}</span>
+    {:else if column.key === 'vendor'}<span>{record.contact ? contactLabel(record.contact) : 'Unknown contact'}</span>
     {:else if column.key === 'type'}<span>{purchaseTypeName(record.kind)}</span>
     {:else if column.key === 'total'}<strong class="purchase-money">{formatPaise(record.amountPaise)}</strong>
     {:else if column.key === 'paid'}<span class="purchase-money">{formatPaise(record.paidPaise)}</span>

@@ -1,5 +1,6 @@
 import { isDateKey, historyRangeError } from './attendance.js';
 import { toHundredths } from './sales.js';
+import { normalizePartyKey, stripFPrefix } from './people.js';
 
 export const purchaseTypes = [{ value: 'feed', label: 'Pig feed' }, { value: 'supplies', label: 'Operational supplies' }, { value: 'operating', label: 'Operational expense' }];
 export const purchaseTypeName = value => purchaseTypes.find(type => type.value === value)?.label ?? 'Unknown type';
@@ -10,7 +11,7 @@ export function purchaseBalance(record, payments) {
   return { paidPaise, duePaise, status: duePaise === 0 ? 'paid' : paidPaise > 0 ? 'partial' : 'pending' };
 }
 
-export function validatePurchase(draft, { purchases, payments, vendors, categories, paymentModes }) {
+export function validatePurchase(draft, { purchases, payments, contacts, categories, paymentModes }) {
   const errors = {};
   const previous = draft.id ? purchases.find(record => record.id === draft.id) : null;
   if (draft.id && !previous) errors.record = 'This entry is no longer available.';
@@ -18,13 +19,13 @@ export function validatePurchase(draft, { purchases, payments, vendors, categori
   if (!purchaseTypes.some(type => type.value === draft.kind)) errors.kind = 'Choose an entry type.';
   if (!draft.item?.trim()) errors.item = 'Enter the purchased item or expense description.';
   else if (draft.item.trim().length > 100) errors.item = 'Keep the description within 100 characters.';
-  if (draft.vendorId === 'new') {
-    const name = (draft.vendorName ?? '').trim().replace(/\s+/g, ' ');
-    if (!name) errors.vendorName = 'Enter the vendor name.';
-    else if (name.length > 80) errors.vendorName = 'Keep the vendor name within 80 characters.';
-    else if (vendors.some(vendor => vendor.name.toLowerCase() === name.toLowerCase())) errors.vendorName = 'This vendor already exists. Choose them from the list.';
-    if ((draft.vendorContact ?? '').length > 80) errors.vendorContact = 'Keep contact details within 80 characters.';
-  } else if (!vendors.some(vendor => vendor.id === draft.vendorId)) errors.vendorId = 'Choose a vendor or payee.';
+  if (draft.contactId === 'new') {
+    const cleanName = stripFPrefix(draft.contactName);
+    if (!cleanName) errors.contactName = 'Enter the F. contact name.';
+    else if (cleanName.length > 80) errors.contactName = 'Keep the contact name within 80 characters.';
+    else if (contacts.some(contact => normalizePartyKey(contact.name) === cleanName.toLowerCase())) errors.contactName = 'This F. contact already exists. Choose them from the list.';
+    if ((draft.contactDetails ?? '').length > 500) errors.contactDetails = 'Keep contact details within 500 characters.';
+  } else if (!contacts.some(contact => contact.id === draft.contactId)) errors.contactId = 'Choose an F. contact.';
   const amount = toHundredths(draft.amount);
   if (!amount) errors.amount = 'Enter an amount above zero, with up to 2 decimal places.';
   if (draft.kind === 'operating') {
@@ -42,18 +43,6 @@ export function validatePurchase(draft, { purchases, payments, vendors, categori
     else if (amount !== null && paid > amount) errors.amountPaid = 'Amount paid cannot exceed the entry amount.';
     if (paid > 0 && !paymentModes.some(mode => mode.id === draft.paymentModeId && mode.active)) errors.paymentModeId = 'Choose an active payment mode.';
   }
-  return errors;
-}
-
-export function validateVendor(draft, { vendors }) {
-  const errors = {};
-  const existing = draft.id ? vendors.find(vendor => vendor.id === draft.id) : null;
-  if (!draft.id || !existing) errors.record = 'This vendor is no longer available.';
-  const name = typeof draft.name === 'string' ? draft.name.trim().replace(/\s+/g, ' ') : '';
-  if (!name) errors.name = 'Enter the vendor name.';
-  else if (name.length > 80) errors.name = 'Keep the vendor name within 80 characters.';
-  else if (vendors.some(vendor => vendor.id !== draft.id && vendor.name.trim().replace(/\s+/g, ' ').toLowerCase() === name.toLowerCase())) errors.name = 'This vendor already exists. Edit the existing record instead.';
-  if ((draft.contact ?? '').length > 80) errors.contact = 'Keep contact details within 80 characters.';
   return errors;
 }
 
@@ -81,13 +70,14 @@ export function validateVendorPayment(draft, { purchases, payments, paymentModes
   return errors;
 }
 
-export function filterPurchases({ purchases, payments, vendors, from = '', to = '', query = '', vendorId = 'all', kind = 'all', status = 'all' }) {
+export function filterPurchases({ purchases, payments, contacts, from = '', to = '', query = '', contactId = 'all', kind = 'all', status = 'all' }) {
   if (historyRangeError(from, to)) return [];
   const search = query.toLowerCase().trim();
-  return purchases.map(record => ({ ...record, vendor: vendors.find(vendor => vendor.id === record.vendorId), ...purchaseBalance(record, payments) }))
-    .filter(record => (!from || record.date >= from) && (!to || record.date <= to) && (vendorId === 'all' || record.vendorId === vendorId) && (kind === 'all' || record.kind === kind)
+  const byId = new Map(contacts.map(contact => [contact.id, contact]));
+  return purchases.map(record => ({ ...record, contact: byId.get(record.contactId), ...purchaseBalance(record, payments) }))
+    .filter(record => (!from || record.date >= from) && (!to || record.date <= to) && (contactId === 'all' || record.contactId === contactId) && (kind === 'all' || record.kind === kind)
       && (status === 'all' || (status === 'outstanding' ? record.duePaise > 0 : record.status === status))
-      && `${record.code} ${record.item} ${record.vendor?.name ?? ''} ${record.reference} ${record.notes} ${purchaseTypeName(record.kind)} ${record.recurring ? 'recurring' : ''}`.toLowerCase().includes(search))
+      && `${record.code} ${record.item} f.${record.contact?.name ?? ''} ${record.contact?.name ?? ''} ${record.reference} ${record.notes} ${purchaseTypeName(record.kind)} ${record.recurring ? 'recurring' : ''}`.toLowerCase().includes(search))
     .sort((a, b) => b.date.localeCompare(a.date) || b.code.localeCompare(a.code));
 }
 
@@ -95,7 +85,10 @@ export function summarizePurchases(rows) {
   return rows.reduce((summary, record) => ({ totalPaise: summary.totalPaise + record.amountPaise, paidPaise: summary.paidPaise + record.paidPaise, duePaise: summary.duePaise + record.duePaise, operatingPaise: summary.operatingPaise + (record.kind === 'operating' ? record.amountPaise : 0) }), { totalPaise: 0, paidPaise: 0, duePaise: 0, operatingPaise: 0 });
 }
 
-export function vendorPayables({ purchases, payments, vendors }) {
-  const rows = filterPurchases({ purchases, payments, vendors });
-  return vendors.map(vendor => { const records = rows.filter(record => record.vendorId === vendor.id); return { ...vendor, count: records.length, unsettled: records.filter(record => record.duePaise > 0).length, ...summarizePurchases(records) }; });
+export function contactPayables({ purchases, payments, contacts }) {
+  const rows = filterPurchases({ purchases, payments, contacts });
+  return contacts.map(contact => {
+    const records = rows.filter(record => record.contactId === contact.id);
+    return { ...contact, count: records.length, unsettled: records.filter(record => record.duePaise > 0).length, ...summarizePurchases(records) };
+  });
 }

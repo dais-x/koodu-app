@@ -10,6 +10,7 @@
   import { getFarmDemo } from '$lib/stores/context.js';
   import { localDateKey } from '$lib/utils/attendance.js';
   import { saleBalance } from '$lib/utils/sales.js';
+  import { contactLabel } from '$lib/utils/people.js';
   import { formatPaise } from '$lib/utils/format.js';
   let { onnotify = () => {}, onsaved = () => {} } = $props();
   const demo = getFarmDemo();
@@ -27,7 +28,7 @@
   let existingPayment = $derived(paymentId ? demo.salePayments.find(payment => payment.id === paymentId && payment.saleId === saleId) : null);
   let balance = $derived(sale ? saleBalance(sale, demo.salePayments) : null);
   let maximumPaise = $derived((balance?.duePaise ?? 0) + (existingPayment?.amountPaise ?? 0));
-  let customer = $derived(demo.customers.find(item => item.id === sale?.customerId));
+  let customer = $derived(demo.contacts.find(item => item.id === sale?.contactId));
   let options = $derived(demo.masters.payments.filter(mode => mode.active || mode.id === existingPayment?.paymentModeId).map(mode => ({ value: mode.id, label: `${mode.name}${mode.active ? '' : ' (inactive)'}` })));
 
   export function show(id, editPaymentId = '') {
@@ -53,7 +54,7 @@
   }
 </script>
 
-<Modal busy={Boolean(demo.saving)} bind:open title={paymentId ? 'Edit collection' : 'Record collection'} description={sale ? `${sale.code} · ${customer?.name ?? 'Customer'}` : 'Record a customer collection.'}>
+<Modal busy={Boolean(demo.saving)} bind:open title={paymentId ? 'Edit collection' : 'Record collection'} description={sale ? `${sale.code} · ${customer ? contactLabel(customer) : 'F. contact'}` : 'Record a collection.'}>
   <form id={`${uid}-form`} class="sales-form" onsubmit={save} novalidate>
     <div class="collection-balance"><span>Outstanding balance</span><strong>{formatPaise(balance?.duePaise ?? 0)}</strong></div>
     <Input label="Collection date" type="date" bind:value={date} min={sale?.date} lang="en-GB" required error={errors.date} />

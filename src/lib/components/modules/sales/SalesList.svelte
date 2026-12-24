@@ -4,6 +4,7 @@
   import PaymentStatus from './PaymentStatus.svelte';
   import { formatPaise, formatDate, formatWeight } from '$lib/utils/format.js';
   import { netWeightKg } from '$lib/utils/sales.js';
+  import { contactLabel } from '$lib/utils/people.js';
   let { rows = [], ondetails = () => {}, oncollect = () => {}, rangeError = '' } = $props();
   const columns = [
     { key: 'date', label: 'Date' },
@@ -22,7 +23,7 @@
 <ResponsiveTable alwaysTable {rows} {columns} caption="Pig sales" emptyTitle={rangeError ? 'Adjust the date range' : 'No sales found'} emptyDescription={rangeError || 'Try another search, reset filters, or add a new sale.'}>
   {#snippet cellContent(sale, column)}
     {#if column.key === 'date'}{formatDate(sale.date)}
-    {:else if column.key === 'customer'}<button type="button" class="sale-link" onclick={() => ondetails(sale.id)} aria-label={`View ${sale.code}, ${sale.customer?.name ?? 'customer'}`}><strong>{sale.customer?.name ?? 'Unknown customer'}</strong><span>{sale.code}</span></button>
+    {:else if column.key === 'customer'}<button type="button" class="sale-link" onclick={() => ondetails(sale.id)} aria-label={`View ${sale.code}, ${sale.contact ? contactLabel(sale.contact) : 'F. contact'}`}><strong>{sale.contact ? contactLabel(sale.contact) : 'Unknown contact'}</strong><span>{sale.code}</span></button>
     {:else if column.key === 'pigs'}{sale.pigCount || '—'}
     {:else if column.key === 'kg'}{formatWeight(sale.discountKg > 0 ? (netWeightKg(sale.weightKg, sale.discountKg) ?? sale.weightKg) : sale.weightKg)}{#if sale.discountKg > 0}<span class="sales-secondary">−{formatWeight(sale.discountKg)} disc</span>{/if}
     {:else if column.key === 'rate'}{formatPaise(sale.ratePaise)}

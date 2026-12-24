@@ -1,4 +1,5 @@
 import { isDateKey, historyRangeError } from './attendance.js';
+import { normalizePartyKey, stripFPrefix } from './people.js';
 
 // Integer paise for this frontend demonstration, with two-decimal weight/rate inputs.
 export function toHundredths(value) {
@@ -63,17 +64,18 @@ export function saleBalance(sale, payments) {
 
 export const paymentStatusLabels = { paid: 'Paid', partial: 'Partially paid', pending: 'Pending' };
 
-export function validateSale(draft, { sales, payments, customers, paymentModes }) {
+export function validateSale(draft, { sales, payments, contacts, paymentModes }) {
   const errors = {};
   const existing = draft.id ? sales.find(sale => sale.id === draft.id) : null;
   if (draft.id && !existing) errors.record = 'This sale is no longer available.';
   if (!isDateKey(draft.date)) errors.date = 'Choose a valid sale date.';
-  if (draft.customerId === 'new') {
-    if (!draft.customerName?.trim()) errors.customerName = 'Enter the customer name.';
-    else if (draft.customerName.trim().length > 80) errors.customerName = 'Use no more than 80 characters.';
-    else if (customers.some(customer => customer.name.toLowerCase() === draft.customerName.trim().replace(/\s+/g, ' ').toLowerCase())) errors.customerName = 'This customer already exists. Choose them from the list.';
-    if ((draft.customerContact ?? '').length > 80) errors.customerContact = 'Keep contact details within 80 characters.';
-  } else if (!customers.some(customer => customer.id === draft.customerId)) errors.customerId = 'Choose a customer.';
+  if (draft.contactId === 'new') {
+    const cleanName = stripFPrefix(draft.contactName);
+    if (!cleanName) errors.contactName = 'Enter the F. contact name.';
+    else if (cleanName.length > 80) errors.contactName = 'Use no more than 80 characters.';
+    else if (contacts.some(contact => normalizePartyKey(contact.name) === cleanName.toLowerCase())) errors.contactName = 'This F. contact already exists. Choose them from the list.';
+    if ((draft.contactDetails ?? '').length > 500) errors.contactDetails = 'Keep contact details within 500 characters.';
+  } else if (!contacts.some(contact => contact.id === draft.contactId)) errors.contactId = 'Choose an F. contact.';
   const pigCount = parsePigCount(draft.pigCount);
   const pigWeightErrors = [];
   let totalWeightHundredths = null;
@@ -119,18 +121,6 @@ export function validateSale(draft, { sales, payments, customers, paymentModes }
   return errors;
 }
 
-export function validateCustomer(draft, { customers }) {
-  const errors = {};
-  const existing = draft.id ? customers.find(customer => customer.id === draft.id) : null;
-  if (!draft.id || !existing) errors.record = 'This customer is no longer available.';
-  const name = typeof draft.name === 'string' ? draft.name.trim().replace(/\s+/g, ' ') : '';
-  if (!name) errors.name = 'Enter the customer name.';
-  else if (name.length > 80) errors.name = 'Use no more than 80 characters.';
-  else if (customers.some(customer => customer.id !== draft.id && customer.name.trim().replace(/\s+/g, ' ').toLowerCase() === name.toLowerCase())) errors.name = 'This customer already exists. Edit the existing record instead.';
-  if ((draft.contact ?? '').length > 80) errors.contact = 'Keep contact details within 80 characters.';
-  return errors;
-}
-
 export function validateCollection(draft, { sales, payments, paymentModes }) {
   const errors = {};
   const existing = draft.id ? payments.find(payment => payment.id === draft.id) : null;
@@ -148,13 +138,14 @@ export function validateCollection(draft, { sales, payments, paymentModes }) {
   return errors;
 }
 
-export function filterSales({ sales, payments, customers, from = '', to = '', query = '', status = 'all' }) {
+export function filterSales({ sales, payments, contacts, from = '', to = '', query = '', status = 'all' }) {
   if (historyRangeError(from, to)) return [];
   const search = query.toLowerCase().trim();
-  return sales.map(sale => ({ ...sale, customer: customers.find(customer => customer.id === sale.customerId), ...saleBalance(sale, payments) }))
+  const byId = new Map(contacts.map(contact => [contact.id, contact]));
+  return sales.map(sale => ({ ...sale, contact: byId.get(sale.contactId), ...saleBalance(sale, payments) }))
     .filter(sale => (!from || sale.date >= from) && (!to || sale.date <= to)
       && (status === 'all' || (status === 'outstanding' ? sale.duePaise > 0 : sale.status === status))
-      && `${sale.code} ${sale.customer?.name ?? ''} ${sale.customer?.contact ?? ''} ${sale.notes}`.toLowerCase().includes(search))
+      && `${sale.code} f.${sale.contact?.name ?? ''} ${sale.contact?.name ?? ''} ${sale.contact?.details ?? ''} ${sale.notes}`.toLowerCase().includes(search))
     .sort((a, b) => b.date.localeCompare(a.date) || b.code.localeCompare(a.code));
 }
 

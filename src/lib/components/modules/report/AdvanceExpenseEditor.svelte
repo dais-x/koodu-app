@@ -8,13 +8,13 @@
   import { getFarmDemo } from '$lib/stores/context.js';
   import { availableAdvances } from '$lib/utils/report.js';
   import { localDateKey } from '$lib/utils/attendance.js';
-  import { financePersonOptions, personLabel } from '$lib/utils/people.js';
+  import { contactLabel, decodePartyRef, encodePartyRef, normalizePartyKey, partySelectOptions, personLabel } from '$lib/utils/people.js';
   import { formatPaise } from '$lib/utils/format.js';
   let { onnotify = () => {} } = $props();
   const farm = getFarmDemo(); const uid = $props.id();
   let open = $state(false); let id = $state(''); let advanceId = $state('');
   let date = $state(''); let description = $state(''); let amount = $state(undefined);
-  let categoryId = $state(''); let selectedPaidToId = $state(''); let customPaidTo = $state('');
+  let categoryId = $state(''); let selectedRef = $state(''); let customPaidTo = $state('');
   let notes = $state(''); let errors = $state({});
   let advance = $derived(availableAdvances(farm).find(item => item.id === advanceId));
   let original = $derived(farm.advanceExpenses.find(item => item.id === id));
@@ -22,7 +22,7 @@
   let categories = $derived([{ value: '', label: 'General expense' }, ...farm.masters.expenses.filter(item => item.active || item.id === original?.categoryId).map(item => ({ value: item.id, label: item.name }))]);
   let payeeOptions = $derived([
     { value: '', label: 'Not specified' },
-    ...financePersonOptions(farm.employees, selectedPaidToId === '__other__' ? '' : selectedPaidToId),
+    ...partySelectOptions(farm.contacts, farm.employees, selectedRef === '__other__' ? '' : selectedRef),
     { value: '__other__', label: 'Other (enter name manually)' }
   ]);
 
@@ -34,25 +34,30 @@
     advanceId = selectedAdvance; id = expenseId; date = expense?.date ?? (localDateKey() < source.date ? source.date : localDateKey());
     description = expense?.description ?? ''; amount = expense ? expense.amountPaise / 100 : undefined;
     categoryId = expense?.categoryId ?? '';
-    if (expense?.paidToId && farm.employees.some(p => p.id === expense.paidToId)) {
-      selectedPaidToId = expense.paidToId; customPaidTo = '';
+    if (expense?.paidToContactId && farm.contacts.some(c => c.id === expense.paidToContactId)) {
+      selectedRef = encodePartyRef('', expense.paidToContactId); customPaidTo = '';
+    } else if (expense?.paidToId && farm.employees.some(p => p.id === expense.paidToId)) {
+      selectedRef = encodePartyRef(expense.paidToId, ''); customPaidTo = '';
     } else if (expense?.paidTo) {
-      const match = farm.employees.find(p => personLabel(p).toLowerCase() === expense.paidTo.toLowerCase() || p.name.toLowerCase() === expense.paidTo.toLowerCase());
-      if (match) { selectedPaidToId = match.id; customPaidTo = ''; }
-      else { selectedPaidToId = '__other__'; customPaidTo = expense.paidTo; }
+      const contactMatch = farm.contacts.find(c => normalizePartyKey(c.name) === normalizePartyKey(expense.paidTo));
+      const empMatch = !contactMatch ? farm.employees.find(p => personLabel(p).toLowerCase() === expense.paidTo.toLowerCase() || p.name.toLowerCase() === expense.paidTo.toLowerCase()) : null;
+      if (contactMatch) { selectedRef = encodePartyRef('', contactMatch.id); customPaidTo = ''; }
+      else if (empMatch) { selectedRef = encodePartyRef(empMatch.id, ''); customPaidTo = ''; }
+      else { selectedRef = '__other__'; customPaidTo = expense.paidTo; }
     } else {
-      selectedPaidToId = ''; customPaidTo = '';
+      selectedRef = ''; customPaidTo = '';
     }
     notes = expense?.notes ?? ''; errors = {}; open = true;
   }
 
   async function save(event) {
     event.preventDefault(); const form = event.currentTarget;
-    const isOther = selectedPaidToId === '__other__';
-    const person = selectedPaidToId && !isOther ? farm.employees.find(p => p.id === selectedPaidToId) : null;
-    const paidToId = person?.id ?? '';
-    const paidTo = isOther ? customPaidTo : (person ? personLabel(person) : '');
-    const result = await farm.saveAdvanceExpense({ id, advanceId, date, description, amount, categoryId, paidToId, paidTo, notes });
+    const isOther = selectedRef === '__other__';
+    const { partyId: paidToId, contactId: paidToContactId } = (!selectedRef || isOther) ? { partyId: '', contactId: '' } : decodePartyRef(selectedRef);
+    const contact = paidToContactId ? farm.contacts.find(c => c.id === paidToContactId) : null;
+    const person = paidToId ? farm.employees.find(p => p.id === paidToId) : null;
+    const paidTo = isOther ? customPaidTo : (contact ? contactLabel(contact) : person ? personLabel(person) : '');
+    const result = await farm.saveAdvanceExpense({ id, advanceId, date, description, amount, categoryId, paidToId, paidToContactId, paidTo, notes });
     if (!result.ok) { errors = result.errors; await tick(); form.querySelector('[aria-invalid="true"], [role="alert"]')?.focus(); return; }
     open = false; onnotify(id ? 'Expense updated. Advance balance adjusted.' : 'Expense recorded. Advance balance updated.');
   }
@@ -66,8 +71,8 @@
     <Input label="Expense date" type="date" bind:value={date} min={advance?.date} required error={errors.date} />
     <details><summary>Category, payee &amp; note (optional)</summary><div class="report-form">
       <Select label="Category" bind:value={categoryId} options={categories} error={errors.categoryId} />
-      <Select label="Paid to (optional)" bind:value={selectedPaidToId} options={payeeOptions} error={selectedPaidToId !== '__other__' ? errors.paidTo : ''} />
-      {#if selectedPaidToId === '__other__'}
+      <Select label="Paid to (optional)" bind:value={selectedRef} options={payeeOptions} error={selectedRef !== '__other__' ? errors.paidTo : ''} />
+      {#if selectedRef === '__other__'}
         <Input label="Payee name" bind:value={customPaidTo} maxlength={80} placeholder="Shop, supplier or person" error={errors.paidTo} />
       {/if}
       <Textarea label="Note (optional)" bind:value={notes} maxlength={500} error={errors.notes} />

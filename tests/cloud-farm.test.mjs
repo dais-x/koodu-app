@@ -92,7 +92,7 @@ test('cloud store executes the real migration through an RPC-shaped PostgreSQL t
       const farm = new CloudFarm(); await farm.connect(client, user, disk);
       return { farm, user, client, disk };
     };
-    const sale = { date: '2026-11-20', customerId: 'new', customerName: 'Test customer', pigCount: 2, pigWeightsKg: ['1.2', '1.3'], discountKg: '0', pricePerKg: '120', amountReceived: '100', paymentModeId: 'pay-cash', notes: '' };
+    const sale = { date: '2026-11-20', contactId: 'new', contactName: 'Test customer', pigCount: 2, pigWeightsKg: ['1.2', '1.3'], discountKg: '0', pricePerKg: '120', amountReceived: '100', paymentModeId: 'pay-cash', notes: '' };
 
     await t.test('fresh workspace is empty; confirmed writes map into existing balances and reports', async () => {
       const { farm, disk } = await open();
@@ -129,8 +129,8 @@ test('cloud store executes the real migration through an RPC-shaped PostgreSQL t
 
       const savedSale = await farm.saveSale(sale);
       assert.equal(savedSale.ok, true);
-      const renamed = await farm.saveCustomer({ id: savedSale.record.customerId, name: 'Renamed customer', contact: 'New contact' });
-      assert.equal(renamed.ok, true); assert.equal(farm.customers.find(customer => customer.id === savedSale.record.customerId).name, 'Renamed customer');
+      const renamed = await farm.saveContact({ id: savedSale.record.contactId, name: 'Renamed customer', details: 'New contact' });
+      assert.equal(renamed.ok, true); assert.equal(farm.contacts.find(contact => contact.id === savedSale.record.contactId).name, 'Renamed customer');
       const collection = farm.salePayments.find(payment => payment.saleId === savedSale.record.id);
       const edited = await farm.recordSalePayment({ id: collection.id, saleId: savedSale.record.id, date: sale.date, amount: '200', paymentModeId: 'pay-cash', notes: 'Edited collection' });
       assert.equal(edited.ok, true); assert.equal(edited.record.id, collection.id);
@@ -212,7 +212,7 @@ test('cloud store executes the real migration through an RPC-shaped PostgreSQL t
       assert.equal(advance.ok, true);
       const spending = await farm.saveAdvanceExpense({ advanceId: advance.record.id, date: '2026-11-20', description: 'Travel', amount: '100' });
       assert.equal(spending.ok, true); assert.equal(farm.advanceExpenses.length, 1);
-      const purchase = await farm.savePurchase({ date: '2026-11-20', kind: 'feed', item: 'Feed', vendorId: 'new', vendorName: 'UX supplier', amount: '600', amountPaid: '600', paymentModeId: 'pay-cash', advanceId: advance.record.id });
+      const purchase = await farm.savePurchase({ date: '2026-11-20', kind: 'feed', item: 'Feed', contactId: 'new', contactName: 'UX supplier', amount: '600', amountPaid: '600', paymentModeId: 'pay-cash', advanceId: advance.record.id });
       assert.equal(purchase.ok, true); assert.equal(farm.advanceMatches[0].amountPaise, 40000);
       assert.equal(buildLedger(farm).transactions.reduce((n, r) => n + r.cashOutPaise, 0), 70000);
       assert.equal((await farm.removeAdvanceExpense(spending.record.id)).ok, true);

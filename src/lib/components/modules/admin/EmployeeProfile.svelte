@@ -24,7 +24,7 @@
   import { employeeAttendanceRows, employeeWorkSummary } from '$lib/utils/attendance-report.js';
   import { driverPaySummary, employeeTrips } from '$lib/utils/fleet.js';
   import { formatDate, formatPaise } from '$lib/utils/format.js';
-  import { employeeCategoryLabel, employeeTransactions, employeeWageType, hasFinanceTag, isEHEmployee, maskAadhar, personLabel, personTagOptions, transactionSummary } from '$lib/utils/people.js';
+  import { employeeCategoryLabel, employeeTransactions, employeeWageType, isEHEmployee, maskAadhar, personLabel, personTagOptions, transactionSummary } from '$lib/utils/people.js';
   let { employeeId, onback = () => {}, onopenperson = () => {}, onnotify = () => {} } = $props();
   const demo = getFarmDemo();
   const uid = $props.id();
@@ -49,7 +49,7 @@
   let tripEditor = $state(); let tripDetails = $state();
   let transactionEditor = $state(); let advanceEditor = $state();
   let employee = $derived(demo.employees.find(item => item.id === employeeId));
-  let isFinance = $derived(hasFinanceTag(employee));
+  let isFinance = $derived(false);
   let netLabel = $derived(txSummary.netPaise > 0 ? 'Receivable' : txSummary.netPaise < 0 ? 'Payable (owed)' : 'Settled');
   let trips = $derived(employee ? employeeTrips(employeeId, { trips: demo.trips, expenses: demo.tripExpenses, vehicles: demo.masters.vehicles, employees: demo.employees }) : []);
   let tripsByRole = $derived({
@@ -80,7 +80,7 @@
   ]);
   let modeName = id => demo.masters.payments.find(mode => mode.id === id)?.name ?? 'Unknown mode';
   let isEditEH = $derived(String(editTags ?? '').toUpperCase().includes('EH'));
-  let isEditFinance = $derived(String(editTags ?? '').toUpperCase().startsWith('F'));
+  let isEditFinance = $derived(false);
   let editTagOptions = $derived(personTagOptions(employee?.tags ?? editTags));
 
   let reportConfig = $derived.by(() => {

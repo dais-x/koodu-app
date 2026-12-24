@@ -1,16 +1,16 @@
 import { emptyFarm, mapSnapshot, mapRecord, databaseMessage } from '$lib/data/snapshot.js';
 import { validateAttendance } from '$lib/utils/attendance.js';
 import { validateTrip, validateSalaryPayment } from '$lib/utils/fleet.js';
-import { validatePurchase, validateVendorPayment, validateVendor } from '$lib/utils/purchases.js';
-import { validateSale, validateCollection, validateCustomer } from '$lib/utils/sales.js';
+import { validatePurchase, validateVendorPayment } from '$lib/utils/purchases.js';
+import { validateSale, validateCollection } from '$lib/utils/sales.js';
 import { validateCashAdvance, validateAdvanceMatch, validateAdvanceExpense, advanceFunding, validateManualTransaction } from '$lib/utils/report.js';
-import { validateEmployee } from '$lib/utils/people.js';
+import { validateContact, validateEmployee } from '$lib/utils/people.js';
 
 export class CloudFarm {
   masters = $state.raw({ tasks: [], payments: [], expenses: [], drivers: [], vehicles: [] });
-  employees = $state.raw([]); attendance = $state.raw([]); customers = $state.raw([]); sales = $state.raw([]); salePayments = $state.raw([]);
+  employees = $state.raw([]); contacts = $state.raw([]); attendance = $state.raw([]); sales = $state.raw([]); salePayments = $state.raw([]);
   trips = $state.raw([]); tripExpenses = $state.raw([]); driverSalaryPayments = $state.raw([]);
-  vendors = $state.raw([]); purchases = $state.raw([]); vendorPayments = $state.raw([]); manualTransactions = $state.raw([]);
+  purchases = $state.raw([]); vendorPayments = $state.raw([]); manualTransactions = $state.raw([]);
   cashAdvances = $state.raw([]); advanceMatches = $state.raw([]); advanceExpenses = $state.raw([]);
   farm = $state.raw(null); role = $state(''); revision = $state(0);
   ready = $state(false); saving = $state(false); refreshing = $state(false);
@@ -139,19 +139,22 @@ export class CloudFarm {
     return this.validated('saveEmployee', { ...(draft.id ? { id: draft.id } : {}), ...values }, errors);
   }
   removeEmployee(id) { return this.command('removeEmployee', { id }); }
-  saveCustomer(draft) { return this.validated('saveCustomer', { id: draft.id, name: draft.name, contact: draft.contact ?? '' }, validateCustomer(draft, { customers: this.customers })); }
-  saveVendor(draft) { return this.validated('saveVendor', { id: draft.id, name: draft.name, contact: draft.contact ?? '' }, validateVendor(draft, { vendors: this.vendors })); }
+  saveContact(draft) {
+    const { errors, values } = validateContact(draft, this.contacts);
+    return this.validated('saveContact', { ...(draft.id ? { id: draft.id } : {}), ...values }, errors);
+  }
+  removeContact(id) { return this.command('removeContact', { id }); }
   saveManualTransaction(draft) { return this.validated('saveManualTransaction', draft, validateManualTransaction(draft, this)); }
   removeManualTransaction(id) { return this.command('removeManualTransaction', { id }); }
   saveMaster(collection, draft) { return this.command('saveMaster', { ...draft, collection }); }
   toggleMaster(collection, id) { return this.command('toggleMaster', { collection, id }); }
   removeMaster(collection, id) { return this.command('removeMaster', { collection, id }); }
   saveAttendance(draft) { return this.validated('saveAttendance', draft, validateAttendance(draft, { employees: this.employees, tasks: this.masters.tasks, records: this.attendance })); }
-  saveSale(draft) { return this.validated('saveSale', draft, validateSale(draft, { sales: this.sales, payments: this.salePayments, customers: this.customers, paymentModes: this.masters.payments })); }
+  saveSale(draft) { return this.validated('saveSale', draft, validateSale(draft, { sales: this.sales, payments: this.salePayments, contacts: this.contacts, paymentModes: this.masters.payments })); }
   recordSalePayment(draft) { return this.validated('recordSalePayment', draft, validateCollection(draft, { sales: this.sales, payments: this.salePayments, paymentModes: this.masters.payments })); }
   saveTrip(draft) { return this.validated('saveTrip', draft, validateTrip(draft, { trips: this.trips, vehicles: this.masters.vehicles, employees: this.employees, salaryPayments: this.driverSalaryPayments })); }
   recordDriverSalary(draft) { return this.validated('recordDriverSalary', draft, validateSalaryPayment(draft, { employees: this.employees, trips: this.trips, payments: this.driverSalaryPayments, paymentModes: this.masters.payments })); }
-  savePurchase(draft) { return this.validated('savePurchase', draft, { ...validatePurchase(draft, { purchases: this.purchases, payments: this.vendorPayments, vendors: this.vendors, categories: this.masters.expenses, paymentModes: this.masters.payments }), ...advanceFunding(draft, this, draft.amountPaid).errors }); }
+  savePurchase(draft) { return this.validated('savePurchase', draft, { ...validatePurchase(draft, { purchases: this.purchases, payments: this.vendorPayments, contacts: this.contacts, categories: this.masters.expenses, paymentModes: this.masters.payments }), ...advanceFunding(draft, this, draft.amountPaid).errors }); }
   recordVendorPayment(draft) { return this.validated('recordVendorPayment', draft, { ...validateVendorPayment(draft, { purchases: this.purchases, payments: this.vendorPayments, paymentModes: this.masters.payments, advanceMatches: this.advanceMatches, cashAdvances: this.cashAdvances }), ...(draft.id ? {} : advanceFunding(draft, this, draft.amount).errors) }); }
   saveAdvanceExpense(draft) { return this.validated('saveAdvanceExpense', draft, validateAdvanceExpense(draft, this)); }
   removeAdvanceExpense(id) { return this.command('removeAdvanceExpense', { id }); }

@@ -31,14 +31,14 @@ export function reportCases(FarmDemo) {
   test('a new supplier purchase uses advance credit and new money atomically', () => {
     const state = new FarmDemo();
     const advance = state.saveCashAdvance({ ...newAdvance, amount: 300 }).record;
-    const purchase = state.savePurchase({ date, kind: 'feed', item: 'Feed', vendorId: 'new', vendorName: 'UX supplier', amount: 500, amountPaid: 500, paymentModeId: 'pay-cash', advanceId: advance.id });
+    const purchase = state.savePurchase({ date, kind: 'feed', item: 'Feed', contactId: 'new', contactName: 'UX supplier', amount: 500, amountPaid: 500, paymentModeId: 'pay-cash', advanceId: advance.id });
     assert.equal(purchase.ok, true); assert.equal(state.advanceMatches.length, 1);
     assert.equal(state.advanceMatches[0].amountPaise, 30000);
     assert.equal(availableAdvances(state)[0].availablePaise, 0);
     assert.equal(day(state).outflowPaise, 50000);
     const before = state.purchases.length;
-    assert.equal(state.savePurchase({ date, kind: 'feed', item: 'Feed', vendorId: 'new', vendorName: 'Must roll back', amount: 500, amountPaid: 500, paymentModeId: 'pay-cash', advanceId: advance.id }).ok, false);
-    assert.equal(state.purchases.length, before); assert.equal(state.vendors.some(v => v.name === 'Must roll back'), false);
+    assert.equal(state.savePurchase({ date, kind: 'feed', item: 'Feed', contactId: 'new', contactName: 'Must roll back', amount: 500, amountPaid: 500, paymentModeId: 'pay-cash', advanceId: advance.id }).ok, false);
+    assert.equal(state.purchases.length, before); assert.equal(state.contacts.some(c => c.name === 'Must roll back'), false);
   });
 
   test('daily ledger reconciles actual payments and counts advance-funded expenses once', () => {
@@ -200,8 +200,9 @@ export function reportCases(FarmDemo) {
 
   test('people tags and details validate, edit in place and control attendance eligibility', () => {
     const state = seeded();
-    const finance = state.saveEmployee({ name: 'Babu', tags: 'f', details: 'Finance lead' }).record;
-    assert.equal(finance.tags, 'F'); assert.equal(finance.details, 'Finance lead'); assert.equal(finance.active, true);
+    const finance = state.saveContact({ name: 'Babu', details: 'Finance lead' }).record;
+    assert.match(finance.code, /^F-/); assert.equal(finance.details, 'Finance lead'); assert.equal(finance.active, true);
+    assert.ok(state.saveEmployee({ name: 'Finance wrong place', tags: 'f' }).errors.tags);
     assert.ok(state.saveEmployee({ name: 'Bad tags', tags: 'E!' }).errors.tags);
     assert.ok(state.saveEmployee({ name: 'Too long tags', tags: 'ABCDEFG' }).errors.tags);
     assert.ok(state.saveEmployee({ name: 'Too much detail', details: 'x'.repeat(501) }).errors.details);
@@ -256,10 +257,10 @@ export function reportCases(FarmDemo) {
     assert.equal(edited.record.amountPaise, 2500000); assert.equal(saleBalance(sale, state.salePayments).duePaise, 1847500);
     assert.ok(state.recordSalePayment({ id: collection.id, saleId: sale.id, date: sale.date, amount: 43475.01, paymentModeId: 'pay-gpay', notes: '' }).errors.amount);
     assert.ok(state.recordSalePayment({ id: collection.id, saleId: sale.id, date: '2026-11-24', amount: 1000, paymentModeId: 'pay-gpay', notes: '' }).errors.date);
-    assert.equal(state.saveCustomer({ id: 'customer-01', name: 'Renamed Meats', contact: 'Phone 1' }).ok, true);
-    assert.equal(filterSales({ sales: state.sales, payments: state.salePayments, customers: state.customers, query: 'Renamed' }).length, 2);
-    assert.ok(state.saveCustomer({ id: 'customer-01', name: 'Malabar Traders' }).errors.name);
-    assert.ok(state.saveCustomer({ id: 'missing', name: 'Nobody' }).errors.record);
+    assert.equal(state.saveContact({ id: 'contact-green-valley', name: 'Renamed Meats', details: 'Phone 1' }).ok, true);
+    assert.equal(filterSales({ sales: state.sales, payments: state.salePayments, contacts: state.contacts, query: 'Renamed' }).length, 2);
+    assert.ok(state.saveContact({ id: 'contact-green-valley', name: 'Malabar Traders' }).errors.name);
+    assert.ok(state.saveContact({ id: 'missing', name: 'Nobody' }).errors.record);
   });
 
   test('vendor payments and vendor names can be edited in place, preserving advance links', () => {
@@ -271,9 +272,9 @@ export function reportCases(FarmDemo) {
     assert.equal(edited.record.amountPaise, 1200000); assert.equal(purchaseBalance(purchase, state.vendorPayments).duePaise, 1250000);
     assert.ok(state.recordVendorPayment({ id: payment.id, purchaseId: purchase.id, date: '2026-11-27', amount: 24500.01, paymentModeId: 'pay-gpay', notes: '' }).errors.amount);
     assert.ok(state.recordVendorPayment({ id: payment.id, purchaseId: purchase.id, date: '2026-11-25', amount: 1000, paymentModeId: 'pay-gpay', notes: '' }).errors.date);
-    assert.equal(state.saveVendor({ id: 'vendor-feed', name: 'Renamed Feed', contact: 'Phone 2' }).ok, true);
-    assert.equal(filterPurchases({ purchases: state.purchases, payments: state.vendorPayments, vendors: state.vendors, query: 'Renamed' }).length, 2);
-    assert.ok(state.saveVendor({ id: 'vendor-feed', name: 'Riverbend Supplies' }).errors.name);
+    assert.equal(state.saveContact({ id: 'contact-feed', name: 'Renamed Feed', details: 'Phone 2' }).ok, true);
+    assert.equal(filterPurchases({ purchases: state.purchases, payments: state.vendorPayments, contacts: state.contacts, query: 'Renamed' }).length, 2);
+    assert.ok(state.saveContact({ id: 'contact-feed', name: 'Riverbend Supplies' }).errors.name);
     const advance = state.saveCashAdvance({ date: '2026-11-19', direction: 'out', partyName: 'Linked person', purpose: 'Supplies', amount: 300, paymentModeId: 'pay-cash' }).record;
     const linked = state.recordVendorPayment({ purchaseId: 'purchase-03', date: '2026-11-27', amount: 500, paymentModeId: 'pay-cash', advanceId: advance.id });
     assert.equal(linked.ok, true);

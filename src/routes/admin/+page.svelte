@@ -15,6 +15,7 @@
   import { tabMotion } from '$lib/utils/motion.js';
   let selected = $state('tasks');
   let personId = $state('');
+  let contactId = $state('');
   let notice = $state('');
   let noticeTone = $state('success');
   let section = $derived(masterSections.find(item => item.id === selected));
@@ -22,31 +23,38 @@
   onMount(() => {
     const sectionId = page.url.searchParams.get('section');
     const requestedPerson = page.url.searchParams.get('person') ?? '';
+    const requestedContact = page.url.searchParams.get('contact') ?? '';
     if (masterSections.some(item => item.id === sectionId)) selected = sectionId;
+    else if (requestedContact) selected = 'finance';
     else if (requestedPerson) selected = 'employees';
     if (requestedPerson && selected === 'employees') personId = requestedPerson;
+    if (requestedContact && selected === 'finance') contactId = requestedContact;
   });
   $effect(() => {
     const requestedPerson = page.url.searchParams.get('person') ?? '';
+    const requestedContact = page.url.searchParams.get('contact') ?? '';
     if (requestedPerson !== personId) personId = requestedPerson;
+    if (requestedContact !== contactId) contactId = requestedContact;
   });
   function openPerson(id) { if (id) { selected = 'employees'; void goto(resolve(`/admin?section=employees&person=${encodeURIComponent(id)}`), { noScroll: true, keepFocus: true }); } }
   function closePerson() { void goto(resolve('/admin?section=employees'), { replaceState: true, noScroll: true, keepFocus: true }); }
+  function openContact(id) { if (id) { selected = 'finance'; void goto(resolve(`/admin?section=finance&contact=${encodeURIComponent(id)}`), { noScroll: true, keepFocus: true }); } }
+  function closeContact() { void goto(resolve('/admin?section=finance'), { replaceState: true, noScroll: true, keepFocus: true }); }
 
   let notificationSequence = $state(0);
   function notify(message, tone = 'success') { notificationSequence += 1; notice = message; noticeTone = tone; }
 </script>
 
-<svelte:head><title>Setup · Koodu</title><meta name="description" content="Manage workers, shops, finance contacts (F.), vehicles, tasks and Aadhar details in Koodu." /></svelte:head>
+<svelte:head><title>Setup · Koodu</title><meta name="description" content="Manage workers, F. contacts, vehicles, tasks and Aadhar details in Koodu." /></svelte:head>
 
-<div class="admin-heading"><div><h1>Setup</h1><p class="muted">People, shops, finance contacts (F.), vehicles, and lists.</p></div></div>
+<div class="admin-heading"><div><h1>Setup</h1><p class="muted">People, F. contacts, vehicles, and lists.</p></div></div>
 
 <div class="section-selector"><SegmentedControl bind:value={selected} options={sectionOptions} label="Choose farm setup section" mobileColumns={2} /></div>
 
 {#key selected}
   <div {@attach tabMotion(selected)}>
     {#if selected === 'employees'}<EmployeePanel {personId} onopenperson={openPerson} oncloseperson={closePerson} onnotify={notify} />
-    {:else if selected === 'finance'}<FinancePanel onopenperson={openPerson} onnotify={notify} />
+    {:else if selected === 'finance'}<FinancePanel {contactId} onopencontact={openContact} onclosecontact={closeContact} onnotify={notify} />
     {:else if selected === 'aadhar'}<AadharPanel onnotify={notify} />
     {:else if selected === 'fleet'}<FleetPanel onnotify={notify} />
     {:else}<MasterDataPanel {section} onnotify={notify} />{/if}

@@ -16,6 +16,7 @@
   import { getFarmDemo } from '$lib/stores/context.js';
   import { localDateKey, historyRangeError } from '$lib/utils/attendance.js';
   import { filterSales, summarizeSales } from '$lib/utils/sales.js';
+  import { contactLabel } from '$lib/utils/people.js';
   import { formatDate, formatPaise, formatWeight } from '$lib/utils/format.js';
   const demo = getFarmDemo();
   const statuses = [{ value: 'all', label: 'All statuses' }, { value: 'outstanding', label: 'Outstanding only' }, { value: 'paid', label: 'Paid' }, { value: 'partial', label: 'Partially paid' }, { value: 'pending', label: 'Pending' }];
@@ -31,7 +32,7 @@
   let details;
   let collector;
   let rangeError = $derived(historyRangeError(from, to));
-  let rows = $derived(filterSales({ sales: demo.sales, payments: demo.salePayments, customers: demo.customers, from, to, query, status }));
+  let rows = $derived(filterSales({ sales: demo.sales, payments: demo.salePayments, contacts: demo.contacts, from, to, query, status }));
   let summary = $derived(summarizeSales(rows));
 
   onMount(() => {
@@ -97,7 +98,7 @@
     id: s.id,
     date: formatDate(s.date),
     sale: s.code,
-    customer: s.customer?.name ?? 'Unknown',
+    customer: s.contact ? contactLabel(s.contact) : 'Unknown',
     weight: `${s.pigCount ? `${s.pigCount} pigs · ` : ''}${formatWeight(s.weightKg)}${s.discountKg > 0 ? ` (−${formatWeight(s.discountKg)})` : ''}`,
     total: formatPaise(s.totalPaise),
     received: formatPaise(s.receivedPaise),

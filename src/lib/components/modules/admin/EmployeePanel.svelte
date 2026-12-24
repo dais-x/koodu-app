@@ -38,7 +38,6 @@
   let rows = $derived(demo.employees.filter(employee => `${personLabel(employee)} ${employee.name} ${employee.code} ${employee.tags ?? ''} ${employee.details ?? ''}`.toLowerCase().includes(query.trim().toLowerCase())));
   let activeCount = $derived(demo.employees.filter(employee => employee.active).length);
   let isDraftEH = $derived(String(tags ?? '').toUpperCase().includes('EH'));
-  let isDraftFinance = $derived(String(tags ?? '').toUpperCase().startsWith('F'));
   let tagOptions = $derived(personTagOptions(record?.tags ?? tags));
   let reportRows = $derived(reportOpen ? rows.map(emp => ({
     id: emp.id,
@@ -68,7 +67,7 @@
       name,
       tags,
       details,
-      defaultWage: isDraftFinance ? 0 : (defaultWage === '' ? 0 : defaultWage),
+      defaultWage: defaultWage === '' ? 0 : defaultWage,
       aadharNumber: isDraftEH ? aadharNumber : (record?.aadharNumber ?? ''),
       active
     });
@@ -124,9 +123,7 @@
     <form id={`${uid}-form`} class="admin-form" onsubmit={save} novalidate>
       <Input label="Name" bind:value={name} required maxlength={80} placeholder="Enter the person’s name" error={errors.name} autocomplete="off" />
       <Select label="Tag prefix" bind:value={tags} options={tagOptions} required error={errors.tags} />
-      {#if !isDraftFinance}
-        <Input label={isDraftEH ? 'Monthly wage (₹, optional)' : 'Default daily wage (₹, optional)'} type="number" inputmode="decimal" min="0" step="0.01" bind:value={defaultWage} placeholder={isDraftEH ? 'e.g. 18000' : 'e.g. 700'} error={errors.defaultWage} hint={isDraftEH ? 'Shown as the EH employee’s monthly salary on reports.' : 'Pre-fills the daily wage when checking this employee in.'} />
-      {/if}
+      <Input label={isDraftEH ? 'Monthly wage (₹, optional)' : 'Default daily wage (₹, optional)'} type="number" inputmode="decimal" min="0" step="0.01" bind:value={defaultWage} placeholder={isDraftEH ? 'e.g. 18000' : 'e.g. 700'} error={errors.defaultWage} hint={isDraftEH ? 'Shown as the EH employee’s monthly salary on reports.' : 'Pre-fills the daily wage when checking this employee in.'} />
       {#if isDraftEH}
         <Input label="Aadhar number (optional, 12 digits)" bind:value={aadharNumber} maxlength={14} inputmode="numeric" placeholder="XXXX XXXX XXXX" error={errors.aadharNumber} hint="Stored safely in the EH Aadhar vault; masked in lists and reports." />
       {/if}
@@ -147,13 +144,12 @@
   <TableReportModal
     bind:open={reportOpen}
     title="People & employees directory"
-    subtitle="Directory of employees, monthly staff and finance contacts"
+    subtitle="Directory of daily (E) and monthly (EH) employees"
     filters={query ? `Search: "${query}"` : 'All people'}
     summary={[
-      { label: 'Total people', value: String(rows.length) },
+      { label: 'Total employees', value: String(rows.length) },
       { label: 'Active', value: String(rows.filter(r => r.active).length) },
-      { label: 'EH (Monthly)', value: String(rows.filter(r => String(r.tags ?? '').toUpperCase().includes('EH')).length) },
-      { label: 'F (Finance)', value: String(rows.filter(r => String(r.tags ?? '').toUpperCase().startsWith('F')).length) }
+      { label: 'EH (Monthly)', value: String(rows.filter(r => String(r.tags ?? '').toUpperCase().includes('EH')).length) }
     ]}
     columns={[
       { key: 'person', label: 'Person' },

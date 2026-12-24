@@ -1,9 +1,9 @@
 import { isDateKey } from './attendance.js';
 import { toHundredths } from './sales.js';
 import { purchaseTypeName } from './purchases.js';
-import { personLabel } from './people.js';
+import { contactLabel, personLabel } from './people.js';
 
-export const reportSources = [{ value: 'sales', label: 'Sales receipts' }, { value: 'purchases', label: 'Vendor payments' }, { value: 'fleet', label: 'Trip expenses' }, { value: 'salary', label: 'Driver salary' }, { value: 'advance-expenses', label: 'Spending from advances' }, { value: 'advances', label: 'Cash advances' }, { value: 'manual', label: 'Manual entries' }];
+export const reportSources = [{ value: 'sales', label: 'Sales receipts' }, { value: 'purchases', label: 'Bill payments' }, { value: 'fleet', label: 'Trip expenses' }, { value: 'salary', label: 'Driver salary' }, { value: 'advance-expenses', label: 'Spending from advances' }, { value: 'advances', label: 'Cash advances' }, { value: 'manual', label: 'Manual entries' }];
 export const sourceName = source => reportSources.find(item => item.value === source)?.label ?? source;
 export const advanceMatchSources = ['purchases', 'fleet', 'salary'];
 export const normalizeParty = value => String(value ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
@@ -11,16 +11,21 @@ const indexById = records => new Map(records.map(record => [record.id, record]))
 const unique = rows => [...new Map(rows.map(row => [row.id, row])).values()];
 
 export function sourceTransactions(state) {
-  const sales = indexById(state.sales); const customers = indexById(state.customers);
-  const purchases = indexById(state.purchases); const vendors = indexById(state.vendors);
-  const trips = indexById(state.trips); const employees = indexById(state.employees ?? []); const categories = indexById(state.masters.expenses);
+  const sales = indexById(state.sales);
+  const contacts = indexById(state.contacts ?? []);
+  const purchases = indexById(state.purchases);
+  const trips = indexById(state.trips);
+  const employees = indexById(state.employees ?? []);
+  const categories = indexById(state.masters.expenses);
   const income = state.salePayments.map(payment => {
     const sale = sales.get(payment.saleId);
-    return { ...payment, id: `sales:${payment.id}`, originalId: payment.id, source: 'sales', kind: 'income', direction: 'in', categoryId: 'sales-receipts', categoryName: 'Sales receipts', reference: sale?.code ?? 'Sale receipt', title: 'Customer collection', party: customers.get(sale?.customerId)?.name ?? 'Customer', href: '/sales' };
+    const contact = contacts.get(sale?.contactId);
+    return { ...payment, id: `sales:${payment.id}`, originalId: payment.id, source: 'sales', kind: 'income', direction: 'in', categoryId: 'sales-receipts', categoryName: 'Sales receipts', reference: sale?.code ?? 'Sale receipt', title: 'Sale collection', party: contact ? contactLabel(contact) : 'F. contact', href: '/sales' };
   });
   const procurement = state.vendorPayments.map(payment => {
     const record = purchases.get(payment.purchaseId);
-    return { ...payment, id: `purchases:${payment.id}`, originalId: payment.id, source: 'purchases', kind: 'expense', direction: 'out', categoryId: record?.categoryId || `purchase-${record?.kind ?? 'other'}`, categoryName: record?.categoryId ? categories.get(record.categoryId)?.name ?? 'Operational expense' : purchaseTypeName(record?.kind), reference: record?.code ?? 'Vendor payment', title: record?.item ?? 'Purchase / expense payment', party: vendors.get(record?.vendorId)?.name ?? 'Vendor', href: '/purchases' };
+    const contact = contacts.get(record?.contactId);
+    return { ...payment, id: `purchases:${payment.id}`, originalId: payment.id, source: 'purchases', kind: 'expense', direction: 'out', categoryId: record?.categoryId || `purchase-${record?.kind ?? 'other'}`, categoryName: record?.categoryId ? categories.get(record.categoryId)?.name ?? 'Operational expense' : purchaseTypeName(record?.kind), reference: record?.code ?? 'Bill payment', title: record?.item ?? 'Purchase / expense payment', party: contact ? contactLabel(contact) : 'F. contact', href: '/purchases' };
   });
   const fleet = state.tripExpenses.map(expense => {
     const trip = trips.get(expense.tripId);
@@ -30,17 +35,22 @@ export function sourceTransactions(state) {
   const advancesById = indexById(state.cashAdvances ?? []);
   const spending = (state.advanceExpenses ?? []).map(expense => {
     const advance = advancesById.get(expense.advanceId);
+    const payeeContact = expense.paidToContactId ? contacts.get(expense.paidToContactId) : null;
+    const payeeEmployee = expense.paidToId ? employees.get(expense.paidToId) : null;
+    const party = payeeContact ? contactLabel(payeeContact) : payeeEmployee ? personLabel(payeeEmployee) : (expense.paidTo || advance?.partyName || 'Advance holder');
     return { ...expense, id: `advance-expenses:${expense.id}`, originalId: expense.id, source: 'advance-expenses', kind: 'expense', direction: 'out',
       categoryId: expense.categoryId || 'advance-spending', categoryName: categories.get(expense.categoryId)?.name ?? 'General expense',
-      reference: advance?.code ?? 'Advance', title: expense.description, party: expense.paidTo || advance?.partyName || 'Advance holder', paymentModeId: '', href: '/expenses' };
+      reference: advance?.code ?? 'Advance', title: expense.description, party, paymentModeId: '', href: '/expenses' };
   });
-  const people = indexById(state.employees ?? []);
-  const manual = (state.manualTransactions ?? []).map(row => ({
-    ...row, id: `manual:${row.id}`, originalId: row.id, source: 'manual', kind: row.direction === 'in' ? 'income' : 'expense', direction: row.direction,
-    categoryId: row.categoryId || 'manual-entry',
-    categoryName: row.categoryId ? categories.get(row.categoryId)?.name ?? 'General expense' : row.direction === 'in' ? 'Other income' : 'Other expense',
-    reference: 'Manual entry', title: row.notes, party: personLabel(people.get(row.partyId)) || 'Unknown person', href: '/expenses'
-  }));
+  const manual = (state.manualTransactions ?? []).map(row => {
+    const party = row.contactId ? contactLabel(contacts.get(row.contactId)) : personLabel(employees.get(row.partyId));
+    return {
+      ...row, id: `manual:${row.id}`, originalId: row.id, source: 'manual', kind: row.direction === 'in' ? 'income' : 'expense', direction: row.direction,
+      categoryId: row.categoryId || 'manual-entry',
+      categoryName: row.categoryId ? categories.get(row.categoryId)?.name ?? 'General expense' : row.direction === 'in' ? 'Other income' : 'Other expense',
+      reference: 'Manual entry', title: row.notes, party: party || 'Unknown party', href: '/expenses'
+    };
+  });
   return unique([...income, ...procurement, ...fleet, ...salary, ...spending, ...manual]);
 }
 
@@ -73,9 +83,12 @@ export function assessAdvanceMatches(state, transactions = sourceTransactions(st
 export function buildLedger(state) {
   const sources = sourceTransactions(state);
   const assessment = assessAdvanceMatches(state, sources);
+  const employeesById = indexById(state.employees ?? []);
+  const contactsById = indexById(state.contacts ?? []);
   const advances = state.cashAdvances.map(advance => {
-    const partyPerson = advance.partyId ? state.employees?.find(item => item.id === advance.partyId) : null;
-    const party = partyPerson ? personLabel(partyPerson) : advance.partyName;
+    const contact = advance.contactId ? contactsById.get(advance.contactId) : null;
+    const partyPerson = advance.partyId ? employeesById.get(advance.partyId) : null;
+    const party = contact ? contactLabel(contact) : partyPerson ? personLabel(partyPerson) : advance.partyName;
     return { ...advance, party, id: `advances:${advance.id}`, originalId: advance.id, source: 'advances', kind: 'advance', categoryId: advance.direction === 'out' ? 'advance-given' : 'advance-received', categoryName: advance.direction === 'out' ? 'Advance given' : 'Advance received', reference: advance.code, title: advance.purpose, href: '/expenses' };
   });
   const transactions = unique([...sources, ...advances]).map(row => {
@@ -140,7 +153,11 @@ export function validateManualTransaction(draft, state) {
   if (draft.id && !previous) errors.record = 'This transaction is no longer available.';
   if (!isDateKey(draft.date)) errors.date = 'Choose a valid transaction date.';
   if (!['in', 'out'].includes(draft.direction)) errors.direction = 'Choose money in or money out.';
-  if (!state.employees.some(employee => employee.id === draft.partyId && (employee.active || previous?.partyId === employee.id))) errors.partyId = 'Choose an active person.';
+  const hasEmp = Boolean(draft.partyId);
+  const hasContact = Boolean(draft.contactId);
+  if (hasEmp === hasContact) errors.partyId = 'Choose either an employee or an F. contact.';
+  else if (hasEmp && !(state.employees ?? []).some(employee => employee.id === draft.partyId && (employee.active || previous?.partyId === employee.id))) errors.partyId = 'Choose an active employee.';
+  else if (hasContact && !(state.contacts ?? []).some(contact => contact.id === draft.contactId && (contact.active !== false || previous?.contactId === contact.id))) errors.partyId = 'Choose an active F. contact.';
   const amount = toHundredths(draft.amount);
   if (!amount) errors.amount = 'Enter an amount above zero, with up to 2 decimal places.';
   if (!state.masters.payments.some(mode => mode.id === draft.paymentModeId && (mode.active || previous?.paymentModeId === mode.id))) errors.paymentModeId = 'Choose an active payment mode.';
@@ -156,6 +173,7 @@ export function validateCashAdvance(draft, state) {
   if (draft.id && !previous) errors.record = 'This advance is no longer available.';
   if (!isDateKey(draft.date)) errors.date = 'Choose a valid advance date.';
   if (!['in', 'out'].includes(draft.direction)) errors.direction = 'Choose advance given or advance received.';
+  if (draft.partyId && draft.contactId) errors.partyName = 'Choose either an employee or an F. contact.';
   if (!draft.partyName?.trim()) errors.partyName = 'Enter who gave or received the advance.';
   else if (draft.partyName.trim().length > 80) errors.partyName = 'Keep the name within 80 characters.';
   if (!draft.purpose?.trim()) errors.purpose = 'Enter a short purpose.';
@@ -217,6 +235,7 @@ export function validateAdvanceExpense(draft, state) {
   const amount = toHundredths(draft.amount);
   if (!amount) errors.amount = 'Enter an amount above zero, with up to two decimal places.';
   else if (advance && amount > advance.availablePaise + (existing?.amountPaise ?? 0)) errors.amount = 'This exceeds the remaining advance balance.';
+  if (draft.paidToId && draft.paidToContactId) errors.paidTo = 'Choose either an employee or an F. contact.';
   if ((draft.paidTo ?? '').length > 80) errors.paidTo = 'Keep the payee within 80 characters.';
   if ((draft.notes ?? '').length > 500) errors.notes = 'Keep notes within 500 characters.';
   if (draft.categoryId && !state.masters.expenses.some(category => category.id === draft.categoryId && (category.active || existing?.categoryId === category.id))) errors.categoryId = 'Choose an active category.';

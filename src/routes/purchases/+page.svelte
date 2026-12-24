@@ -16,6 +16,7 @@
   import { getFarmDemo } from '$lib/stores/context.js';
   import { localDateKey, historyRangeError } from '$lib/utils/attendance.js';
   import { purchaseTypes, purchaseTypeName, filterPurchases, summarizePurchases } from '$lib/utils/purchases.js';
+  import { contactLabel, normalizePartyKey } from '$lib/utils/people.js';
   import { formatDate, formatPaise } from '$lib/utils/format.js';
   const demo = getFarmDemo();
   const statuses = [
@@ -27,18 +28,18 @@
   ];
   const kinds = [{ value: 'all', label: 'All types' }, ...purchaseTypes];
   let ready = $state(false); let query = $state(''); let status = $state('all');
-  let from = $state(''); let to = $state(''); let vendorId = $state('all'); let kind = $state('all');
+  let from = $state(''); let to = $state(''); let contactId = $state('all'); let kind = $state('all');
   let moreFilters = $state(false); let reportOpen = $state(false);
   let message = $state(''); let tone = $state('success');
   let editor; let details; let paymentEditor;
-  let vendors = $derived([{ value: 'all', label: 'All shops / vendors' }, ...demo.vendors.map(vendor => ({ value: vendor.id, label: vendor.name })).sort((a, b) => a.label.localeCompare(b.label))]);
+  let vendors = $derived([{ value: 'all', label: 'All F. contacts' }, ...demo.contacts.map(contact => ({ value: contact.id, label: contactLabel(contact) })).sort((a, b) => normalizePartyKey(a.label).localeCompare(normalizePartyKey(b.label)))]);
   let rangeError = $derived(historyRangeError(from, to));
-  let rows = $derived(filterPurchases({ purchases: demo.purchases, payments: demo.vendorPayments, vendors: demo.vendors, from, to, query, vendorId, kind, status }));
+  let rows = $derived(filterPurchases({ purchases: demo.purchases, payments: demo.vendorPayments, contacts: demo.contacts, from, to, query, contactId, kind, status }));
   let summary = $derived(summarizePurchases(rows));
   onMount(() => {
     demo.initializePurchases(localDateKey()); ready = true;
-    const requestedVendor = page.url.searchParams.get('vendor');
-    if (requestedVendor && demo.vendors.some(item => item.id === requestedVendor)) vendorId = requestedVendor;
+    const requestedContact = page.url.searchParams.get('contact') || page.url.searchParams.get('vendor');
+    if (requestedContact && demo.contacts.some(item => item.id === requestedContact)) contactId = requestedContact;
     const advance = page.url.searchParams.get('advance');
     if (advance && demo.cashAdvances.some(item => item.id === advance && item.direction === 'out')) void tick().then(() => editor.show('', false, advance));
     const payment = page.url.searchParams.get('payment');
@@ -55,7 +56,7 @@
   function repeatEntry(id) { editor.show(id, true); }
   function pay(id) { paymentEditor.show(id); }
   function editPayment(purchaseId, paymentId) { paymentEditor.show(purchaseId, paymentId); }
-  function reset() { from = ''; to = ''; query = ''; vendorId = 'all'; kind = 'all'; status = 'all'; }
+  function reset() { from = ''; to = ''; query = ''; contactId = 'all'; kind = 'all'; status = 'all'; }
 </script>
 
 <svelte:head><title>Purchases · Koodu</title><meta name="description" content="Log feed, supplies and bills, and track what is paid and due in Koodu." /></svelte:head>
@@ -75,11 +76,11 @@
   </div>
   <section class="panel" aria-labelledby="purchase-history-heading">
     <div class="panel-heading">
-      <div><h2 id="purchase-history-heading">{vendorId === 'all' ? 'All bills' : (vendors.find(v => v.value === vendorId)?.label ?? 'Bills')}</h2></div>
+      <div><h2 id="purchase-history-heading">{contactId === 'all' ? 'All bills' : (vendors.find(v => v.value === contactId)?.label ?? 'Bills')}</h2></div>
       <Button variant="outline" onclick={() => reportOpen = true}><Icon name="Printer" size={16} />Print</Button>
     </div>
     <div class="main-filters">
-      <Select label="Shop / Vendor" bind:value={vendorId} options={vendors} />
+      <Select label="F. contact" bind:value={contactId} options={vendors} />
       <Select label="Status" bind:value={status} options={statuses} />
       <Input label="Search" type="search" bind:value={query} placeholder="Item, shop, bill no…" />
     </div>
@@ -95,7 +96,7 @@
     <PurchaseList {rows} {rangeError} ondetails={showDetails} onpay={pay} />
     <div class="purchase-footer">
       <span role="status">{rows.length} {rows.length === 1 ? 'bill' : 'bills'}</span>
-      {#if from || to || query || vendorId !== 'all' || kind !== 'all' || status !== 'all'}<button onclick={reset}>Reset filters</button>{/if}
+      {#if from || to || query || contactId !== 'all' || kind !== 'all' || status !== 'all'}<button onclick={reset}>Reset filters</button>{/if}
     </div>
   </section>
 {/if}
@@ -109,7 +110,7 @@
   bind:open={reportOpen}
   title="Purchases report"
   subtitle="Feed, supplies and bills"
-  filters={`Shop: ${vendorId === 'all' ? 'All' : (vendors.find(v => v.value === vendorId)?.label ?? '')} · Status: ${status} · Type: ${kind}${from || to ? ` · Dates: ${from ? formatDate(from) : 'Start'} – ${to ? formatDate(to) : 'End'}` : ''}${query ? ` · Search: "${query}"` : ''}`}
+  filters={`F. contact: ${contactId === 'all' ? 'All' : (vendors.find(v => v.value === contactId)?.label ?? '')} · Status: ${status} · Type: ${kind}${from || to ? ` · Dates: ${from ? formatDate(from) : 'Start'} – ${to ? formatDate(to) : 'End'}` : ''}${query ? ` · Search: "${query}"` : ''}`}
   summary={[
     { label: 'Total', value: formatPaise(summary.totalPaise) },
     { label: 'Paid', value: formatPaise(summary.paidPaise) },
@@ -129,7 +130,7 @@
     id: r.id,
     date: formatDate(r.date),
     item: `${r.item} (${r.code})`,
-    vendor: r.vendor?.name ?? 'Unknown',
+    vendor: r.contact ? contactLabel(r.contact) : 'Unknown',
     type: purchaseTypeName(r.kind),
     total: formatPaise(r.amountPaise),
     paid: formatPaise(r.paidPaise),

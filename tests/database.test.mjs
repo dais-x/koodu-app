@@ -39,8 +39,8 @@ test('Koodu migration and authenticated database operations', async t => {
     };
     const rejects = (operation, code) => assert.rejects(operation, error => { assert.equal(error.code, code); return true; });
     const employee = async f => (await mutate(f, 'saveEmployee', { name: 'Test employee' })).result.record;
-    const sale = async (f, extra = {}) => (await mutate(f, 'saveSale', { date: '2026-11-20', customerId: 'new', customerName: 'Test customer', pigCount: 2, pigWeightsKg: ['1.2', '1.3'], discountKg: '0', pricePerKg: '120', amountReceived: '0', ...extra })).result.record;
-    const purchase = async (f, extra = {}) => (await mutate(f, 'savePurchase', { date: '2026-11-20', kind: 'feed', item: 'Feed', vendorId: 'new', vendorName: 'Test vendor', amount: '500', amountPaid: '0', ...extra })).result.record;
+    const sale = async (f, extra = {}) => (await mutate(f, 'saveSale', { date: '2026-11-20', contactId: 'new', contactName: 'Test customer', pigCount: 2, pigWeightsKg: ['1.2', '1.3'], discountKg: '0', pricePerKg: '120', amountReceived: '0', ...extra })).result.record;
+    const purchase = async (f, extra = {}) => (await mutate(f, 'savePurchase', { date: '2026-11-20', kind: 'feed', item: 'Feed', contactId: 'new', contactName: 'Test vendor', amount: '500', amountPaid: '0', ...extra })).result.record;
 
     await t.test('bootstrap is authenticated, repeatable and does not insert fictional business records', async () => {
       const f = await farm();
@@ -48,7 +48,9 @@ test('Koodu migration and authenticated database operations', async t => {
       const state = await snapshot(f);
       assert.equal(state.role, 'owner');
       assert.equal(state.payment_modes.length, 2);
-      for (const key of ['employees','customers','vendors','attendance','sales','trips','purchases','financial_transactions','cash_advances']) assert.deepEqual(state[key], []);
+      for (const key of ['employees','contacts','attendance','sales','trips','purchases','financial_transactions','cash_advances']) assert.deepEqual(state[key], []);
+      assert.equal('vendors' in state, false);
+      assert.equal('customers' in state, false);
       await as(null, 'anon');
       await rejects(() => one('select public.koodu_bootstrap()'), '42501');
       await rejects(() => one('select public.koodu_snapshot($1)', [f.id]), '42501');
@@ -81,18 +83,18 @@ test('Koodu migration and authenticated database operations', async t => {
     await t.test('sale/customer/initial-payment writes roll back together and currency is exact', async () => {
       const f = await farm();
       await rejects(() => sale(f, { amountReceived: '301', paymentModeId: 'pay-cash' }), '23514');
-      assert.equal((await snapshot(f)).customers.length, 0);
+      assert.equal((await snapshot(f)).contacts.length, 0);
       assert.equal((await snapshot(f)).farm.revision, 0);
       await rejects(() => sale(f, { pricePerKg: '120.001' }), '22023');
       const s = await sale(f, { amountReceived: '100', paymentModeId: 'pay-cash' });
       assert.equal(s.code, 'SAL-0001'); assert.equal(s.total_paise, 30000);
       assert.equal(s.pig_count, 2); assert.deepEqual(s.pig_weights_hundredths, [120, 130]); assert.equal(s.discount_weight_hundredths, 0);
-      const discounted = await sale(f, { customerName: 'Discount customer', pigCount: 3, pigWeightsKg: ['40', '42.5', '47.5'], discountKg: '10', pricePerKg: '200', amountReceived: '0' });
+      const discounted = await sale(f, { contactName: 'Discount customer', pigCount: 3, pigWeightsKg: ['40', '42.5', '47.5'], discountKg: '10', pricePerKg: '200', amountReceived: '0' });
       assert.equal(discounted.weight_hundredths, 13000); assert.equal(discounted.discount_weight_hundredths, 1000); assert.equal(discounted.total_paise, 2400000);
-      await rejects(() => sale(f, { customerName: 'Bad count', pigCount: 0, pigWeightsKg: [] }), '22023');
-      await rejects(() => sale(f, { customerName: 'Mismatch', pigCount: 2, pigWeightsKg: ['10'] }), '23514');
-      await rejects(() => sale(f, { customerName: 'Zero pig', pigCount: 2, pigWeightsKg: ['10', '0'] }), '23514');
-      await rejects(() => sale(f, { customerName: 'Too much disc', pigCount: 2, pigWeightsKg: ['10', '10'], discountKg: '20' }), '23514');
+      await rejects(() => sale(f, { contactName: 'Bad count', pigCount: 0, pigWeightsKg: [] }), '22023');
+      await rejects(() => sale(f, { contactName: 'Mismatch', pigCount: 2, pigWeightsKg: ['10'] }), '23514');
+      await rejects(() => sale(f, { contactName: 'Zero pig', pigCount: 2, pigWeightsKg: ['10', '0'] }), '23514');
+      await rejects(() => sale(f, { contactName: 'Too much disc', pigCount: 2, pigWeightsKg: ['10', '10'], discountKg: '20' }), '23514');
       await mutate(f, 'recordSalePayment', { saleId: s.id, date: '2026-11-21', amount: '200', paymentModeId: 'pay-cash' });
       await rejects(() => mutate(f, 'recordSalePayment', { saleId: s.id, date: '2026-11-21', amount: '0.01', paymentModeId: 'pay-cash' }), '23514');
       await rejects(() => mutate(f, 'recordSalePayment', { saleId: s.id, date: '2026-11-19', amount: '1', paymentModeId: 'pay-cash' }), '23514');
@@ -113,11 +115,11 @@ test('Koodu migration and authenticated database operations', async t => {
     await t.test('purchase/vendor payments, dates and edits are protected atomically', async () => {
       const f = await farm();
       await rejects(() => purchase(f, { amountPaid: '501', paymentModeId: 'pay-cash' }), '23514');
-      assert.equal((await snapshot(f)).vendors.length, 0);
+      assert.equal((await snapshot(f)).contacts.length, 0);
       const p = await purchase(f, { amountPaid: '100', paymentModeId: 'pay-cash' });
       await mutate(f, 'recordVendorPayment', { purchaseId: p.id, amount: '400', date: '2026-11-21', paymentModeId: 'pay-cash' });
       await rejects(() => mutate(f, 'recordVendorPayment', { purchaseId: p.id, amount: '1', date: '2026-11-21', paymentModeId: 'pay-cash' }), '23514');
-      await rejects(() => mutate(f, 'savePurchase', { id: p.id, date: '2026-11-22', kind: 'feed', item: 'Feed', vendorId: p.vendor_id, amount: '500' }), '23514');
+      await rejects(() => mutate(f, 'savePurchase', { id: p.id, date: '2026-11-22', kind: 'feed', item: 'Feed', contactId: p.contact_id, amount: '500' }), '23514');
       assert.equal((await snapshot(f)).purchases[0].date, '2026-11-20');
     });
 
@@ -172,7 +174,9 @@ test('Koodu migration and authenticated database operations', async t => {
       assert.equal(eh.default_wage_paise, 1800000);
       assert.equal(eh.aadhar_number, '123456789012');
       await rejects(() => mutate(f, 'saveEmployee', { id: eh.id, name: 'Ravi EH', tags: 'EH', aadharNumber: '12345' }), '23514');
-      const fin = (await mutate(f, 'saveEmployee', { name: 'Kiran Finance', tags: 'F', details: 'Cashier' })).result.record;
+      const fin = (await mutate(f, 'saveContact', { name: 'Kiran Finance', details: 'Cashier' })).result.record;
+      assert.match(fin.code, /^F-/);
+      await rejects(() => mutate(f, 'saveEmployee', { name: 'Bad F', tags: 'F' }), '23514');
       const att = (await mutate(f, 'saveAttendance', {
         date: '2026-11-22', employeeId: eh.id, taskId: 'task-school-duty',
         workItems: ['Morning drop', 'Evening pickup'],
@@ -187,14 +191,16 @@ test('Koodu migration and authenticated database operations', async t => {
       assert.equal(att.petrol_paid_paise, 10000);
       await rejects(() => mutate(f, 'saveAttendance', { id: att.id, taskId: 'task-school-duty', wage: '100', wagePaid: '200' }), '23514');
       const adv = (await mutate(f, 'saveCashAdvance', {
-        date: '2026-11-22', direction: 'out', partyId: fin.id, partyName: 'F.Kiran Finance',
+        date: '2026-11-22', direction: 'out', contactId: fin.id, partyName: 'F.Kiran Finance',
         purpose: 'Field cash', amount: '1000', paymentModeId: 'pay-cash'
       })).result.record;
-      assert.equal(adv.party_id, fin.id);
+      assert.equal(adv.contact_id, fin.id);
+      assert.equal(adv.party_id, null);
       const exp = (await mutate(f, 'saveAdvanceExpense', {
-        advanceId: adv.id, date: '2026-11-22', description: 'Fuel', amount: '200', paidToId: fin.id, paidTo: 'F.Kiran Finance'
+        advanceId: adv.id, date: '2026-11-22', description: 'Fuel', amount: '200', paidToContactId: fin.id, paidTo: 'F.Kiran Finance'
       })).result.record;
-      assert.equal(exp.paid_to_id, fin.id);
+      assert.equal(exp.paid_to_contact_id, fin.id);
+      assert.equal(exp.paid_to_id, null);
     });
 
     await t.test('safe delete removes unused setup records and blocks records referenced in history', async () => {
@@ -207,11 +213,14 @@ test('Koodu migration and authenticated database operations', async t => {
 
       const unusedTask = (await mutate(f, 'saveMaster', { collection: 'tasks', name: 'Unused Task', description: '' })).result.record;
       await mutate(f, 'removeMaster', { collection: 'tasks', id: unusedTask.id });
-      const unusedEmp = (await mutate(f, 'saveEmployee', { name: 'Temp Finance', tags: 'F' })).result.record;
+      const unusedEmp = (await mutate(f, 'saveEmployee', { name: 'Temp Worker', tags: 'E' })).result.record;
       await mutate(f, 'removeEmployee', { id: unusedEmp.id });
+      const unusedContact = (await mutate(f, 'saveContact', { name: 'Temp Finance' })).result.record;
+      await mutate(f, 'removeContact', { id: unusedContact.id });
       const s = await snapshot(f);
       assert.equal(s.tasks.some(x => x.id === unusedTask.id), false);
       assert.equal(s.employees.some(x => x.id === unusedEmp.id), false);
+      assert.equal(s.contacts.some(x => x.id === unusedContact.id), false);
     });
 
     await t.test('advance matching cannot duplicate cash spending or over-allocate funds', async () => {
@@ -275,7 +284,7 @@ test('Koodu migration and authenticated database operations', async t => {
       const f = await farm();
       const a = (await mutate(f, 'saveCashAdvance', { date: '2026-11-19', direction: 'out', partyName: 'Supplier', purpose: 'Next feed purchase', amount: '300', paymentModeId: 'pay-cash' })).result.record;
       const request = randomUUID(); const revision = (await snapshot(f)).farm.revision;
-      const draft = { date: '2026-11-20', kind: 'feed', item: 'Feed', vendorId: 'new', vendorName: 'Supplier', amount: '500', amountPaid: '500', paymentModeId: 'pay-cash', advanceId: a.id };
+      const draft = { date: '2026-11-20', kind: 'feed', item: 'Feed', contactId: 'new', contactName: 'Supplier', amount: '500', amountPaid: '500', paymentModeId: 'pay-cash', advanceId: a.id };
       const saved = await mutate(f, 'savePurchase', draft, { request, revision });
       assert.equal((await mutate(f, 'savePurchase', draft, { request, revision })).replayed, true);
       let state = await snapshot(f);
@@ -283,8 +292,8 @@ test('Koodu migration and authenticated database operations', async t => {
       assert.equal(state.advance_matches[0].amount_paise, 30000);
       assert.equal(dailyTotals(buildLedger(mapSnapshot(state)).transactions).outflowPaise, 50000);
       const before = state.farm.revision;
-      await rejects(() => mutate(f, 'savePurchase', { ...draft, vendorName: 'Rollback supplier', advanceAmount: '400' }), '23514');
-      state = await snapshot(f); assert.equal(state.farm.revision, before); assert.equal(state.vendors.length, 1); assert.equal(state.purchases.length, 1);
+      await rejects(() => mutate(f, 'savePurchase', { ...draft, contactName: 'Rollback supplier', advanceAmount: '400' }), '23514');
+      state = await snapshot(f); assert.equal(state.farm.revision, before); assert.equal(state.contacts.length, 1); assert.equal(state.purchases.length, 1);
       await mutate(f, 'removeVendorPayment', { id: saved.state.financial_transactions[0].id });
       assert.equal((await snapshot(f)).advance_matches[0].transaction_id, null);
     });
@@ -320,8 +329,9 @@ test('Koodu migration and authenticated database operations', async t => {
       const f = await farm();
       const staff = (await mutate(f, 'saveEmployee', { name: 'Hari', tags: 'e', details: 'Staff member' })).result.record;
       assert.equal(staff.tags, 'E'); assert.equal(staff.details, 'Staff member'); assert.equal(staff.active, true);
-      const finance = (await mutate(f, 'saveEmployee', { name: 'Babu', tags: 'F', details: 'Finance' })).result.record;
-      assert.equal(finance.tags, 'F');
+      const finance = (await mutate(f, 'saveContact', { name: 'Babu', details: 'Finance' })).result.record;
+      assert.match(finance.code, /^F-/);
+      await rejects(() => mutate(f, 'saveEmployee', { name: 'Bad F', tags: 'F', details: 'Finance' }), '23514');
       await rejects(() => mutate(f, 'saveAttendance', { employeeId: finance.id, date: '2026-11-20', taskId: 'task-farming', notes: '' }), '23514');
       assert.deepEqual((await snapshot(f)).attendance, []);
       await mutate(f, 'saveAttendance', { employeeId: staff.id, date: '2026-11-20', taskId: 'task-farming', notes: 'Work done' });
@@ -341,10 +351,14 @@ test('Koodu migration and authenticated database operations', async t => {
       assert.equal(updated.id, manual.id); assert.equal(updated.direction, 'out'); assert.equal(updated.amount_paise, 120000); assert.equal(updated.date, '2026-11-21');
       state = mapSnapshot(await snapshot(f)); ledger = buildLedger(state);
       assert.equal(dailyTotals(ledger.transactions).outflowPaise, 120000);
+      const manualContact = (await mutate(f, 'saveManualTransaction', { date: '2026-11-21', direction: 'in', contactId: finance.id, amount: '500', paymentModeId: 'pay-cash', notes: 'Cash from F.Babu' })).result.record;
+      assert.equal(manualContact.contact_id, finance.id); assert.equal(manualContact.party_id, null);
+      await rejects(() => mutate(f, 'saveManualTransaction', { date: '2026-11-20', direction: 'in', partyId: staff.id, contactId: finance.id, amount: '100', paymentModeId: 'pay-cash', notes: 'Both' }), '23514');
       await rejects(() => mutate(f, 'saveManualTransaction', { date: '2026-11-20', direction: 'in', partyId: staff.id, amount: '100', paymentModeId: 'pay-cash', notes: '' }), '23514');
       await rejects(() => mutate(f, 'saveManualTransaction', { date: '2026-11-20', direction: 'sideways', partyId: staff.id, amount: '100', paymentModeId: 'pay-cash', notes: 'Bad direction' }), '22023');
-      await mutate(f, 'saveEmployee', { id: finance.id, name: 'Babu', tags: 'F', details: 'Finance', active: false });
-      await rejects(() => mutate(f, 'saveManualTransaction', { date: '2026-11-20', direction: 'out', partyId: finance.id, amount: '100', paymentModeId: 'pay-cash', notes: 'Inactive person' }), '23514');
+      await mutate(f, 'saveContact', { id: finance.id, name: 'Babu', details: 'Finance', active: false });
+      await rejects(() => mutate(f, 'saveManualTransaction', { date: '2026-11-20', direction: 'out', contactId: finance.id, amount: '100', paymentModeId: 'pay-cash', notes: 'Inactive contact' }), '23514');
+      await mutate(f, 'removeManualTransaction', { id: manualContact.id });
       await mutate(f, 'removeManualTransaction', { id: manual.id });
       state = mapSnapshot(await snapshot(f));
       assert.equal(state.manualTransactions.length, 0);
@@ -377,19 +391,23 @@ test('Koodu migration and authenticated database operations', async t => {
       assert.equal(editedSalary.id, salary.id); assert.equal(editedSalary.amount_paise, 30000); assert.equal(editedSalary.payment_mode_id, 'pay-gpay'); assert.equal(editedSalary.notes, 'Corrected salary');
       await rejects(() => mutate(f, 'recordDriverSalary', { id: salary.id, driverId: driver.id, date: '2026-11-21', amount: '501', paymentModeId: 'pay-gpay', notes: '' }), '23514');
 
-      const customerId = (await snapshot(f)).sales[0].customer_id;
-      const renamedCustomer = (await mutate(f, 'saveCustomer', { id: customerId, name: 'Renamed customer', contact: 'New contact' })).result.record;
-      assert.equal(renamedCustomer.name, 'Renamed customer'); assert.equal(renamedCustomer.contact, 'New contact');
-      const vendorId = (await snapshot(f)).purchases[0].vendor_id;
-      const renamedVendor = (await mutate(f, 'saveVendor', { id: vendorId, name: 'Renamed vendor', contact: 'Vendor contact' })).result.record;
-      assert.equal(renamedVendor.name, 'Renamed vendor'); assert.equal(renamedVendor.contact, 'Vendor contact');
+      const customerId = (await snapshot(f)).sales[0].contact_id;
+      const renamedCustomer = (await mutate(f, 'saveContact', { id: customerId, name: 'Renamed customer', details: 'New contact' })).result.record;
+      assert.equal(renamedCustomer.name, 'Renamed customer'); assert.equal(renamedCustomer.details, 'New contact');
+      const vendorId = (await snapshot(f)).purchases[0].contact_id;
+      const renamedVendor = (await mutate(f, 'saveContact', { id: vendorId, name: 'Renamed vendor', details: 'Vendor contact' })).result.record;
+      assert.equal(renamedVendor.name, 'Renamed vendor'); assert.equal(renamedVendor.details, 'Vendor contact');
+      await rejects(() => mutate(f, 'saveCustomer', { id: customerId, name: 'Obsolete' }), '22023');
+      await rejects(() => mutate(f, 'saveVendor', { id: vendorId, name: 'Obsolete' }), '22023');
     });
 
     await t.test('all exposed business tables have RLS and only the intended RPCs are executable', async () => {
       await db.exec('reset role');
       const tables = (await db.query("select c.relname,c.relrowsecurity from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='r'")).rows;
-      assert.ok(tables.length >= 18);
+      assert.ok(tables.length >= 17);
       assert.ok(tables.every(table => table.relrowsecurity));
+      assert.equal(tables.some(table => table.relname === 'vendors' || table.relname === 'customers'), false);
+      assert.equal(tables.some(table => table.relname === 'contacts'), true);
       assert.equal((await one("select has_function_privilege('anon','public.koodu_bootstrap()','execute') as allowed")).allowed, false);
       assert.equal((await one("select has_function_privilege('authenticated','koodu_private.hundredths(text)','execute') as allowed")).allowed, false);
     });

@@ -11,6 +11,7 @@
   import { getFarmDemo } from '$lib/stores/context.js';
   import { localDateKey } from '$lib/utils/attendance.js';
   import { purchaseBalance } from '$lib/utils/purchases.js';
+  import { contactLabel } from '$lib/utils/people.js';
   import { formatPaise } from '$lib/utils/format.js';
   let { onnotify = () => {}, onsaved = () => {} } = $props();
   const demo = getFarmDemo(); const uid = $props.id();
@@ -21,7 +22,7 @@
   let existing = $derived(editingId ? demo.vendorPayments.find(payment => payment.id === editingId) : null);
   let record = $derived(demo.purchases.find(item => item.id === purchaseId));
   let balance = $derived(record ? purchaseBalance(record, demo.vendorPayments.filter(payment => payment.id !== editingId)) : null);
-  let vendor = $derived(demo.vendors.find(item => item.id === record?.vendorId));
+  let vendor = $derived(demo.contacts.find(item => item.id === record?.contactId));
   let modes = $derived(demo.masters.payments.filter(mode => mode.active || mode.id === existing?.paymentModeId).map(mode => ({ value: mode.id, label: `${mode.name}${mode.active ? '' : ' (inactive)'}` })));
   let linkedFunded = $derived(editingId ? demo.advanceMatches.filter(match => match.transactionId === `purchases:${editingId}`).reduce((sum, match) => sum + match.amountPaise, 0) : 0);
 
@@ -49,7 +50,7 @@
   }
 </script>
 
-<Modal busy={Boolean(demo.saving)} bind:open title={editingId ? 'Edit vendor payment' : 'Record vendor payment'} description={record ? `${record.code} · ${vendor?.name ?? 'Vendor'}` : 'Vendor payment'}>
+<Modal busy={Boolean(demo.saving)} bind:open title={editingId ? 'Edit vendor payment' : 'Record vendor payment'} description={record ? `${record.code} · ${vendor ? contactLabel(vendor) : 'F. contact'}` : 'Bill payment'}>
   <form id={`${uid}-form`} class="purchase-form" onsubmit={save} novalidate>
     <div class="purchase-calculation"><div class="balance"><span>{editingId ? 'Payable before this payment' : 'Outstanding payable'}</span><strong>{formatPaise(balance?.duePaise ?? 0)}</strong></div></div>
     <Input label="Payment date" type="date" lang="en-GB" bind:value={date} min={record?.date} required error={errors.date} />

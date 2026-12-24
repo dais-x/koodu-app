@@ -8,10 +8,10 @@ import { formatDate, formatMoney, formatWeight } from '../src/lib/utils/format.j
 import { filterAttendanceHistory, historyRangeError, isDateKey, shiftDate } from '../src/lib/utils/attendance.js';
 import { monthDays, monthWeeks, shiftMonth, dateInMonth, attendanceCounts } from '../src/lib/utils/attendance-calendar.js';
 import { employeeReportRange, employeeAttendanceRows, employeeWorkSummary, employeeReportLedger } from '../src/lib/utils/attendance-report.js';
-import { employeeTransactions, transactionSummary, financePersonOptions, validateAadhar, maskAadhar, formatAadhar } from '../src/lib/utils/people.js';
+import { employeeTransactions, transactionSummary, partySelectOptions, validateAadhar, maskAadhar, formatAadhar } from '../src/lib/utils/people.js';
 import { saleBalance, saleTotalPaise, toHundredths, filterSales, summarizeSales } from '../src/lib/utils/sales.js';
 import { driverPaySummary, tripCostPaise, filterTrips, employeeTrips, tripCrew, tripLocations, summarizeTripExpenses } from '../src/lib/utils/fleet.js';
-import { purchaseBalance, filterPurchases, summarizePurchases, vendorPayables } from '../src/lib/utils/purchases.js';
+import { purchaseBalance, filterPurchases, summarizePurchases, contactPayables } from '../src/lib/utils/purchases.js';
 import { reportCases } from './report-cases.mjs';
 import './balance-register-cases.mjs';
 import { appearanceCases } from './appearance-cases.mjs';
@@ -136,24 +136,24 @@ test('Admin employee creation supplies unique codes and immediately supports att
   const saved = demo.saveEmployee({ name: '  New   team member  ' });
   assert.equal(saved.ok, true);
   assert.equal(saved.record.name, 'New team member');
-  assert.equal(saved.record.code, 'EMP-012');
+  assert.equal(saved.record.code, 'EMP-010');
   assert.equal(saved.record.active, true);
-  assert.equal(other.employees.length, 11);
+  assert.equal(other.employees.length, 9);
   const second = demo.saveEmployee({ name: 'New team member' });
   assert.equal(second.ok, true);
-  assert.equal(second.record.code, 'EMP-013');
+  assert.equal(second.record.code, 'EMP-011');
   assert.notEqual(second.record.id, saved.record.id);
   const checked = demo.saveAttendance({ date: '2026-11-27', employeeId: saved.record.id, taskId: 'task-farming', notes: 'Prepared feed.' });
   assert.equal(checked.ok, true);
   assert.equal(attendanceCounts(demo.attendance).get('2026-11-27'), 4);
   const edited = demo.saveEmployee({ id: saved.record.id, name: 'Updated team member' });
   assert.equal(edited.ok, true);
-  assert.equal(edited.record.code, 'EMP-012');
+  assert.equal(edited.record.code, 'EMP-010');
   assert.equal(edited.record.id, saved.record.id);
   const history = filterAttendanceHistory({ records: demo.attendance, employees: demo.employees, tasks: demo.masters.tasks, query: 'Updated team member' });
   assert.equal(history.length, 1);
   assert.equal(history[0].id, checked.record.id);
-  assert.equal(history[0].employeeCode, 'EMP-012');
+  assert.equal(history[0].employeeCode, 'EMP-010');
 });
 
 test('invalid employee additions and edits leave the shared roster unchanged', () => {
@@ -291,7 +291,7 @@ test('history filters combine inclusive dates, task IDs and employee or activity
 test('sales fixtures reconcile totals, receipts and dues without treating dues as income', () => {
   const demo = new FarmDemo();
   demo.initializeSales('2026-11-26');
-  const rows = filterSales({ sales: demo.sales, payments: demo.salePayments, customers: demo.customers });
+  const rows = filterSales({ sales: demo.sales, payments: demo.salePayments, contacts: demo.contacts });
   const summary = summarizeSales(rows);
   assert.deepEqual(summary, { totalPaise: 17758500, receivedPaise: 9680000, duePaise: 8078500, unsettled: 3 });
   assert.equal(summary.totalPaise, summary.receivedPaise + summary.duePaise);
@@ -307,7 +307,7 @@ test('sales fixtures reconcile totals, receipts and dues without treating dues a
 test('new sales support pending, partial and full collection with exact paise arithmetic', () => {
   const demo = new FarmDemo();
   demo.initializeSales('2026-11-26');
-  const base = { date: '2026-11-26', customerId: 'customer-01', pigCount: 2, pigWeightsKg: [56, 56.5], discountKg: 0, pricePerKg: 240, notes: '' };
+  const base = { date: '2026-11-26', contactId: 'contact-green-valley', pigCount: 2, pigWeightsKg: [56, 56.5], discountKg: 0, pricePerKg: 240, notes: '' };
   const pending = demo.saveSale({ ...base, amountReceived: 0, paymentModeId: '' });
   assert.equal(pending.ok, true);
   assert.equal(pending.record.weightKg, 112.5);
@@ -340,18 +340,18 @@ test('new sales support pending, partial and full collection with exact paise ar
 test('invalid sale entry is atomic, including new customer creation and initial overpayment', () => {
   const demo = new FarmDemo();
   demo.initializeSales('2026-11-26');
-  const before = { customers: demo.customers.length, sales: demo.sales.length, payments: demo.salePayments.length };
-  const draft = { date: '2026-11-26', customerId: 'new', customerName: 'New demo customer', customerContact: 'Fictional reference', pigCount: 2, pigWeightsKg: [48, 52], discountKg: 0, pricePerKg: 200, amountReceived: 25000, paymentModeId: 'pay-cash', notes: '' };
+  const before = { contacts: demo.contacts.length, sales: demo.sales.length, payments: demo.salePayments.length };
+  const draft = { date: '2026-11-26', contactId: 'new', contactName: 'New demo customer', contactDetails: 'Fictional reference', pigCount: 2, pigWeightsKg: [48, 52], discountKg: 0, pricePerKg: 200, amountReceived: 25000, paymentModeId: 'pay-cash', notes: '' };
   const invalid = demo.saveSale(draft);
   assert.equal(invalid.ok, false);
   assert.ok(invalid.errors.amountReceived);
-  assert.deepEqual({ customers: demo.customers.length, sales: demo.sales.length, payments: demo.salePayments.length }, before);
+  assert.deepEqual({ contacts: demo.contacts.length, sales: demo.sales.length, payments: demo.salePayments.length }, before);
   const saved = demo.saveSale({ ...draft, amountReceived: 5000 });
   assert.equal(saved.ok, true);
-  assert.equal(demo.customers.find(customer => customer.id === saved.record.customerId).name, 'New demo customer');
-  const duplicate = demo.saveSale({ ...draft, amountReceived: 0, customerName: '  New demo   customer  ' });
+  assert.equal(demo.contacts.find(contact => contact.id === saved.record.contactId).name, 'New demo customer');
+  const duplicate = demo.saveSale({ ...draft, amountReceived: 0, contactName: '  New demo   customer  ' });
   assert.equal(duplicate.ok, false);
-  assert.ok(duplicate.errors.customerName);
+  assert.ok(duplicate.errors.contactName);
   assert.equal(demo.saveSale({ ...draft, amountReceived: 0, date: '2026-02-30' }).ok, false);
   assert.equal(demo.saveSale({ ...draft, amountReceived: 0, pigWeightsKg: [48, 1.234] }).ok, false);
   assert.ok(demo.saveSale({ ...draft, amountReceived: 0, pigCount: 0, pigWeightsKg: [] }).errors.pigCount);
@@ -384,7 +384,7 @@ test('sale edits preserve collection history and cannot reduce total below recei
   demo.initializeSales('2026-11-26');
   const sale = demo.sales.find(record => record.id === 'sale-02');
   const oldIds = demo.salePayments.map(payment => payment.id);
-  const edit = { id: sale.id, date: sale.date, customerId: sale.customerId, pigCount: sale.pigCount, pigWeightsKg: sale.pigWeightsKg.slice(), discountKg: sale.discountKg, pricePerKg: sale.ratePaise / 100, notes: sale.notes };
+  const edit = { id: sale.id, date: sale.date, contactId: sale.contactId, pigCount: sale.pigCount, pigWeightsKg: sale.pigWeightsKg.slice(), discountKg: sale.discountKg, pricePerKg: sale.ratePaise / 100, notes: sale.notes };
   assert.ok(demo.saveSale({ ...edit, pigCount: 1, pigWeightsKg: [1] }).errors.total);
   assert.equal(sale.totalPaise, 4347500);
   assert.ok(demo.saveSale({ ...edit, date: '2026-11-27' }).errors.date);
@@ -398,7 +398,7 @@ test('sale edits preserve collection history and cannot reduce total below recei
 test('removing a demo collection recomputes status, and sales filters reconcile their own summaries', () => {
   const demo = new FarmDemo();
   demo.initializeSales('2026-11-26');
-  const options = { sales: demo.sales, payments: demo.salePayments, customers: demo.customers };
+  const options = { sales: demo.sales, payments: demo.salePayments, contacts: demo.contacts };
   assert.equal(filterSales({ ...options, status: 'outstanding' }).length, 3);
   assert.equal(filterSales({ ...options, status: 'pending' }).length, 1);
   assert.equal(filterSales({ ...options, query: 'Harbour' }).length, 1);
@@ -532,19 +532,19 @@ test('fleet history joins shared masters, preserves historical inactive assignme
 });
 
 function purchaseDraft(record) {
-  return { id: record.id, date: record.date, kind: record.kind, item: record.item, vendorId: record.vendorId, amount: record.amountPaise / 100, categoryId: record.categoryId, recurring: record.recurring, reference: record.reference, notes: record.notes };
+  return { id: record.id, date: record.date, kind: record.kind, item: record.item, contactId: record.contactId, amount: record.amountPaise / 100, categoryId: record.categoryId, recurring: record.recurring, reference: record.reference, notes: record.notes };
 }
 
 test('purchase fixtures and vendor payables reconcile paid amounts, dues and operating costs', () => {
   const demo = new FarmDemo();
   demo.initializePurchases('2026-11-27');
-  const rows = filterPurchases({ purchases: demo.purchases, payments: demo.vendorPayments, vendors: demo.vendors });
+  const rows = filterPurchases({ purchases: demo.purchases, payments: demo.vendorPayments, contacts: demo.contacts });
   assert.deepEqual(summarizePurchases(rows), { totalPaise: 6500000, paidPaise: 4200000, duePaise: 2300000, operatingPaise: 1480000 });
-  const vendors = vendorPayables({ purchases: demo.purchases, payments: demo.vendorPayments, vendors: demo.vendors });
-  assert.equal(vendors.find(vendor => vendor.id === 'vendor-feed').duePaise, 1450000);
-  assert.equal(vendors.find(vendor => vendor.id === 'vendor-supplies').duePaise, 850000);
-  assert.equal(vendors.find(vendor => vendor.id === 'vendor-supplies').unsettled, 3);
-  assert.equal(vendors.reduce((sum, vendor) => sum + vendor.duePaise, 0), 2300000);
+  const contacts = contactPayables({ purchases: demo.purchases, payments: demo.vendorPayments, contacts: demo.contacts });
+  assert.equal(contacts.find(contact => contact.id === 'contact-feed').duePaise, 1450000);
+  assert.equal(contacts.find(contact => contact.id === 'contact-supplies').duePaise, 850000);
+  assert.equal(contacts.find(contact => contact.id === 'contact-supplies').unsettled, 3);
+  assert.equal(contacts.reduce((sum, contact) => sum + contact.duePaise, 0), 2300000);
   demo.initializePurchases('2026-11-28');
   assert.equal(demo.purchases.length, 6);
   assert.equal(new FarmDemo().purchases.length, 0);
@@ -553,13 +553,13 @@ test('purchase fixtures and vendor payables reconcile paid amounts, dues and ope
 test('new feed and recurring rent entries support partial or pending payment without generating future charges', () => {
   const demo = new FarmDemo();
   demo.initializePurchases('2026-11-27');
-  const base = { date: '2026-11-27', kind: 'feed', item: 'Demo feed purchase', vendorId: 'vendor-feed', amount: 5000, amountPaid: 0, paymentModeId: '', notes: '', recurring: true, categoryId: 'expense-rent' };
+  const base = { date: '2026-11-27', kind: 'feed', item: 'Demo feed purchase', contactId: 'contact-feed', amount: 5000, amountPaid: 0, paymentModeId: '', notes: '', recurring: true, categoryId: 'expense-rent' };
   const feed = demo.savePurchase(base);
   assert.equal(feed.ok, true);
   assert.equal(feed.record.recurring, false);
   assert.equal(feed.record.categoryId, '');
   assert.deepEqual(purchaseBalance(feed.record, demo.vendorPayments), { paidPaise: 0, duePaise: 500000, status: 'pending' });
-  const rent = demo.savePurchase({ ...base, kind: 'operating', item: 'Monthly rent', vendorId: 'vendor-property', amount: 12000, amountPaid: 5000, paymentModeId: 'pay-cash', reference: 'November' });
+  const rent = demo.savePurchase({ ...base, kind: 'operating', item: 'Monthly rent', contactId: 'contact-property', amount: 12000, amountPaid: 5000, paymentModeId: 'pay-cash', reference: 'November' });
   assert.equal(rent.ok, true);
   assert.equal(rent.record.recurring, true);
   assert.equal(purchaseBalance(rent.record, demo.vendorPayments).status, 'partial');
@@ -576,14 +576,14 @@ test('new feed and recurring rent entries support partial or pending payment wit
 test('invalid purchase entry is atomic and validates vendor names, required fields and categories', () => {
   const demo = new FarmDemo();
   demo.initializePurchases('2026-11-27');
-  const before = { vendors: demo.vendors.length, purchases: demo.purchases.length, payments: demo.vendorPayments.length };
-  const base = { date: '2026-11-27', kind: 'supplies', item: 'Demo supplies', vendorId: 'new', vendorName: 'New demo vendor', vendorContact: 'Fictional reference', amount: 1000, amountPaid: 1000.01, paymentModeId: 'pay-cash', notes: '' };
+  const before = { contacts: demo.contacts.length, purchases: demo.purchases.length, payments: demo.vendorPayments.length };
+  const base = { date: '2026-11-27', kind: 'supplies', item: 'Demo supplies', contactId: 'new', contactName: 'New demo vendor', contactDetails: 'Fictional reference', amount: 1000, amountPaid: 1000.01, paymentModeId: 'pay-cash', notes: '' };
   assert.ok(demo.savePurchase(base).errors.amountPaid);
-  assert.deepEqual({ vendors: demo.vendors.length, purchases: demo.purchases.length, payments: demo.vendorPayments.length }, before);
+  assert.deepEqual({ contacts: demo.contacts.length, purchases: demo.purchases.length, payments: demo.vendorPayments.length }, before);
   const saved = demo.savePurchase({ ...base, amountPaid: 0 });
   assert.equal(saved.ok, true);
-  assert.equal(demo.vendors.find(vendor => vendor.id === saved.record.vendorId).name, 'New demo vendor');
-  assert.ok(demo.savePurchase({ ...base, amountPaid: 0, vendorName: '  New demo   vendor  ' }).errors.vendorName);
+  assert.equal(demo.contacts.find(contact => contact.id === saved.record.contactId).name, 'New demo vendor');
+  assert.ok(demo.savePurchase({ ...base, amountPaid: 0, contactName: '  New demo   vendor  ' }).errors.contactName);
   assert.ok(demo.savePurchase({ ...base, amountPaid: 0, date: '2026-02-30' }).errors.date);
   assert.ok(demo.savePurchase({ ...base, amountPaid: 0, amount: 10.123 }).errors.amount);
   assert.ok(demo.savePurchase({ ...base, amountPaid: 0, item: '' }).errors.item);
@@ -626,11 +626,11 @@ test('purchase edits preserve payment history, protect paid amounts and retain h
 test('purchase history filters and payment removal update vendor balances without counting unpaid bills as spending', () => {
   const demo = new FarmDemo();
   demo.initializePurchases('2026-11-27');
-  const options = { purchases: demo.purchases, payments: demo.vendorPayments, vendors: demo.vendors };
+  const options = { purchases: demo.purchases, payments: demo.vendorPayments, contacts: demo.contacts };
   assert.equal(filterPurchases({ ...options, status: 'outstanding' }).length, 4);
   assert.equal(filterPurchases({ ...options, kind: 'operating' }).length, 2);
   assert.equal(filterPurchases({ ...options, query: 'recurring' }).length, 1);
-  assert.equal(filterPurchases({ ...options, vendorId: 'vendor-feed' }).length, 2);
+  assert.equal(filterPurchases({ ...options, contactId: 'contact-feed' }).length, 2);
   assert.equal(filterPurchases({ ...options, from: '2026-11-27', to: '2026-11-26' }).length, 0);
   const today = filterPurchases({ ...options, from: '2026-11-27', to: '2026-11-27' });
   assert.deepEqual(summarizePurchases(today), { totalPaise: 2120000, paidPaise: 1800000, duePaise: 320000, operatingPaise: 0 });
@@ -640,7 +640,7 @@ test('purchase history filters and payment removal update vendor balances withou
   assert.equal(summary.paidPaise, 2400000);
   assert.equal(summary.duePaise, 4100000);
   assert.equal(summary.totalPaise, summary.paidPaise + summary.duePaise);
-  assert.equal(vendorPayables(options).reduce((sum, vendor) => sum + vendor.duePaise, 0), summary.duePaise);
+  assert.equal(contactPayables(options).reduce((sum, contact) => sum + contact.duePaise, 0), summary.duePaise);
 });
 
 test('demo reference validation, driver deactivation and removal results match cloud guards', () => {
@@ -753,9 +753,9 @@ test('finance contacts, Aadhar validation, employee transactions and trip locati
   demo.initializeFleet('2026-11-27');
   demo.initializeReport('2026-11-27');
 
-  const options = financePersonOptions(demo.employees);
+  const options = partySelectOptions(demo.contacts, demo.employees);
   assert.ok(options[0].label.startsWith('F.'));
-  assert.ok(options[0].label.includes('Finance'));
+  assert.ok(options[0].label.includes('F. contact'));
 
   assert.equal(validateAadhar('1234 5678 9012'), '');
   assert.ok(validateAadhar('12345'));
@@ -801,7 +801,11 @@ test('safe delete removes unused Farm setup records and blocks records linked to
   const unusedVehicle = demo.saveMaster('vehicles', { registration: 'KL 99 ZZ 0001', name: 'Spare' }).record;
   assert.equal(demo.removeMaster('vehicles', unusedVehicle.id).ok, true);
 
-  const unusedPerson = demo.saveEmployee({ name: 'Temp Person', tags: 'F' }).record;
+  const unusedPerson = demo.saveEmployee({ name: 'Temp Person', tags: 'E' }).record;
   assert.equal(demo.removeEmployee(unusedPerson.id).ok, true);
   assert.equal(demo.employees.some(e => e.id === unusedPerson.id), false);
+  const unusedContact = demo.saveContact({ name: 'Temp Finance' }).record;
+  assert.equal(demo.removeContact(unusedContact.id).ok, true);
+  assert.equal(demo.contacts.some(c => c.id === unusedContact.id), false);
+  assert.equal(demo.removeContact('contact-feed').ok, false);
 });

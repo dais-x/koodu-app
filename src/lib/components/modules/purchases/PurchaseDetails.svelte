@@ -9,6 +9,7 @@
   import PaymentStatus from '$lib/components/modules/sales/PaymentStatus.svelte';
   import { getFarmDemo } from '$lib/stores/context.js';
   import { purchaseBalance, purchaseTypeName } from '$lib/utils/purchases.js';
+  import { contactLabel } from '$lib/utils/people.js';
   import { assessAdvanceMatches } from '$lib/utils/report.js';
   import { formatDate, formatPaise } from '$lib/utils/format.js';
   let { onedit = () => {}, onpay = () => {}, onrepeat = () => {}, oneditpayment = () => {}, onnotify = () => {} } = $props();
@@ -18,7 +19,7 @@
   let open = $state(false); let confirmOpen = $state(false); let purchaseId = $state(''); let pendingId = $state('');
   let vendorOpen = $state(false); let vendorName = $state(''); let vendorContact = $state(''); let vendorErrors = $state({});
   let record = $derived(demo.purchases.find(item => item.id === purchaseId));
-  let vendor = $derived(demo.vendors.find(item => item.id === record?.vendorId));
+  let vendor = $derived(demo.contacts.find(item => item.id === record?.contactId));
   let balance = $derived(record ? purchaseBalance(record, demo.vendorPayments) : null);
   let payments = $derived(demo.vendorPayments.filter(payment => payment.purchaseId === purchaseId).sort((a, b) => b.date.localeCompare(a.date)));
   let pending = $derived(demo.vendorPayments.find(payment => payment.id === pendingId));
@@ -33,24 +34,24 @@
   async function pay() { const id = purchaseId; open = false; await tick(); onpay(id); }
   async function repeat() { const id = purchaseId; open = false; await tick(); onrepeat(id); }
   async function editPayment(id) { const current = purchaseId; open = false; await tick(); oneditpayment(current, id); }
-  function openVendor() { if (!vendor) return; vendorName = vendor.name; vendorContact = vendor.contact ?? ''; vendorErrors = {}; vendorOpen = true; }
+  function openVendor() { if (!vendor) return; vendorName = vendor.name; vendorContact = vendor.details ?? ''; vendorErrors = {}; vendorOpen = true; }
   async function saveVendor(event) {
     event.preventDefault();
     if (!vendor) return;
-    const result = await demo.saveVendor({ id: vendor.id, name: vendorName, contact: vendorContact });
+    const result = await demo.saveContact({ id: vendor.id, name: vendorName, details: vendorContact, active: vendor.active !== false });
     if (!result.ok) { vendorErrors = result.errors; return; }
-    vendorOpen = false; onnotify('Vendor details updated.');
+    vendorOpen = false; onnotify('F. contact updated.');
   }
   async function requestRemove(id) { removeError = ''; pendingId = id; open = false; await tick(); confirmOpen = true; }
   function restore() { pendingId = ''; if (record) open = true; }
   async function removePayment() { const removed = await demo.removeVendorPayment(pendingId); if (removed?.ok === false) { removeError = removed.error; return; } confirmOpen = false; onnotify(removed ? 'Payment removed. Vendor payable updated.' : 'This payment is no longer available.', removed ? 'success' : 'error'); }
 </script>
 
-<Modal busy={Boolean(demo.saving)} bind:open title={record ? `${record.code} · Entry details` : 'Purchase details'} description={vendor?.name ?? 'Vendor / payee'}>
+<Modal busy={Boolean(demo.saving)} bind:open title={record ? `${record.code} · Entry details` : 'Purchase details'} description={vendor ? contactLabel(vendor) : 'F. contact'}>
   {#if record && balance}
     <div class="detail-status"><PaymentStatus status={balance.status} pigIcon /><span>{formatDate(record.date)}</span></div>
     <h3 class="item-name">{record.item}</h3><p class="purchase-hint">{purchaseTypeName(record.kind)}{#if record.kind === 'operating'} · {categoryName(record.categoryId)}{/if}</p>
-    {#if vendor}<p class="purchase-hint contact">{vendor.contact || 'No contact details'} · <button class="vendor-edit-link" onclick={openVendor}>Edit vendor</button></p>{/if}
+    {#if vendor}<p class="purchase-hint contact">{vendor.details || 'No contact details'} · <button class="vendor-edit-link" onclick={openVendor}>Edit contact</button></p>{/if}
     {#if record.recurring}<div class="recurring"><Badge>Recurring expense</Badge><p class="purchase-hint">This record covers one occurrence. No future charges are generated.</p><button class="purchase-text-button" onclick={repeat}>Log another occurrence</button></div>{/if}
     {#if record.reference}<p class="reference purchase-hint">Reference: {record.reference}</p>{/if}
     <div class="purchase-calculation"><div><span>Total amount</span><strong>{formatPaise(record.amountPaise)}</strong></div><div><span>Amount paid</span><strong>{formatPaise(balance.paidPaise)}</strong></div><div class="balance"><span>Outstanding payable</span><strong>{formatPaise(balance.duePaise)}</strong></div></div>
@@ -66,13 +67,13 @@
   {#snippet footer()}<Button disabled={Boolean(demo.saving)} variant="outline" onclick={() => confirmOpen = false}>Keep payment</Button><Button loading={Boolean(demo.saving)} disabled={demo.canWrite === false} variant="danger" onclick={removePayment}>Remove payment</Button>{/snippet}
 </Modal>
 
-<Modal busy={Boolean(demo.saving)} bind:open={vendorOpen} title="Edit vendor" description={vendor?.name ?? 'Vendor details'}>
+<Modal busy={Boolean(demo.saving)} bind:open={vendorOpen} title="Edit F. contact" description={vendor ? contactLabel(vendor) : 'F. contact details'}>
   <form id={`${uid}-vendor-form`} class="purchase-form" onsubmit={saveVendor} novalidate>
-    <Input label="Vendor name" bind:value={vendorName} required maxlength={80} error={vendorErrors.name} />
-    <Input label="Contact details (optional)" bind:value={vendorContact} maxlength={80} error={vendorErrors.contact} />
+    <Input label="Contact name" bind:value={vendorName} required maxlength={80} error={vendorErrors.name} />
+    <Input label="Phone / details (optional)" bind:value={vendorContact} maxlength={500} error={vendorErrors.details} />
     {#if vendorErrors.record}<p class="purchase-error" role="alert" tabindex="-1">{vendorErrors.record}</p>{/if}
   </form>
-  {#snippet footer()}<Button disabled={Boolean(demo.saving)} variant="outline" onclick={() => vendorOpen = false}>Cancel</Button><Button loading={Boolean(demo.saving)} disabled={demo.canWrite === false} type="submit" form={`${uid}-vendor-form`}><Icon name="Check" size={15} />Save vendor</Button>{/snippet}
+  {#snippet footer()}<Button disabled={Boolean(demo.saving)} variant="outline" onclick={() => vendorOpen = false}>Cancel</Button><Button loading={Boolean(demo.saving)} disabled={demo.canWrite === false} type="submit" form={`${uid}-vendor-form`}><Icon name="Check" size={15} />Save contact</Button>{/snippet}
 </Modal>
 
 <style>

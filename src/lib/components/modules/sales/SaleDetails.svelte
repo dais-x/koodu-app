@@ -8,6 +8,7 @@
   import PaymentStatus from './PaymentStatus.svelte';
   import { getFarmDemo } from '$lib/stores/context.js';
   import { saleBalance, netWeightKg } from '$lib/utils/sales.js';
+  import { contactLabel } from '$lib/utils/people.js';
   import { formatPaise, formatDate, formatWeight } from '$lib/utils/format.js';
   let { onedit = () => {}, oncollect = () => {}, oneditpayment = () => {}, onnotify = () => {} } = $props();
   const demo = getFarmDemo();
@@ -22,7 +23,7 @@
   let customerContact = $state('');
   let customerErrors = $state({});
   let sale = $derived(demo.sales.find(item => item.id === saleId));
-  let customer = $derived(demo.customers.find(item => item.id === sale?.customerId));
+  let customer = $derived(demo.contacts.find(item => item.id === sale?.contactId));
   let balance = $derived(sale ? saleBalance(sale, demo.salePayments) : null);
   let payments = $derived(demo.salePayments.filter(payment => payment.saleId === saleId).sort((a, b) => a.date.localeCompare(b.date)));
   let pendingPayment = $derived(demo.salePayments.find(payment => payment.id === pendingPaymentId));
@@ -35,13 +36,13 @@
   async function edit() { const id = saleId; open = false; await tick(); onedit(id); }
   async function collect() { const id = saleId; open = false; await tick(); oncollect(id); }
   async function editPayment(id) { const currentSale = saleId; open = false; await tick(); oneditpayment(currentSale, id); }
-  function openCustomer() { if (!customer) return; customerName = customer.name; customerContact = customer.contact ?? ''; customerErrors = {}; customerOpen = true; }
+  function openCustomer() { if (!customer) return; customerName = customer.name; customerContact = customer.details ?? ''; customerErrors = {}; customerOpen = true; }
   async function saveCustomer(event) {
     event.preventDefault();
     if (!customer) return;
-    const result = await demo.saveCustomer({ id: customer.id, name: customerName, contact: customerContact });
+    const result = await demo.saveContact({ id: customer.id, name: customerName, details: customerContact, active: customer.active !== false });
     if (!result.ok) { customerErrors = result.errors; return; }
-    customerOpen = false; onnotify('Customer details updated.');
+    customerOpen = false; onnotify('F. contact updated.');
   }
   async function requestRemove(id) { removeError = ''; pendingPaymentId = id; open = false; await tick(); confirmOpen = true; }
   function restoreDetails() { pendingPaymentId = ''; if (sale) open = true; }
@@ -53,10 +54,10 @@
   }
 </script>
 
-<Modal busy={Boolean(demo.saving)} bind:open title={sale ? `${sale.code} · Sale details` : 'Sale details'} description={customer?.name ?? 'Customer sale record'}>
+<Modal busy={Boolean(demo.saving)} bind:open title={sale ? `${sale.code} · Sale details` : 'Sale details'} description={customer ? contactLabel(customer) : 'F. contact sale record'}>
   {#if sale && balance}
     <div class="detail-status"><PaymentStatus status={balance.status} pigIcon /><span>{formatDate(sale.date)}</span></div>
-    {#if customer}<p class="customer-contact">{customer.contact || 'No contact details'} · <button class="customer-edit-link" onclick={openCustomer}>Edit customer</button></p>{/if}
+    {#if customer}<p class="customer-contact">{customer.details || 'No contact details'} · <button class="customer-edit-link" onclick={openCustomer}>Edit contact</button></p>{/if}
     <dl class="weight-details">
       {#if sale.pigCount}<div><dt>No. of pigs</dt><dd>{sale.pigCount}</dd></div>{/if}
       <div><dt>Total weight</dt><dd>{formatWeight(sale.weightKg)}</dd></div>
@@ -82,13 +83,13 @@
   {#snippet footer()}<Button disabled={Boolean(demo.saving)} variant="outline" onclick={() => confirmOpen = false}>Keep collection</Button><Button loading={Boolean(demo.saving)} disabled={demo.canWrite === false} variant="danger" onclick={removeCollection}>Remove collection</Button>{/snippet}
 </Modal>
 
-<Modal busy={Boolean(demo.saving)} bind:open={customerOpen} title="Edit customer" description={customer?.name ?? 'Customer details'}>
+<Modal busy={Boolean(demo.saving)} bind:open={customerOpen} title="Edit F. contact" description={customer ? contactLabel(customer) : 'F. contact details'}>
   <form id={`${uid}-customer-form`} class="sales-form" onsubmit={saveCustomer} novalidate>
-    <Input label="Customer name" bind:value={customerName} required maxlength={80} error={customerErrors.name} />
-    <Input label="Contact details (optional)" bind:value={customerContact} maxlength={80} placeholder="Phone or a short contact reference" error={customerErrors.contact} />
+    <Input label="Contact name" bind:value={customerName} required maxlength={80} error={customerErrors.name} />
+    <Input label="Phone / details (optional)" bind:value={customerContact} maxlength={500} placeholder="Phone or a short contact reference" error={customerErrors.details} />
     {#if customerErrors.record}<p class="sales-form-error" role="alert" tabindex="-1">{customerErrors.record}</p>{/if}
   </form>
-  {#snippet footer()}<Button disabled={Boolean(demo.saving)} variant="outline" onclick={() => customerOpen = false}>Cancel</Button><Button loading={Boolean(demo.saving)} disabled={demo.canWrite === false} type="submit" form={`${uid}-customer-form`}><Icon name="Check" size={15} />Save customer</Button>{/snippet}
+  {#snippet footer()}<Button disabled={Boolean(demo.saving)} variant="outline" onclick={() => customerOpen = false}>Cancel</Button><Button loading={Boolean(demo.saving)} disabled={demo.canWrite === false} type="submit" form={`${uid}-customer-form`}><Icon name="Check" size={15} />Save contact</Button>{/snippet}
 </Modal>
 
 <style>
