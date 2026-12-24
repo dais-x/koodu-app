@@ -20,9 +20,18 @@
   let status = $state('all');
   let reportOpen = $state(false);
   let employees = $derived(demo.employees.filter(isAttendanceEmployee));
-  let rows = $derived(employees.map(employee => ({ ...employee, record: demo.attendance.find(record => record.date === date && record.employeeId === employee.id) }))
-    .filter(employee => `${personLabel(employee)} ${employee.name} ${employee.code} ${employee.tags ?? ''}`.toLowerCase().includes(query.toLowerCase().trim()) && (status === 'all' || Boolean(employee.record) === (status === 'present'))));
-  const taskName = id => demo.masters.tasks.find(task => task.id === id)?.name ?? 'Unknown task';
+  let taskById = $derived(new Map(demo.masters.tasks.map(task => [task.id, task.name])));
+  let attendanceByEmployee = $derived(new Map(demo.attendance.filter(record => record.date === date).map(record => [record.employeeId, record])));
+  let rows = $derived.by(() => {
+    const search = query.toLowerCase().trim();
+    return employees
+      .map(employee => ({ ...employee, record: attendanceByEmployee.get(employee.id) }))
+      .filter(employee =>
+        (!search || `${personLabel(employee)} ${employee.name} ${employee.code} ${employee.tags ?? ''}`.toLowerCase().includes(search))
+        && (status === 'all' || Boolean(employee.record) === (status === 'present'))
+      );
+  });
+  const taskName = id => taskById.get(id) ?? 'Unknown task';
   const itemsOf = record => normalizeWorkItems(record?.workItems, record?.notes);
   let reportRows = $derived(reportOpen ? rows.map(emp => ({
     id: emp.id,

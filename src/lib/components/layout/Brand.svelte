@@ -4,7 +4,7 @@
 </script>
 
 <div class={['brand', { small, compact }]}>
-  <span class="mark"><img src={`${base}/logo.png?v=1d2ff056`} width="1024" height="1024" alt={compact ? 'Koodu' : ''} /></span>
+  <span class="mark"><img src={`${base}/logo.webp?v=2`} width="160" height="160" decoding="async" fetchpriority="high" alt={compact ? 'Koodu' : ''} /></span>
   {#if !compact}<div class="wordmark-copy"><span class="wordmark brand-name" lang="ml">കൂട്</span>{#if !small}<span class="english-wordmark" lang="en"><span class="brand-rule" aria-hidden="true"></span><span class="english-name">koodu<span class="brand-period">.</span></span></span>{/if}</div>{/if}
 </div>
 

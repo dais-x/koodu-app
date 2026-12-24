@@ -1,6 +1,10 @@
 <script>
+  import { MediaQuery } from 'svelte/reactivity';
   import EmptyState from './EmptyState.svelte';
   let { rows = [], columns = [], caption = 'Records', cellContent, emptyTitle = 'No matching records', emptyDescription = 'Try a different search or reset your filters.', cardsOnTablet = false } = $props();
+  const phoneQuery = new MediaQuery('screen and (max-width: 600px)', false);
+  const tabletQuery = new MediaQuery('screen and (max-width: 1000px)', false);
+  let showCards = $derived(cardsOnTablet ? tabletQuery.current : phoneQuery.current);
 </script>
 
 {#snippet cell(row, column)}
@@ -9,39 +13,42 @@
 {/snippet}
 
 {#if rows.length}
-  <div class={['desktop-table', { 'tablet-cards': cardsOnTablet }]}>
-    <table>
-      <caption class="sr-only">{caption}</caption>
-      <thead>
-        <tr>
-          {#each columns as column (column.key)}
-            <th scope="col" class:amount={column.align === 'right'} class:date-col={column.key === 'date'}>{column.label}</th>
-          {/each}
-        </tr>
-      </thead>
-      <tbody>
-        {#each rows as row (row.id)}
+  {#if !showCards}
+    <div class="desktop-table">
+      <table>
+        <caption class="sr-only">{caption}</caption>
+        <thead>
           <tr>
             {#each columns as column (column.key)}
-              <td class:amount={column.align === 'right'} class:date-col={column.key === 'date'}>{@render cell(row, column)}</td>
+              <th scope="col" class:amount={column.align === 'right'} class:date-col={column.key === 'date'}>{column.label}</th>
             {/each}
           </tr>
-        {/each}
-      </tbody>
-    </table>
-  </div>
-  <ul class={['mobile-records', { 'tablet-cards': cardsOnTablet }]} aria-label={caption}>
-    {#each rows as row (row.id)}
-      <li>
-        {#each columns as column (column.key)}
-          <div class={['mobile-cell', { primary: column.key === columns[0].key, amount: column.align === 'right', 'full-width': column.mobileFullWidth || column.key === 'actions' }]}>
-            <span class="mobile-label">{column.label}</span>
-            <div class="cell-value">{@render cell(row, column)}</div>
-          </div>
-        {/each}
-      </li>
-    {/each}
-  </ul>
+        </thead>
+        <tbody>
+          {#each rows as row (row.id)}
+            <tr>
+              {#each columns as column (column.key)}
+                <td class:amount={column.align === 'right'} class:date-col={column.key === 'date'}>{@render cell(row, column)}</td>
+              {/each}
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    </div>
+  {:else}
+    <ul class="mobile-records" aria-label={caption}>
+      {#each rows as row (row.id)}
+        <li>
+          {#each columns as column (column.key)}
+            <div class={['mobile-cell', { primary: column.key === columns[0].key, amount: column.align === 'right', 'full-width': column.mobileFullWidth || column.key === 'actions' }]}>
+              <span class="mobile-label">{column.label}</span>
+              <div class="cell-value">{@render cell(row, column)}</div>
+            </div>
+          {/each}
+        </li>
+      {/each}
+    </ul>
+  {/if}
 {:else}
   <EmptyState title={emptyTitle} description={emptyDescription} />
 {/if}
@@ -146,7 +153,7 @@
     font-size: 12px;
   }
 
-  .mobile-records { display: none; list-style: none; padding: 0 20px; margin: 0; }
+  .mobile-records { display: grid; list-style: none; padding: 0 20px; margin: 0; }
   li { padding: 16px 0; border-bottom: 1px solid var(--border); display: grid; gap: 10px; }
   li:last-child { border-bottom: 0; }
   .mobile-cell { display: grid; grid-template-columns: minmax(0, 0.42fr) minmax(0, 0.58fr); align-items: first baseline; gap: 14px; font-size: 14.5px; }
@@ -166,13 +173,8 @@
     th { padding: 10px 12px; font-size: 11.5px; }
     td { padding: 11px 12px; font-size: 13px; }
   }
-  @media (max-width: 1000px) {
-    .desktop-table.tablet-cards { display: none; }
-    .mobile-records.tablet-cards { display: grid; }
-  }
   @media (max-width: 600px) {
-    .desktop-table { display: none; }
-    .mobile-records { display: grid; padding: 0 18px; }
+    .mobile-records { padding: 0 18px; }
     .mobile-cell { font-size: 15px; gap: 12px; }
     li { gap: 12px; padding: 18px 0; }
   }

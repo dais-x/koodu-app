@@ -78,7 +78,7 @@ describe('shared UI components', () => {
     expect(onclose).toHaveBeenCalledTimes(1);
   });
 
-  it('renders responsive table rows in desktop and mobile layouts plus an empty state', () => {
+  it('renders responsive table rows using a single active layout plus an empty state', () => {
     const columns = [
       { key: 'name', label: 'Name' },
       { key: 'amount', label: 'Amount', align: 'right' }
@@ -90,7 +90,7 @@ describe('shared UI components', () => {
       caption: 'Purchases'
     });
     expect(getByRole('table', { name: 'Purchases' })).toBeTruthy();
-    expect(getAllByText('Feed')).toHaveLength(2);
+    expect(getAllByText('Feed')).toHaveLength(1);
     unmount();
     const empty = render(ResponsiveTable, {
       rows: [],

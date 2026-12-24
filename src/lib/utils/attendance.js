@@ -102,18 +102,22 @@ export function historyRangeError(from, to) {
 export function filterAttendanceHistory({ records, employees, tasks, from = '', to = '', query = '', taskId = 'all' }) {
   if (historyRangeError(from, to)) return [];
   const search = query.toLowerCase().trim();
-  return records.map(record => {
-    const employee = employees.find(item => item.id === record.employeeId);
-    const task = tasks.find(item => item.id === record.taskId);
-    const workItems = normalizeWorkItems(record.workItems, record.notes);
-    return {
-      ...record,
-      workItems,
-      employeeName: employee ? personLabel(employee) : 'Unknown employee',
-      employeeCode: employee?.code ?? '',
-      taskName: task?.name ?? 'Unknown task'
-    };
-  }).filter(record => (!from || record.date >= from) && (!to || record.date <= to) && (taskId === 'all' || record.taskId === taskId)
-    && `${record.employeeName} ${record.employeeCode} ${record.taskName} ${record.notes} ${record.workItems.join(' ')} ${record.schoolDuty ? 'school duty petrol' : ''}`.toLowerCase().includes(search))
+  const employeeById = new Map(employees.map(item => [item.id, item]));
+  const taskById = new Map(tasks.map(item => [item.id, item]));
+  return records
+    .filter(record => (!from || record.date >= from) && (!to || record.date <= to) && (taskId === 'all' || record.taskId === taskId))
+    .map(record => {
+      const employee = employeeById.get(record.employeeId);
+      const task = taskById.get(record.taskId);
+      const workItems = normalizeWorkItems(record.workItems, record.notes);
+      return {
+        ...record,
+        workItems,
+        employeeName: employee ? personLabel(employee) : 'Unknown employee',
+        employeeCode: employee?.code ?? '',
+        taskName: task?.name ?? 'Unknown task'
+      };
+    })
+    .filter(record => !search || `${record.employeeName} ${record.employeeCode} ${record.taskName} ${record.notes} ${record.workItems.join(' ')} ${record.schoolDuty ? 'school duty petrol' : ''}`.toLowerCase().includes(search))
     .sort((a, b) => b.date.localeCompare(a.date) || a.employeeName.localeCompare(b.employeeName));
 }
