@@ -17,7 +17,6 @@
   import EmployeeWorkReport from '$lib/components/modules/attendance/EmployeeWorkReport.svelte';
   import AttendanceEditor from '$lib/components/modules/attendance/AttendanceEditor.svelte';
   import AttendanceDetails from '$lib/components/modules/attendance/AttendanceDetails.svelte';
-  import EmployeePanel from '$lib/components/modules/admin/EmployeePanel.svelte';
   import { getFarmDemo } from '$lib/stores/context.js';
   import { localDateKey, isDateKey } from '$lib/utils/attendance.js';
   import { isAttendanceEmployee } from '$lib/utils/people.js';
@@ -25,7 +24,6 @@
   const demo = getFarmDemo();
   const views = [
     { value: 'daily', label: 'Daily attendance' },
-    { value: 'directory', label: 'Directory & profiles' },
     { value: 'history', label: 'History' },
     { value: 'employee', label: 'Employee report' }
   ];
@@ -33,7 +31,6 @@
   let selectedDate = $state('');
   let ready = $state(false);
   let initialEmployeeId = $state('');
-  let profilePersonId = $state('');
   let message = $state('');
   let tone = $state('success');
   let editor;
@@ -47,24 +44,17 @@
     const requestedEmployee = page.url.searchParams.get('employee') ?? '';
     const requestedPerson = page.url.searchParams.get('person') ?? '';
     const requestedView = page.url.searchParams.get('view') ?? '';
+    if (requestedPerson) {
+      void goto(resolve(`/admin?section=employees&person=${encodeURIComponent(requestedPerson)}`), { replaceState: true });
+      return;
+    }
     selectedDate = today;
     demo.initializeAttendance(today);
     demo.initializeFleet(today);
     demo.initializeReport(today);
-    if (requestedPerson) { profilePersonId = requestedPerson; view = 'directory'; }
-    else if (requestedEmployee) { initialEmployeeId = requestedEmployee; view = 'employee'; }
+    if (requestedEmployee) { initialEmployeeId = requestedEmployee; view = 'employee'; }
     else if (views.some(item => item.value === requestedView)) { view = requestedView; }
     ready = true;
-  });
-
-  $effect(() => {
-    const requestedPerson = page.url.searchParams.get('person') ?? '';
-    if (requestedPerson && requestedPerson !== profilePersonId) {
-      profilePersonId = requestedPerson;
-      view = 'directory';
-    } else if (!requestedPerson && profilePersonId && page.url.searchParams.get('view') === 'directory') {
-      profilePersonId = '';
-    }
   });
 
   let notificationSequence = $state(0);
@@ -74,13 +64,8 @@
   function viewRecord(recordId) { details.show(recordId); }
   function selectToday() { selectedDate = localDateKey(); }
   function openPerson(id) {
-    profilePersonId = id;
-    view = 'directory';
-    void goto(resolve(`/attendance?view=directory&person=${encodeURIComponent(id)}`), { noScroll: true, keepFocus: true });
-  }
-  function closePerson() {
-    profilePersonId = '';
-    void goto(resolve('/attendance?view=directory'), { replaceState: true, noScroll: true, keepFocus: true });
+    if (!id) return;
+    void goto(resolve(`/admin?section=employees&person=${encodeURIComponent(id)}`));
   }
 </script>
 
@@ -91,10 +76,10 @@
   {#if view === 'daily'}
     <Button mobileAction="Check in employee" onclick={() => checkIn()} disabled={!ready || demo.canWrite === false || !isDateKey(selectedDate) || remaining === 0}><Icon name="Plus" size={16} />Check in employee</Button>
   {:else}
-    <Button mobileAction="Back to daily attendance" variant="outline" onclick={() => { profilePersonId = ''; view = 'daily'; }}>Back to daily attendance</Button>
+    <Button mobileAction="Back to daily attendance" variant="outline" onclick={() => view = 'daily'}>Back to daily attendance</Button>
   {/if}
 </div>
-<div class="view-selector"><SegmentedControl bind:value={view} options={views} label="Employees view" mobileColumns={2} /></div>
+<div class="view-selector"><SegmentedControl bind:value={view} options={views} label="Employees view" /></div>
 
 {#if !ready}<div class="panel loading-panel"><Loading label="Loading employees…" /></div>
 {:else}
@@ -102,8 +87,6 @@
     {#if view === 'daily'}
       <div class="date-toolbar"><div class="date-field"><Input label="Attendance date" type="date" bind:value={selectedDate} lang="en-GB" error={!isDateKey(selectedDate) ? 'Choose a valid date to view attendance.' : ''} /></div><Button variant="outline" onclick={selectToday}>Today</Button>{#if isDateKey(selectedDate)}<p class="daily-summary" role="status"><strong>{present}</strong> checked in<span>·</span><strong>{remaining}</strong> to check in<span>·</span>{employees.length} employees</p>{/if}</div>
       {#if isDateKey(selectedDate)}<DailyRoster date={selectedDate} oncheckin={checkIn} ondetails={viewRecord} onedit={editRecord} oncheckout={id => details.checkout(id)} onopenperson={openPerson} />{/if}
-    {:else if view === 'directory'}
-      <EmployeePanel personId={profilePersonId} onopenperson={openPerson} oncloseperson={closePerson} onnotify={notify} />
     {:else if view === 'history'}
       <AttendanceHistory ondetails={viewRecord} onedit={editRecord} onopenperson={openPerson} />
     {:else}

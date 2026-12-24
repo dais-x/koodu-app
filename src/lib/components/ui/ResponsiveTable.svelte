@@ -20,7 +20,7 @@
         <thead>
           <tr>
             {#each columns as column (column.key)}
-              <th scope="col" class:amount={column.align === 'right'} class:date-col={column.key === 'date'}>{column.label}</th>
+              <th scope="col" class:amount={column.align === 'right'} class:date-col={column.key === 'date'} class:actions-col={column.key === 'actions'}>{column.label}</th>
             {/each}
           </tr>
         </thead>
@@ -28,7 +28,7 @@
           {#each rows as row (row.id)}
             <tr>
               {#each columns as column (column.key)}
-                <td class:amount={column.align === 'right'} class:date-col={column.key === 'date'}>{@render cell(row, column)}</td>
+                <td class:amount={column.align === 'right'} class:date-col={column.key === 'date'} class:actions-col={column.key === 'actions'}>{@render cell(row, column)}</td>
               {/each}
             </tr>
           {/each}

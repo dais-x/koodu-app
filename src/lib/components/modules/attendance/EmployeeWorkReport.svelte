@@ -25,7 +25,8 @@
     { key: 'notes', label: 'Works completed' },
     { key: 'wage', label: 'Day wage & status', align: 'right' },
     { key: 'petrol', label: 'Petrol (school duty)', align: 'right' },
-    { key: 'runningDue', label: 'Running due', align: 'right' }
+    { key: 'runningDue', label: 'Running due', align: 'right' },
+    { key: 'actions', label: 'Actions' }
   ];
   let employeeId = $state('');
   let reportEl = $state();
@@ -169,12 +170,6 @@
         {#snippet cellContent(record, column)}
           {#if column.key === 'date'}
             <span class="work-date">{formatDate(record.date)}</span>
-            {#if record.present}
-              <div class="employee-report-actions">
-                <Button variant="ghost" onclick={() => ondetails(record.recordId)} aria-label={`View ${personLabel(employee)} on ${formatDate(record.date)}`}>View</Button>
-                <Button variant="ghost" onclick={() => onedit(record.recordId)} aria-label={`Edit ${personLabel(employee)} on ${formatDate(record.date)}`}>Edit</Button>
-              </div>
-            {/if}
           {:else if column.key === 'status'}
             {#if !record.present}
               <Badge tone="danger">Leave</Badge>
@@ -208,12 +203,21 @@
             {:else}
               <span class="muted">—</span>
             {/if}
-          {:else}
+          {:else if column.key === 'runningDue'}
             <strong class="money-cell" class:due-text={record.runningTotalDuePaise > 0}>{formatPaise(record.runningTotalDuePaise)}</strong>
             {#if record.runningWageDuePaise > 0 && record.runningPetrolDuePaise > 0 && includePetrolInWage}
               <span class="due-breakdown">W {formatPaise(record.runningWageDuePaise)} + P {formatPaise(record.runningPetrolDuePaise)}</span>
             {:else if !record.present && record.runningTotalDuePaise > 0}
               <span class="due-breakdown">Carried forward</span>
+            {/if}
+          {:else}
+            {#if record.present}
+              <div class="attendance-row-actions">
+                <Button variant="outline" onclick={() => ondetails(record.recordId)} aria-label={`View ${personLabel(employee)} on ${formatDate(record.date)}`}>View</Button>
+                <Button variant="ghost" onclick={() => onedit(record.recordId)} aria-label={`Edit ${personLabel(employee)} on ${formatDate(record.date)}`}>Edit</Button>
+              </div>
+            {:else}
+              <span class="muted">—</span>
             {/if}
           {/if}
         {/snippet}
@@ -270,8 +274,6 @@
   .status-text.paid { color: var(--success); }
   .status-text.partial, .status-text.unpaid { color: var(--warning); }
   .due-breakdown { display: block; font-size: 10px; color: var(--muted); margin-top: 2px; }
-  .employee-report-actions { display: flex; flex-wrap: wrap; margin-top: 4px; }
-  .employee-report-actions :global(button) { padding: 6px 9px; font-size: var(--phone-caption, 11px); }
   .full-work-notes { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.65; }
   .employee-report-footer { display: none; flex-wrap: wrap; justify-content: space-between; gap: 10px; border-top: 1px solid var(--border); padding: 16px 24px; font-size: var(--phone-caption, 10px); color: var(--muted); }
   .add-employee-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--forest); text-decoration: underline; margin: 0 24px 20px; font-size: var(--phone-label, 12px); }

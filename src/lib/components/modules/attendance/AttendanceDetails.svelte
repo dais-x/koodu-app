@@ -88,7 +88,7 @@
       {/if}
     </section>
   {:else}<p class="missing">This check-in is no longer available.</p>{/if}
-  {#snippet footer()}{#if record}<Button variant="danger" disabled={demo.canWrite === false} onclick={askRemove}>Check out / undo</Button>{/if}<Button disabled={Boolean(demo.saving)} variant="outline" onclick={() => open = false}>Close</Button>{#if record}<Button onclick={edit}>Edit record</Button>{/if}{/snippet}
+  {#snippet footer()}{#if record}<Button variant="danger" disabled={demo.canWrite === false} onclick={askRemove}>Undo check-in</Button>{/if}<Button disabled={Boolean(demo.saving)} variant="outline" onclick={() => open = false}>Close</Button>{#if record}<Button onclick={edit}>Edit record</Button>{/if}{/snippet}
 </Modal>
 
 <Modal busy={Boolean(demo.saving)} bind:open={confirmOpen} title="Undo this check-in?" description={employee ? `${employee.name} · ${record ? formatDate(record.date) : ''}` : 'Confirm removal'}>

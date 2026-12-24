@@ -142,7 +142,7 @@
 
   /* Employee work report inside #koodu-print-root */
   #koodu-print-root .employee-work-report { border: 0; background: white; }
-  #koodu-print-root :is(.employee-report-panel-heading, .employee-report-controls, .employee-report-actions) { display: none !important; }
+  #koodu-print-root :is(.employee-report-panel-heading, .employee-report-controls, .employee-report-actions, .actions-col) { display: none !important; }
   #koodu-print-root .employee-print-brand { position: relative; display: flex !important; align-items: center; justify-content: space-between; gap: 24px; padding: 16px 0 18px; border-top: 3px solid #345c48; }
   #koodu-print-root .employee-print-brand::after { content: ''; position: absolute; top: -3px; right: 0; height: 3px; width: 24%; background: #e8a5af; }
   #koodu-print-root .employee-print-title { text-align: right; }

@@ -87,7 +87,7 @@
           {/if}
         {:else}<span class="muted">—</span>{/if}
       {:else if column.key === 'status'}<StatusBadge active={Boolean(employee.record)} activeLabel="Checked in" inactiveLabel="Not checked in" />
-      {:else}<div class="attendance-row-actions">{#if employee.record}<Button variant="outline" onclick={() => ondetails(employee.record.id)} aria-label={`View attendance for ${employee.name}`}>View</Button><Button variant="ghost" onclick={() => onedit(employee.record.id)} aria-label={`Edit attendance for ${employee.name}`}>Edit</Button><Button variant="danger" disabled={demo.canWrite === false} onclick={() => oncheckout(employee.record.id)} aria-label={`Check out ${employee.name} and undo this check-in`}>Check out</Button>{:else}<Button variant="default" onclick={() => oncheckin(employee.id)} aria-label={`Check in ${employee.name}`}>Check in</Button>{/if}</div>{/if}
+      {:else}<div class="attendance-row-actions">{#if employee.record}<Button variant="outline" onclick={() => ondetails(employee.record.id)} aria-label={`View attendance for ${employee.name}`}>View</Button><Button variant="ghost" onclick={() => onedit(employee.record.id)} aria-label={`Edit attendance for ${employee.name}`}>Edit</Button><Button variant="danger" disabled={demo.canWrite === false} onclick={() => oncheckout(employee.record.id)} aria-label={`Undo check-in for ${employee.name}`}>Undo check-in</Button>{:else}<Button variant="default" onclick={() => oncheckin(employee.id)} aria-label={`Check in ${employee.name}`}>Check in</Button>{/if}</div>{/if}
     {/snippet}
   </ResponsiveTable>
 </section>
