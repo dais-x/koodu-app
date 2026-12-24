@@ -26,14 +26,24 @@
   let schoolDuty = $state(false);
   let petrolExpense = $state('');
   let petrolPaid = $state('');
+  let paymentModeId = $state('');
   let errors = $state({});
   let existing = $derived(demo.attendance.find(record => record.id === editingId));
   let selectedEmployee = $derived(demo.employees.find(employee => employee.id === employeeId));
   let wageType = $derived(selectedEmployee ? employeeWageType(selectedEmployee) : 'daily');
   let employeeOptions = $derived(demo.employees.filter(employee => isAttendanceEmployee(employee) && !demo.attendance.some(record => record.date === date && record.employeeId === employee.id && record.id !== editingId)).map(employee => ({ value: employee.id, label: `${personLabel(employee)} · ${employee.code}` })));
   let taskOptions = $derived(demo.masters.tasks.filter(task => task.active || task.id === existing?.taskId).map(task => ({ value: task.id, label: `${task.name}${task.active ? '' : ' (inactive)'}` })));
+  let modeOptions = $derived((demo.masters.payments ?? []).filter(mode => mode.active).map(mode => ({ value: mode.id, label: mode.name })));
   let wageDuePaise = $derived(Math.max(0, (toHundredths(wage || 0) ?? 0) - (toHundredths(wagePaid || 0) ?? 0)));
   let petrolDuePaise = $derived(schoolDuty ? Math.max(0, (toHundredths(petrolExpense || 0) ?? 0) - (toHundredths(petrolPaid || 0) ?? 0)) : 0);
+  let wagePaidDeltaPaise = $derived((toHundredths(wagePaid || 0) ?? 0) - (existing?.wagePaidPaise ?? 0));
+  let petrolPaidDeltaPaise = $derived((schoolDuty ? (toHundredths(petrolPaid || 0) ?? 0) : 0) - (existing?.schoolDuty ? (existing?.petrolPaidPaise ?? 0) : 0));
+  let cashPaidDeltaPaise = $derived(Math.max(0, wagePaidDeltaPaise) + Math.max(0, petrolPaidDeltaPaise));
+
+  function defaultPaymentModeId() {
+    const activeModes = (demo.masters.payments ?? []).filter(mode => mode.active);
+    return activeModes.find(mode => /cash/i.test(mode.name))?.id ?? activeModes[0]?.id ?? '';
+  }
 
   export function show({ date: selectedDate = '', employeeId: selectedEmployeeId = '', recordId = '' } = {}) {
     const record = demo.attendance.find(item => item.id === recordId);
@@ -59,6 +69,7 @@
       petrolExpense = '';
       petrolPaid = '';
     }
+    paymentModeId = defaultPaymentModeId();
     errors = {};
     open = true;
   }
@@ -103,6 +114,20 @@
     const form = event.currentTarget;
     const cleanedItems = workItems.map(item => item.trim()).filter(Boolean);
     const notes = cleanedItems.join('\n');
+    const prevWagePaid = existing?.wagePaidPaise ?? 0;
+    const prevPetrolPaid = existing?.schoolDuty ? (existing?.petrolPaidPaise ?? 0) : 0;
+    const nextWagePaid = wagePaid === '' ? 0 : (toHundredths(wagePaid) ?? 0);
+    const nextPetrolPaid = schoolDuty ? (petrolPaid === '' ? 0 : (toHundredths(petrolPaid) ?? 0)) : 0;
+    const wageDelta = nextWagePaid - prevWagePaid;
+    const petrolDelta = nextPetrolPaid - prevPetrolPaid;
+    const cashDelta = Math.max(0, wageDelta) + Math.max(0, petrolDelta);
+    const chosenModeId = paymentModeId || defaultPaymentModeId();
+    if (cashDelta > 0 && !chosenModeId) {
+      errors = { paymentModeId: 'Choose an active payment mode in Setup to log this payment in Daily book.' };
+      await tick();
+      form.querySelector('[aria-invalid="true"]')?.focus();
+      return;
+    }
     const result = await demo.saveAttendance({
       id: editingId || undefined,
       date,
@@ -124,7 +149,34 @@
     }
     const employee = demo.employees.find(item => item.id === employeeId);
     const name = employee ? personLabel(employee) : 'Employee';
+    if (cashDelta > 0) {
+      const parts = [];
+      if (wageDelta > 0) parts.push('Daily wage');
+      if (petrolDelta > 0) parts.push('school duty petrol');
+      const ledgerNote = `${parts.join(' & ').replace(/^./, ch => ch.toUpperCase())} (${formatDate(date)})`;
+      const ledgerResult = await demo.saveManualTransaction({
+        date,
+        direction: 'out',
+        partyId: employeeId,
+        contactId: '',
+        categoryId: '',
+        paymentModeId: chosenModeId,
+        amount: cashDelta / 100,
+        notes: ledgerNote
+      });
+      open = false;
+      if (!ledgerResult?.ok) {
+        onnotify(`${name}’s attendance saved, but the Daily book entry could not be added. Please log ${formatPaise(cashDelta)} in Daily book.`, 'error');
+        return;
+      }
+      onnotify(editingId ? `${name}’s attendance updated. ${formatPaise(cashDelta)} logged in Daily book.` : `${name} checked in. ${formatPaise(cashDelta)} logged in Daily book.`);
+      return;
+    }
     open = false;
+    if (wageDelta < 0 || petrolDelta < 0) {
+      onnotify(`${name}’s attendance updated. Adjust or remove the earlier entry in Daily book if cash was returned.`, 'warning');
+      return;
+    }
     onnotify(editingId ? `${name}’s attendance updated.` : `${name} checked in.`);
   }
 </script>
@@ -216,6 +268,19 @@
       {/if}
     </div>
 
+    {#if cashPaidDeltaPaise > 0}
+      <div class="section-box ledger-box">
+        <div class="section-box-head">
+          <h3>Daily book entry</h3>
+          <span class="type-pill">+{formatPaise(cashPaidDeltaPaise)}</span>
+        </div>
+        <Select label="Payment mode" bind:value={paymentModeId} options={modeOptions} placeholder="Choose Cash or GPay" required error={errors.paymentModeId} />
+        <p class="form-hint">{formatPaise(cashPaidDeltaPaise)} will be automatically logged as money out in Daily book on {isDateKey(date) ? formatDate(date) : 'this date'}.</p>
+      </div>
+    {:else if wagePaidDeltaPaise < 0 || petrolPaidDeltaPaise < 0}
+      <p class="form-hint">Paid amount was lowered. If cash was returned, remember to adjust or remove the earlier entry in Daily book.</p>
+    {/if}
+
     {#if errors.date || errors.record}<p class="form-message" role="alert">{errors.date || errors.record}</p>{/if}
     <p class="form-hint">One check-in per employee per date. A primary task is required.</p>
   </form>
@@ -244,5 +309,6 @@
   .form-hint { color: var(--muted); font-size: var(--phone-caption, 11px); line-height: 1.5; }
   .form-message { color: var(--danger); font-size: var(--phone-label, 12px); }
   .form-message a { text-decoration: underline; }
+  .ledger-box { border-color: var(--forest); background: var(--sage); }
   @media (max-width: 600px) { .pair-fields { grid-template-columns: 1fr; } }
 </style>

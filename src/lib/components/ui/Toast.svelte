@@ -22,7 +22,7 @@
     <div {@attach toastLayer} class="toast-anchor">
       <div class="toast-region" role="status" aria-live="polite" aria-atomic="true">
         <div class={['toast', tone]} {@attach attachToast}>
-          {#if tone === 'error'}<Icon name="CircleAlert" size={20} />{:else}<Icon name="CircleCheck" size={20} />{/if}
+          {#if tone === 'error' || tone === 'warning'}<Icon name="CircleAlert" size={20} />{:else}<Icon name="CircleCheck" size={20} />{/if}
           <p>{message}</p>
           <button class="icon-button" aria-label="Dismiss notification" onclick={dismiss}><Icon name="X" size={16} /></button>
         </div>
@@ -41,6 +41,8 @@
   .toast > :global(svg) { color: var(--success); }
   .toast.error { border-left-color: var(--danger); }
   .toast.error > :global(svg) { color: var(--danger); }
+  .toast.warning { border-left-color: var(--warning); }
+  .toast.warning > :global(svg) { color: var(--warning); }
   p { font-size: var(--phone-body, 13px); }
   button { border: 0; }
 </style>

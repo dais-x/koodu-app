@@ -17,6 +17,7 @@
   import EmployeeWorkReport from '$lib/components/modules/attendance/EmployeeWorkReport.svelte';
   import AttendanceEditor from '$lib/components/modules/attendance/AttendanceEditor.svelte';
   import AttendanceDetails from '$lib/components/modules/attendance/AttendanceDetails.svelte';
+  import EmployeeSalaryModal from '$lib/components/modules/attendance/EmployeeSalaryModal.svelte';
   import { getFarmDemo } from '$lib/stores/context.js';
   import { localDateKey, isDateKey } from '$lib/utils/attendance.js';
   import { isAttendanceEmployee } from '$lib/utils/people.js';
@@ -35,6 +36,7 @@
   let tone = $state('success');
   let editor;
   let details;
+  let salaryModal;
   let employees = $derived(demo.employees.filter(isAttendanceEmployee));
   let present = $derived(demo.attendance.filter(record => record.date === selectedDate && employees.some(employee => employee.id === record.employeeId)).length);
   let remaining = $derived(employees.length - present);
@@ -86,7 +88,7 @@
   <div {@attach tabMotion(view)}>
     {#if view === 'daily'}
       <div class="date-toolbar"><div class="date-field"><Input label="Attendance date" type="date" bind:value={selectedDate} lang="en-GB" error={!isDateKey(selectedDate) ? 'Choose a valid date to view attendance.' : ''} /></div><Button variant="outline" onclick={selectToday}>Today</Button>{#if isDateKey(selectedDate)}<p class="daily-summary" role="status"><strong>{present}</strong> checked in<span>·</span><strong>{remaining}</strong> to check in<span>·</span>{employees.length} employees</p>{/if}</div>
-      {#if isDateKey(selectedDate)}<DailyRoster date={selectedDate} oncheckin={checkIn} ondetails={viewRecord} onedit={editRecord} oncheckout={id => details.checkout(id)} onopenperson={openPerson} />{/if}
+      {#if isDateKey(selectedDate)}<DailyRoster date={selectedDate} oncheckin={checkIn} ondetails={viewRecord} onedit={editRecord} oncheckout={id => details.checkout(id)} onpay={id => salaryModal.show(id, selectedDate)} onopenperson={openPerson} />{/if}
     {:else if view === 'history'}
       <AttendanceHistory ondetails={viewRecord} onedit={editRecord} onopenperson={openPerson} />
     {:else}
@@ -97,6 +99,7 @@
 
 <AttendanceEditor bind:this={editor} onnotify={notify} />
 <AttendanceDetails bind:this={details} onedit={editRecord} onnotify={notify} />
+<EmployeeSalaryModal bind:this={salaryModal} onnotify={notify} />
 <Toast sequence={notificationSequence} {message} {tone} ondismiss={() => message = ''} />
 
 <style>

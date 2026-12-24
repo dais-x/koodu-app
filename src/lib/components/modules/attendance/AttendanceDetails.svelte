@@ -93,6 +93,9 @@
 
 <Modal busy={Boolean(demo.saving)} bind:open={confirmOpen} title="Undo this check-in?" description={employee ? `${employee.name} · ${record ? formatDate(record.date) : ''}` : 'Confirm removal'}>
   <p class="missing">This removes the attendance record and work notes for this date. The employee returns to “Not checked in” and can be checked in again.</p>
+  {#if record && ((record.wagePaidPaise ?? 0) > 0 || (record.schoolDuty && (record.petrolPaidPaise ?? 0) > 0))}
+    <p class="payment-warning" role="alert">Note: {formatPaise((record.wagePaidPaise ?? 0) + (record.schoolDuty ? (record.petrolPaidPaise ?? 0) : 0))} was already marked paid. Removing this check-in does not delete the entry from Daily book — adjust Daily book if cash was returned.</p>
+  {/if}
   {#if removeError}<p class="request-error" role="alert">{removeError}</p>{/if}
   {#snippet footer()}<Button disabled={Boolean(demo.saving)} variant="outline" onclick={() => confirmOpen = false}>Keep check-in</Button><Button loading={Boolean(demo.saving)} disabled={demo.canWrite === false} variant="danger" onclick={remove}>Undo check-in</Button>{/snippet}
 </Modal>
@@ -109,4 +112,5 @@
   .notes p { margin-top: 8px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--phone-body, 13px); line-height: 1.8; color: var(--muted); }
   .work-list { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 6px; font-size: var(--phone-body, 13px); color: var(--muted); }
   .missing { font-size: var(--phone-body, 13px); color: var(--muted); line-height: 1.8; }
+  .payment-warning { margin-top: 12px; font-size: var(--phone-label, 12px); color: var(--warning); line-height: 1.6; }
 </style>

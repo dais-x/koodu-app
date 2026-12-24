@@ -11,8 +11,9 @@
   import { getFarmDemo } from '$lib/stores/context.js';
   import { formatDate, formatPaise } from '$lib/utils/format.js';
   import { dayPaymentStatus, normalizeWorkItems } from '$lib/utils/attendance.js';
+  import { driverPaySummary } from '$lib/utils/fleet.js';
   import { employeeWageType, isAttendanceEmployee, personLabel } from '$lib/utils/people.js';
-  let { date, oncheckin = () => {}, ondetails = () => {}, onedit = () => {}, oncheckout = () => {}, onopenperson = () => {} } = $props();
+  let { date, oncheckin = () => {}, ondetails = () => {}, onedit = () => {}, oncheckout = () => {}, onpay = () => {}, onopenperson = () => {} } = $props();
   const demo = getFarmDemo();
   const columns = [
     { key: 'employee', label: 'Worker' },
@@ -30,10 +31,26 @@
   let employees = $derived(demo.employees.filter(isAttendanceEmployee));
   let taskById = $derived(new Map(demo.masters.tasks.map(task => [task.id, task.name])));
   let attendanceByEmployee = $derived(new Map(demo.attendance.filter(record => record.date === date).map(record => [record.employeeId, record])));
+  let dueByEmployee = $derived.by(() => {
+    const map = new Map();
+    const trips = (demo.trips ?? []).filter(t => t.date <= date);
+    const payments = (demo.driverSalaryPayments ?? []).filter(p => p.date <= date);
+    for (const r of demo.attendance) {
+      if (r.date > date) continue;
+      const wageDue = Math.max(0, (r.wagePaise ?? 0) - (r.wagePaidPaise ?? 0));
+      const petrolDue = r.schoolDuty ? Math.max(0, (r.petrolExpensePaise ?? 0) - (r.petrolPaidPaise ?? 0)) : 0;
+      if (wageDue + petrolDue > 0) map.set(r.employeeId, (map.get(r.employeeId) ?? 0) + wageDue + petrolDue);
+    }
+    for (const emp of employees) {
+      const tripDue = Math.max(0, driverPaySummary(emp.id, trips, payments).duePaise);
+      if (tripDue > 0) map.set(emp.id, (map.get(emp.id) ?? 0) + tripDue);
+    }
+    return map;
+  });
   let rows = $derived.by(() => {
     const search = query.toLowerCase().trim();
     return employees
-      .map(employee => ({ ...employee, record: attendanceByEmployee.get(employee.id) }))
+      .map(employee => ({ ...employee, record: attendanceByEmployee.get(employee.id), duePaise: dueByEmployee.get(employee.id) ?? 0 }))
       .filter(employee =>
         (!search || `${personLabel(employee)} ${employee.name} ${employee.code} ${employee.tags ?? ''}`.toLowerCase().includes(search))
         && (status === 'all' || Boolean(employee.record) === (status === 'present'))
@@ -96,7 +113,7 @@
           <span class="petrol-note">{ps === 'paid' ? '✓ Paid' : ps === 'partial' ? 'Partial' : 'Due'}</span>
         {:else}<span class="muted">—</span>{/if}
       {:else if column.key === 'status'}<StatusBadge active={Boolean(employee.record)} activeLabel="Present" inactiveLabel="Leave" />
-      {:else}<div class="attendance-row-actions">{#if employee.record}<Button variant="outline" onclick={() => ondetails(employee.record.id)} aria-label={`View attendance for ${employee.name}`}>View</Button><Button variant="ghost" onclick={() => onedit(employee.record.id)} aria-label={`Edit attendance for ${employee.name}`}>Edit</Button><Button variant="danger" disabled={demo.canWrite === false} onclick={() => oncheckout(employee.record.id)} aria-label={`Undo check-in for ${employee.name}`}>Undo check-in</Button>{:else}<Button variant="default" onclick={() => oncheckin(employee.id)} aria-label={`Check in ${employee.name}`}>Check in</Button>{/if}</div>{/if}
+      {:else}<div class="attendance-row-actions">{#if employee.record}{#if employee.duePaise > 0}<Button variant="default" disabled={demo.canWrite === false} onclick={() => onpay(employee.id)} aria-label={`Pay dues for ${employee.name}`}>Pay</Button>{/if}<Button variant="outline" onclick={() => ondetails(employee.record.id)} aria-label={`View attendance for ${employee.name}`}>View</Button><Button variant="ghost" onclick={() => onedit(employee.record.id)} aria-label={`Edit attendance for ${employee.name}`}>Edit</Button><Button variant="danger" disabled={demo.canWrite === false} onclick={() => oncheckout(employee.record.id)} aria-label={`Undo check-in for ${employee.name}`}>Undo check-in</Button>{:else}<Button variant="default" onclick={() => oncheckin(employee.id)} aria-label={`Check in ${employee.name}`}>Check in</Button>{#if employee.duePaise > 0}<Button variant="outline" disabled={demo.canWrite === false} onclick={() => onpay(employee.id)} aria-label={`Pay dues for ${employee.name}`}>Pay</Button>{/if}{/if}</div>{/if}
     {/snippet}
   </ResponsiveTable>
 </section>
