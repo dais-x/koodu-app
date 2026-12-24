@@ -7,12 +7,12 @@ import { validateCashAdvance, validateAdvanceMatch, validateAdvanceExpense, adva
 import { validateEmployee } from '$lib/utils/people.js';
 
 export class CloudFarm {
-  masters = $state({ tasks: [], payments: [], expenses: [], drivers: [], vehicles: [] });
-  employees = $state([]); attendance = $state([]); customers = $state([]); sales = $state([]); salePayments = $state([]);
-  trips = $state([]); tripExpenses = $state([]); driverSalaryPayments = $state([]);
-  vendors = $state([]); purchases = $state([]); vendorPayments = $state([]); manualTransactions = $state([]);
-  cashAdvances = $state([]); advanceMatches = $state([]); advanceExpenses = $state([]);
-  farm = $state(null); role = $state(''); revision = $state(0);
+  masters = $state.raw({ tasks: [], payments: [], expenses: [], drivers: [], vehicles: [] });
+  employees = $state.raw([]); attendance = $state.raw([]); customers = $state.raw([]); sales = $state.raw([]); salePayments = $state.raw([]);
+  trips = $state.raw([]); tripExpenses = $state.raw([]); driverSalaryPayments = $state.raw([]);
+  vendors = $state.raw([]); purchases = $state.raw([]); vendorPayments = $state.raw([]); manualTransactions = $state.raw([]);
+  cashAdvances = $state.raw([]); advanceMatches = $state.raw([]); advanceExpenses = $state.raw([]);
+  farm = $state.raw(null); role = $state(''); revision = $state(0);
   ready = $state(false); saving = $state(false); refreshing = $state(false);
   stale = $state(false); pending = $state(false); message = $state(''); lastSaved = $state('');
   demoSignedIn = $state(false);

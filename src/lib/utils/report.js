@@ -27,8 +27,9 @@ export function sourceTransactions(state) {
     return { ...expense, id: `fleet:${expense.id}`, originalId: expense.id, source: 'fleet', kind: 'expense', direction: 'out', paymentModeId: '', categoryName: categories.get(expense.categoryId)?.name ?? 'Trip expense', reference: trip?.code ?? 'Trip expense', title: `${categories.get(expense.categoryId)?.name ?? 'Trip expense'} · ${trip?.destination ?? 'Trip'}`, party: employees.get(trip?.driverId)?.name ?? 'Driver', href: '/fleet' };
   });
   const salary = state.driverSalaryPayments.map(payment => ({ ...payment, id: `salary:${payment.id}`, originalId: payment.id, source: 'salary', kind: 'expense', direction: 'out', categoryId: 'driver-salary', categoryName: 'Driver salary', reference: 'Salary payment', title: 'Driver salary payment', party: employees.get(payment.driverId)?.name ?? 'Driver', href: '/fleet' }));
+  const advancesById = indexById(state.cashAdvances ?? []);
   const spending = (state.advanceExpenses ?? []).map(expense => {
-    const advance = state.cashAdvances.find(item => item.id === expense.advanceId);
+    const advance = advancesById.get(expense.advanceId);
     return { ...expense, id: `advance-expenses:${expense.id}`, originalId: expense.id, source: 'advance-expenses', kind: 'expense', direction: 'out',
       categoryId: expense.categoryId || 'advance-spending', categoryName: categories.get(expense.categoryId)?.name ?? 'General expense',
       reference: advance?.code ?? 'Advance', title: expense.description, party: expense.paidTo || advance?.partyName || 'Advance holder', paymentModeId: '', href: '/expenses' };

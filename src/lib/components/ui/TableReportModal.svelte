@@ -7,7 +7,6 @@
   import { formatDate } from '$lib/utils/format.js';
   import { localDateKey } from '$lib/utils/attendance.js';
   import { printReport } from '$lib/native/print.js';
-  import { dialogMotion } from '$lib/utils/motion.js';
 
   let {
     open = $bindable(false),
@@ -54,7 +53,6 @@
 <svelte:window onbeforeprint={updateDate} />
 
 <dialog
-  {@attach dialogMotion}
   bind:this={dialog}
   class="table-report-dialog"
   aria-labelledby={`${uid}-title`}

@@ -1,5 +1,4 @@
 <script>
-  import { selectionMotion } from '$lib/utils/motion.js';
   import Icon from './Icon.svelte';
   let { value = $bindable(''), options = [], label, mobileColumns } = $props();
 
@@ -16,7 +15,7 @@
   }
 </script>
 
-<div {@attach selectionMotion} class="segmented" role="group" aria-label={label} style:--segments={options.length} style:--mobile-segments={mobileColumns ?? options.length}>
+<div class="segmented" role="group" aria-label={label} style:--segments={options.length} style:--mobile-segments={mobileColumns ?? options.length}>
   {#each options as option, index (option.value)}
     <button type="button" aria-pressed={value === option.value} tabindex={value === option.value ? 0 : -1} onclick={() => value = option.value} onkeydown={event => navigate(event, index)}>
       {#if option.icon}<Icon name={option.icon} size={15} />{/if}<span>{option.label}</span>{#if option.meta !== undefined}<span class="count">{option.meta}</span>{/if}

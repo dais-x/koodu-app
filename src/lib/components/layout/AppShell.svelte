@@ -3,7 +3,6 @@
   import { setContext } from 'svelte';
   import { goto } from '$app/navigation';
   import { mobileLayoutKey, mobileFallback } from '$lib/navigation/layout.js';
-  import { workspaceMotion, dialogMotion } from '$lib/utils/motion.js';
   import Icon from '$lib/components/ui/Icon.svelte';
   import Brand from './Brand.svelte';
   import Navigation from './Navigation.svelte';
@@ -50,7 +49,7 @@
     </header>
     {#if !account.demoMode && farm.message}<div class="workspace-message" role={farm.pending || farm.stale ? 'alert' : 'status'}>{farm.message}</div>{/if}
     {#if !account.demoMode && account.error}<div class="workspace-message" role="alert">{account.error}</div>{/if}
-    <main {@attach workspaceMotion(active)} id="main" tabindex="-1">{@render children?.()}</main>
+    <main id="main" tabindex="-1">{@render children?.()}</main>
     <div class="mobile-action-bar" aria-label="Page actions" bind:clientHeight={barHeight} style:--action-count={Math.max(1, actions.length)}>
       {#if actions.length}
         {#each actions as item, index (`${item.label}-${index}`)}
@@ -63,7 +62,7 @@
   </div>
 </div>
 
-<dialog {@attach dialogMotion} class="navigation-drawer" bind:this={drawer} aria-labelledby="navigation-title">
+<dialog class="navigation-drawer" bind:this={drawer} aria-labelledby="navigation-title">
   <div class="drawer-header"><Brand /><button class="icon-button" aria-label="Close navigation" onclick={() => drawer.close()}><Icon name="X" size={20} /></button></div>
   <h2 id="navigation-title" class="sr-only">Workspace navigation</h2>
   <Navigation {active} onselect={() => drawer.close()} />
