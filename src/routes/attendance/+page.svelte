@@ -21,6 +21,7 @@
   import { getFarmDemo } from '$lib/stores/context.js';
   import { localDateKey, isDateKey } from '$lib/utils/attendance.js';
   import { isAttendanceEmployee } from '$lib/utils/people.js';
+  import { tabMotion } from '$lib/utils/motion.js';
   const demo = getFarmDemo();
   const views = [
     { value: 'daily', label: 'Daily attendance' },
@@ -96,15 +97,19 @@
 <div class="view-selector"><SegmentedControl bind:value={view} options={views} label="Employees view" mobileColumns={2} /></div>
 
 {#if !ready}<div class="panel loading-panel"><Loading label="Loading employees…" /></div>
-{:else if view === 'daily'}
-  <div class="date-toolbar"><div class="date-field"><Input label="Attendance date" type="date" bind:value={selectedDate} lang="en-GB" error={!isDateKey(selectedDate) ? 'Choose a valid date to view attendance.' : ''} /></div><Button variant="outline" onclick={selectToday}>Today</Button>{#if isDateKey(selectedDate)}<p class="daily-summary" role="status"><strong>{present}</strong> checked in<span>·</span><strong>{remaining}</strong> to check in<span>·</span>{employees.length} employees</p>{/if}</div>
-  {#if isDateKey(selectedDate)}<DailyRoster date={selectedDate} oncheckin={checkIn} ondetails={viewRecord} onedit={editRecord} oncheckout={id => details.checkout(id)} onopenperson={openPerson} />{/if}
-{:else if view === 'directory'}
-  <EmployeePanel personId={profilePersonId} onopenperson={openPerson} oncloseperson={closePerson} onnotify={notify} />
-{:else if view === 'history'}
-  <AttendanceHistory ondetails={viewRecord} onedit={editRecord} onopenperson={openPerson} />
 {:else}
-  <EmployeeWorkReport {initialEmployeeId} ondetails={viewRecord} onedit={editRecord} onnotify={notify} onopenperson={openPerson} />
+  <div {@attach tabMotion(view)}>
+    {#if view === 'daily'}
+      <div class="date-toolbar"><div class="date-field"><Input label="Attendance date" type="date" bind:value={selectedDate} lang="en-GB" error={!isDateKey(selectedDate) ? 'Choose a valid date to view attendance.' : ''} /></div><Button variant="outline" onclick={selectToday}>Today</Button>{#if isDateKey(selectedDate)}<p class="daily-summary" role="status"><strong>{present}</strong> checked in<span>·</span><strong>{remaining}</strong> to check in<span>·</span>{employees.length} employees</p>{/if}</div>
+      {#if isDateKey(selectedDate)}<DailyRoster date={selectedDate} oncheckin={checkIn} ondetails={viewRecord} onedit={editRecord} oncheckout={id => details.checkout(id)} onopenperson={openPerson} />{/if}
+    {:else if view === 'directory'}
+      <EmployeePanel personId={profilePersonId} onopenperson={openPerson} oncloseperson={closePerson} onnotify={notify} />
+    {:else if view === 'history'}
+      <AttendanceHistory ondetails={viewRecord} onedit={editRecord} onopenperson={openPerson} />
+    {:else}
+      <EmployeeWorkReport {initialEmployeeId} ondetails={viewRecord} onedit={editRecord} onnotify={notify} onopenperson={openPerson} />
+    {/if}
+  </div>
 {/if}
 
 <AttendanceEditor bind:this={editor} onnotify={notify} />

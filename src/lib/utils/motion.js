@@ -1,94 +1,151 @@
 import { gsap } from 'gsap';
 
-// Configure shared defaults once at module level (gsap-core).
-// Core GSAP only — no ScrollTrigger or heavy plugins so route switches stay fast on low-RAM tablets.
+// Core GSAP defaults (gsap-core). Core engine only — no ScrollTrigger plugin or per-button observers.
 gsap.defaults({
-  duration: 0.24,
-  ease: 'power2.out'
+  duration: 0.34,
+  ease: 'power3.out'
 });
 
+const MOTION_QUERY = 'screen and (prefers-reduced-motion: no-preference)';
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 const COMPACT_QUERY = '(max-width: 600px)';
-const MAX_STAGGER_ITEMS = 6;
-const MAX_STAGGER_TOTAL = 0.14;
+const BLOCK_SELECTOR =
+  '.panel, [class$="-heading"], .stat-card, .metric-card, .profile-stats > div, [class$="-summary"] > div, .fleet-overview > div, .login-form-area, .outstanding, .view-selector, .section-selector, .date-toolbar';
+const MAX_BLOCKS = 10;
+const MAX_STAGGER_TOTAL = 0.22;
 
-/**
- * Collect up to MAX_STAGGER_ITEMS visible top-level blocks for entrance choreography.
- * Never targets individual table rows or hidden dialogs so large data tables stay instant.
- */
-function getEntranceTargets(root) {
-  const selector = ':scope > :not(dialog):not(.sr-only):not([hidden]):not(.table-report-printable)';
-  const direct = gsap.utils.toArray(selector, root).filter((el) => el instanceof HTMLElement);
-  const candidates =
-    direct.length === 1 && direct[0].children.length > 1
-      ? gsap.utils.toArray(selector, direct[0]).filter((el) => el instanceof HTMLElement)
-      : direct;
-  return candidates.slice(0, MAX_STAGGER_ITEMS);
+function getBlockTargets(root) {
+  const matched = gsap.utils
+    .toArray(BLOCK_SELECTOR, root)
+    .filter(
+      (el) =>
+        el instanceof HTMLElement &&
+        !el.closest('dialog') &&
+        !el.closest('.table-report-printable') &&
+        !el.parentElement?.closest('.panel') &&
+        el.getClientRects().length > 0
+    );
+  if (matched.length) return matched.slice(0, MAX_BLOCKS);
+  return gsap.utils
+    .toArray(':scope > :not(dialog):not(.sr-only):not([hidden]):not(.table-report-printable)', root)
+    .filter((el) => el instanceof HTMLElement && el.getClientRects().length > 0)
+    .slice(0, MAX_BLOCKS);
+}
+
+function playEntrance(root, { headingFirst = true, isCompact = false } = {}) {
+  const targets = getBlockTargets(root);
+  if (!targets.length) return null;
+  const headings = headingFirst
+    ? targets.filter((el) => /(?:^|\s)[a-z-]+-heading(?:\s|$)/.test(el.className))
+    : [];
+  const rest = headingFirst
+    ? targets.filter((el) => !headings.includes(el))
+    : targets;
+  const distance = isCompact ? 12 : 18;
+  const step = rest.length > 1 ? Math.min(0.045, MAX_STAGGER_TOTAL / (rest.length - 1)) : 0;
+
+  const tl = gsap.timeline({
+    defaults: {
+      duration: isCompact ? 0.28 : 0.36,
+      ease: 'power3.out',
+      overwrite: 'auto',
+      clearProps: 'transform,opacity'
+    }
+  });
+  if (headings.length) {
+    tl.from(headings, { y: distance * 0.75, opacity: 0 }, 0);
+  }
+  if (rest.length) {
+    tl.from(
+      rest,
+      { y: distance, opacity: 0, stagger: step },
+      headings.length ? 0.06 : 0
+    );
+  }
+  return tl;
 }
 
 /**
  * Route-switch entrance attachment for AppShell <main>.
- * Re-runs cleanly via Svelte 5 {@attach} when `route` changes, reverting prior tweens first.
+ * Uses MOTION_QUERY (positive match) so gsap.matchMedia always invokes on tablet/desktop.
+ * Waits one animation frame so SvelteKit swaps the incoming route's DOM before animating.
  */
 export function workspaceMotion(route) {
   return (node) => {
     void route;
     if (!node) return () => {};
+    let frame = 0;
+    let disposed = false;
+    let activeTimeline = null;
+    const finish = () => activeTimeline?.progress(1);
     const mm = gsap.matchMedia();
     mm.add(
       {
-        reduceMotion: REDUCED_MOTION_QUERY,
+        animate: MOTION_QUERY,
         isCompact: COMPACT_QUERY
       },
       (context) => {
-        const { reduceMotion, isCompact } = context.conditions;
-        if (reduceMotion) return;
-        const targets = getEntranceTargets(node);
-        if (!targets.length) return;
-        const distance = isCompact ? 8 : 12;
-        const step = targets.length > 1 ? Math.min(0.04, MAX_STAGGER_TOTAL / (targets.length - 1)) : 0;
-        const tl = gsap.timeline({
-          defaults: {
-            duration: 0.22,
-            ease: 'power2.out'
-          }
-        });
-        tl.from(targets, {
-          y: distance,
-          opacity: 0,
-          stagger: step,
-          overwrite: 'auto',
-          clearProps: 'transform,opacity'
-        });
+        const { animate, isCompact } = context.conditions;
+        if (!animate) return;
+        const run = () => {
+          if (disposed || !node.isConnected) return;
+          context.add(() => {
+            activeTimeline = playEntrance(node, { headingFirst: true, isCompact });
+          });
+        };
+        frame = requestAnimationFrame(run);
+        window.addEventListener('beforeprint', finish);
+        return () => {
+          cancelAnimationFrame(frame);
+          window.removeEventListener('beforeprint', finish);
+          activeTimeline = null;
+        };
       },
       node
     );
-    return () => mm.revert();
+    return () => {
+      disposed = true;
+      cancelAnimationFrame(frame);
+      mm.revert();
+    };
   };
 }
 
 /**
- * Sequenced entrance for focused standalone surfaces (e.g. login page).
+ * Entrance animation for tab panels and standalone surfaces (e.g. login page).
+ * Safe as either a Svelte 5 {@attach} or a plain call returning cleanup.
  */
 export function enterMotion(node) {
   if (!node) return () => {};
+  let activeTimeline = null;
+  const finish = () => activeTimeline?.progress(1);
   const mm = gsap.matchMedia();
   mm.add(
-    { reduceMotion: REDUCED_MOTION_QUERY },
+    {
+      animate: MOTION_QUERY,
+      isCompact: COMPACT_QUERY
+    },
     (context) => {
-      if (context.conditions.reduceMotion) return;
-      const targets = getEntranceTargets(node);
-      if (!targets.length) return;
-      const tl = gsap.timeline({
-        defaults: { duration: 0.26, ease: 'power2.out' }
-      });
-      tl.from(targets, {
-        y: 12,
-        opacity: 0,
-        stagger: 0.045,
-        overwrite: 'auto',
-        clearProps: 'transform,opacity'
-      });
+      const { animate, isCompact } = context.conditions;
+      if (!animate) return;
+      const targets = getBlockTargets(node);
+      if (targets.length > 1) {
+        activeTimeline = playEntrance(node, { headingFirst: false, isCompact });
+      } else {
+        activeTimeline = gsap.from(node, {
+          y: isCompact ? 10 : 14,
+          opacity: 0,
+          duration: 0.3,
+          ease: 'power3.out',
+          overwrite: 'auto',
+          clearProps: 'transform,opacity'
+        });
+      }
+      window.addEventListener('beforeprint', finish);
+      return () => {
+        window.removeEventListener('beforeprint', finish);
+        activeTimeline = null;
+      };
     },
     node
   );
@@ -96,29 +153,46 @@ export function enterMotion(node) {
 }
 
 /**
- * Play entrance animation for a native <dialog> modal when opened from reactive state.
- * Avoids MutationObserver on [open]; callers invoke this only on actual open transitions.
+ * Tab/view-change attachment: re-runs enterMotion cleanly whenever `key` changes.
+ */
+export function tabMotion(key) {
+  return (node) => {
+    void key;
+    return enterMotion(node);
+  };
+}
+
+/**
+ * Entrance animation for native <dialog> modals when opened from reactive state.
+ * Bottom-sheet slide on phone (<=600px); crisp lift + scale on tablet/desktop.
  */
 export function dialogMotion(node) {
   if (!node) return () => {};
+  let activeTween = null;
+  const finish = () => activeTween?.progress(1);
   const mm = gsap.matchMedia();
   mm.add(
     {
-      reduceMotion: REDUCED_MOTION_QUERY,
+      animate: MOTION_QUERY,
       isCompact: COMPACT_QUERY
     },
     (context) => {
-      const { reduceMotion, isCompact } = context.conditions;
-      if (reduceMotion) return;
-      gsap.from(node, {
-        y: isCompact ? 28 : 12,
-        scale: isCompact ? 1 : 0.985,
+      const { animate, isCompact } = context.conditions;
+      if (!animate) return;
+      activeTween = gsap.from(node, {
+        y: isCompact ? 48 : 22,
+        scale: isCompact ? 1 : 0.96,
         autoAlpha: 0,
-        duration: isCompact ? 0.26 : 0.2,
-        ease: isCompact ? 'power3.out' : 'power2.out',
+        duration: isCompact ? 0.3 : 0.26,
+        ease: 'power3.out',
         overwrite: 'auto',
         clearProps: 'transform,opacity,visibility'
       });
+      window.addEventListener('beforeprint', finish);
+      return () => {
+        window.removeEventListener('beforeprint', finish);
+        activeTween = null;
+      };
     },
     node
   );
@@ -131,26 +205,20 @@ export function dialogMotion(node) {
 export function drawerMotion(node) {
   if (!node) return () => {};
   const mm = gsap.matchMedia();
-  mm.add(
-    { reduceMotion: REDUCED_MOTION_QUERY },
-    (context) => {
-      if (context.conditions.reduceMotion) return;
-      gsap.from(node, {
-        xPercent: -100,
-        duration: 0.24,
-        ease: 'power3.out',
-        overwrite: 'auto',
-        clearProps: 'transform'
-      });
-    },
-    node
-  );
+  mm.add(MOTION_QUERY, () => {
+    gsap.from(node, {
+      xPercent: -100,
+      duration: 0.28,
+      ease: 'power3.out',
+      overwrite: 'auto',
+      clearProps: 'transform'
+    });
+  }, node);
   return () => mm.revert();
 }
 
 /**
  * Toast lifecycle timeline (enter -> optional hold -> exit -> ondismiss).
- * Uses gsap.timeline labels so timing stays synchronized and cleanly cancellable.
  */
 export function toastMotion(node, { tone = 'success', ondismiss = () => {} } = {}) {
   if (!node) return { dismiss: ondismiss, revert: () => {} };
@@ -164,25 +232,28 @@ export function toastMotion(node, { tone = 'success', ondismiss = () => {} } = {
   };
   const mm = gsap.matchMedia();
   mm.add(
-    { reduceMotion: REDUCED_MOTION_QUERY },
+    {
+      animate: MOTION_QUERY,
+      reduceMotion: REDUCED_MOTION_QUERY
+    },
     (context) => {
-      if (context.conditions.reduceMotion) {
+      if (!context.conditions.animate) {
         if (tone !== 'error') {
           tl = gsap.delayedCall(3, finish);
         }
         return;
       }
-      tl = gsap.timeline({ defaults: { ease: 'power2.out' } });
+      tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
       tl.addLabel('enter', 0).fromTo(
         node,
-        { y: 12, autoAlpha: 0 },
-        { y: 0, autoAlpha: 1, duration: 0.22, overwrite: 'auto' },
+        { y: 18, scale: 0.96, autoAlpha: 0 },
+        { y: 0, scale: 1, autoAlpha: 1, duration: 0.26, overwrite: 'auto' },
         'enter'
       );
       if (tone !== 'error') {
         tl.addLabel('exit', '+=2.8').to(
           node,
-          { y: 8, autoAlpha: 0, duration: 0.18, ease: 'power2.in', onComplete: finish },
+          { y: 10, autoAlpha: 0, duration: 0.2, ease: 'power2.in', onComplete: finish },
           'exit'
         );
       }
@@ -200,9 +271,9 @@ export function toastMotion(node, { tone = 'success', ondismiss = () => {} } = {
       }
       tl?.kill();
       exitTween = gsap.to(node, {
-        y: 8,
+        y: 10,
         autoAlpha: 0,
-        duration: 0.15,
+        duration: 0.16,
         ease: 'power2.in',
         overwrite: 'auto',
         onComplete: () => {
@@ -219,62 +290,72 @@ export function toastMotion(node, { tone = 'success', ondismiss = () => {} } = {
 }
 
 /**
- * Sliding GPU-only active pill for SegmentedControl.
- * Batches DOM geometry reads before issuing a single transform tween (zero layout thrashing).
+ * Persistent sliding GPU-only indicator for SegmentedControl.
+ * Keeps one controller per indicator element so gsap.to() glides smoothly from the
+ * previous tab's exact (x, y) to the newly selected tab without snapping back.
  */
+const indicatorState = new WeakMap();
+
 export function selectionMotion(activeIndex) {
   return (indicator) => {
-    if (!indicator) return () => {};
+    if (!indicator) return;
     const container = indicator.parentElement;
-    if (!container) return () => {};
+    if (!container) return;
 
-    // Read geometry in one pass before writing styles.
+    // Batch geometry reads first (gsap-performance).
     const buttons = gsap.utils.toArray(':scope > button', container);
     const activeButton = buttons[activeIndex];
     if (!activeButton) {
       gsap.set(indicator, { autoAlpha: 0 });
       container.classList.remove('has-indicator');
-      return () => {
-        container.classList.remove('has-indicator');
-      };
+      return;
     }
 
     const width = activeButton.offsetWidth;
     const height = activeButton.offsetHeight;
-    if (width <= 0 || height <= 0) return () => {};
+    if (width <= 0 || height <= 0) return;
     const x = activeButton.offsetLeft;
     const y = activeButton.offsetTop;
 
     container.classList.add('has-indicator');
-    const mm = gsap.matchMedia();
-    mm.add(
-      { reduceMotion: REDUCED_MOTION_QUERY },
-      (context) => {
-        const reduceMotion = context.conditions.reduceMotion;
-        const sizeChanged =
-          Math.abs(indicator.offsetWidth - width) > 1 ||
-          Math.abs(indicator.offsetHeight - height) > 1;
-        if (!indicator.dataset.motionReady || sizeChanged) {
-          indicator.style.width = `${width}px`;
-          indicator.style.height = `${height}px`;
-          if (!indicator.dataset.motionReady) {
-            gsap.set(indicator, { x, y, autoAlpha: 1 });
-            indicator.dataset.motionReady = '1';
-            return;
-          }
-        }
-        gsap.to(indicator, {
-          x,
-          y,
-          autoAlpha: 1,
-          duration: reduceMotion ? 0 : 0.22,
-          ease: 'power3.out',
-          overwrite: 'auto'
-        });
+    let state = indicatorState.get(indicator);
+    if (!state) {
+      state = { ready: false, width, height, tween: null };
+      indicatorState.set(indicator, state);
+    }
+
+    const prefersReduced =
+      typeof window !== 'undefined' && window.matchMedia?.(REDUCED_MOTION_QUERY)?.matches;
+    const sizeChanged =
+      Math.abs(state.width - width) > 1 || Math.abs(state.height - height) > 1;
+    if (!state.ready || sizeChanged) {
+      indicator.style.width = `${width}px`;
+      indicator.style.height = `${height}px`;
+      state.width = width;
+      state.height = height;
+    }
+
+    state.tween?.kill();
+    if (!state.ready || prefersReduced) {
+      gsap.set(indicator, { x, y, autoAlpha: 1 });
+      state.ready = true;
+      return;
+    }
+
+    state.tween = gsap.to(indicator, {
+      x,
+      y,
+      autoAlpha: 1,
+      duration: 0.28,
+      ease: 'power3.out',
+      overwrite: 'auto',
+      onUpdate: () => {
+        if (!indicator.isConnected) state.tween?.kill();
       },
-      container
-    );
-    return () => mm.revert();
+      onComplete: () => {
+        state.tween = null;
+      }
+    });
   };
 }
 

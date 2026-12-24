@@ -12,6 +12,7 @@
   import AadharPanel from '$lib/components/modules/admin/AadharPanel.svelte';
   import SegmentedControl from '$lib/components/ui/SegmentedControl.svelte';
   import { masterSections } from '$lib/mock/admin.js';
+  import { tabMotion } from '$lib/utils/motion.js';
   let selected = $state('tasks');
   let personId = $state('');
   let notice = $state('');
@@ -43,11 +44,13 @@
 <div class="section-selector"><SegmentedControl bind:value={selected} options={sectionOptions} label="Choose farm setup section" mobileColumns={2} /></div>
 
 {#key selected}
-  {#if selected === 'employees'}<EmployeePanel {personId} onopenperson={openPerson} oncloseperson={closePerson} onnotify={notify} />
-  {:else if selected === 'finance'}<FinancePanel onopenperson={openPerson} onnotify={notify} />
-  {:else if selected === 'aadhar'}<AadharPanel onnotify={notify} />
-  {:else if selected === 'fleet'}<FleetPanel onnotify={notify} />
-  {:else}<MasterDataPanel {section} onnotify={notify} />{/if}
+  <div {@attach tabMotion(selected)}>
+    {#if selected === 'employees'}<EmployeePanel {personId} onopenperson={openPerson} oncloseperson={closePerson} onnotify={notify} />
+    {:else if selected === 'finance'}<FinancePanel onopenperson={openPerson} onnotify={notify} />
+    {:else if selected === 'aadhar'}<AadharPanel onnotify={notify} />
+    {:else if selected === 'fleet'}<FleetPanel onnotify={notify} />
+    {:else}<MasterDataPanel {section} onnotify={notify} />{/if}
+  </div>
 {/key}
 
 <Toast sequence={notificationSequence} message={notice} tone={noticeTone} ondismiss={() => notice = ''} />

@@ -22,6 +22,7 @@ vi.mock('$lib/utils/motion.js', () => ({
   drawerMotion: () => () => {},
   enterMotion: () => () => {},
   selectionMotion: () => () => {},
+  tabMotion: () => () => {},
   toastMotion: () => ({ dismiss: () => {}, revert: () => {} }),
   workspaceMotion: () => () => {}
 }));
