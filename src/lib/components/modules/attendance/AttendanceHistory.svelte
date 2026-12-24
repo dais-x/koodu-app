@@ -27,13 +27,13 @@
   let present = $derived(new Set(demo.attendance.filter(record => record.date === selectedDate).map(record => record.employeeId)).size);
   let taskOptions = $derived([{ value: 'all', label: 'All task types' }, ...demo.masters.tasks.map(task => ({ value: task.id, label: `${task.name}${task.active ? '' : ' (inactive)'}` }))]);
   let rows = $derived(view === 'calendar' && !isDateKey(selectedDate) ? [] : filterAttendanceHistory({ records: demo.attendance, employees: demo.employees, tasks: demo.masters.tasks, from: view === 'calendar' ? selectedDate : from, to: view === 'calendar' ? selectedDate : to, query, taskId }));
-  let reportSummary = $derived([
+  let reportSummary = $derived(reportOpen ? [
     { label: 'Records', value: String(rows.length) },
     { label: 'Total wages', value: formatPaise(rows.reduce((s, r) => s + (r.wagePaise ?? 0), 0)) },
     { label: 'Total petrol', value: formatPaise(rows.reduce((s, r) => s + (r.schoolDuty ? (r.petrolExpensePaise ?? 0) : 0), 0)) },
     { label: 'School duty days', value: String(rows.filter(r => r.schoolDuty).length) }
-  ]);
-  let reportRows = $derived(rows.map(r => ({
+  ] : []);
+  let reportRows = $derived(reportOpen ? rows.map(r => ({
     id: r.id,
     employee: `${r.employeeName} (${r.employeeCode})`,
     date: formatDate(r.date),
@@ -41,7 +41,7 @@
     notes: r.workItems?.length ? r.workItems.map(i => `• ${i}`).join('\n') : (r.notes || '—'),
     wage: r.wagePaise ? `${formatPaise(r.wagePaise)} (Paid ${formatPaise(r.wagePaidPaise ?? 0)})` : '—',
     petrol: r.schoolDuty && r.petrolExpensePaise ? `${formatPaise(r.petrolExpensePaise)} (Paid ${formatPaise(r.petrolPaidPaise ?? 0)})` : '—'
-  })));
+  })) : []);
   function reset() { if (view === 'list') { const today = localDateKey(); from = shiftDate(today, -6); to = today; } query = ''; taskId = 'all'; }
   onMount(() => { reset(); selectedDate = localDateKey(); });
 </script>

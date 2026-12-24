@@ -95,7 +95,7 @@
     { key: 'paid', label: 'Paid', align: 'right' },
     { key: 'due', label: 'Due', align: 'right' }
   ]}
-  rows={rows.map(r => ({
+  rows={reportOpen ? rows.map(r => ({
     id: r.id,
     date: formatDate(r.date),
     entry: `${r.code}\n${r.item}`,
@@ -104,7 +104,7 @@
     amount: formatPaise(r.amountPaise),
     paid: formatPaise(r.paidPaise),
     due: formatPaise(r.duePaise)
-  }))}
+  })) : []}
 />
 
 <style>

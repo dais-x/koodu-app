@@ -19,14 +19,14 @@
   let reportOpen = $state(false);
   let people = $derived(demo.employees.map(person => ({ ...person, ...driverPaySummary(person.id, demo.trips, demo.driverSalaryPayments) })).filter(person => person.tripCount > 0 || person.paidPaise > 0 || person.agreedPaise > 0));
   let rows = $derived(people.filter(person => `${personLabel(person)} ${person.name} ${person.code}`.toLowerCase().includes(query.toLowerCase().trim()) && (status === 'all' || (status === 'payable' ? person.duePaise > 0 : status === 'unset' ? person.unsetCount > 0 : person.tripCount > 0 && person.duePaise === 0 && person.unsetCount === 0))));
-  let reportRows = $derived(rows.map(p => ({
+  let reportRows = $derived(reportOpen ? rows.map(p => ({
     id: p.id,
     driver: `${personLabel(p)} (${p.code})`,
     trips: `${p.tripCount}${p.unsetCount ? ` (${p.unsetCount} unset)` : ''}`,
     agreed: formatPaise(p.agreedPaise),
     paid: formatPaise(p.paidPaise),
     due: formatPaise(p.duePaise)
-  })));
+  })) : []);
 </script>
 
 <section class="panel" aria-labelledby="driver-pay-heading">

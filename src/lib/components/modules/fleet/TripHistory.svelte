@@ -22,7 +22,7 @@
   let rows = $derived(filterTrips({ trips: demo.trips, expenses: demo.tripExpenses, vehicles: demo.masters.vehicles, employees: demo.employees, from, to, query, vehicleId, driverId, location }));
   let expenseSummary = $derived(summarizeTripExpenses(rows, demo.tripExpenses));
   const tripCostByKind = (tripId, kind) => demo.tripExpenses.find(e => e.tripId === tripId && e.kind === kind)?.amountPaise ?? 0;
-  let reportRows = $derived(rows.map(trip => ({
+  let reportRows = $derived(reportOpen ? rows.map(trip => ({
     id: trip.id,
     date: formatDate(trip.date),
     trip: trip.code,
@@ -35,13 +35,13 @@
     ].filter(Boolean).join('\n') || '—',
     expenses: `Fuel ${formatPaise(tripCostByKind(trip.id, 'fuel'))}\nFood ${formatPaise(tripCostByKind(trip.id, 'food'))}\nTolls ${formatPaise(tripCostByKind(trip.id, 'tolls'))}\nOther ${formatPaise(tripCostByKind(trip.id, 'other'))}\nTotal ${formatPaise(trip.expensePaise)}`,
     salary: trip.salaryPaise === null ? 'Not set' : formatPaise(trip.salaryPaise)
-  })));
-  let reportSummary = $derived([
+  })) : []);
+  let reportSummary = $derived(reportOpen ? [
     { label: 'Trips', value: String(expenseSummary.tripCount) },
     { label: 'Fuel / Food', value: `${formatPaise(expenseSummary.fuelPaise)}`, detail: `Food ${formatPaise(expenseSummary.foodPaise)}` },
     { label: 'Tolls / Other', value: `${formatPaise(expenseSummary.tollsPaise)}`, detail: `Other ${formatPaise(expenseSummary.otherPaise)}` },
     { label: 'Total expenses', value: formatPaise(expenseSummary.totalExpensePaise), detail: `Agreed pay ${formatPaise(expenseSummary.agreedSalaryPaise)}` }
-  ]);
+  ] : []);
   function reset() { from = ''; to = ''; query = ''; vehicleId = 'all'; driverId = 'all'; location = 'all'; }
 </script>
 

@@ -84,6 +84,7 @@
   let editTagOptions = $derived(personTagOptions(employee?.tags ?? editTags));
 
   let reportConfig = $derived.by(() => {
+    if (!reportOpen) return { title: 'Report', subtitle: '', filters: '', summary: [], columns: [], rows: [] };
     const label = employee ? personLabel(employee) : 'Employee';
     if (isFinance || tab === 'transactions') {
       return {

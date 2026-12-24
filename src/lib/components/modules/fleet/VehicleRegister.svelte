@@ -16,13 +16,13 @@
   let status = $state('all');
   let reportOpen = $state(false);
   let rows = $derived(demo.masters.vehicles.filter(vehicle => `${vehicle.registration} ${vehicle.name}`.toLowerCase().includes(query.toLowerCase().trim()) && (status === 'all' || vehicle.active === (status === 'active'))));
-  let reportRows = $derived(rows.map(v => ({
+  let reportRows = $derived(reportOpen ? rows.map(v => ({
     id: v.id,
     registration: v.registration,
     label: v.name || '—',
     status: v.active ? 'Active' : 'Inactive',
     trips: String(demo.trips.filter(t => t.vehicleId === v.id).length)
-  })));
+  })) : []);
 </script>
 
 <section class="panel" aria-labelledby="fleet-vehicles-heading">

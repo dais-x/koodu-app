@@ -112,7 +112,7 @@
     { key: 'credit', label: 'Credit (+)', align: 'right' },
     { key: 'balance', label: 'Balance', align: 'right' }
   ]}
-  rows={rows.map(r => ({
+  rows={reportOpen ? rows.map(r => ({
     id: r.id,
     date: formatDate(r.date),
     transaction: `${r.reference} · ${r.title}`,
@@ -121,7 +121,7 @@
     debit: r.cashOutPaise ? `−${formatPaise(r.cashOutPaise)}` : '—',
     credit: r.cashInPaise ? `+${formatPaise(r.cashInPaise)}` : '—',
     balance: formatPaise(r.balancePaise)
-  }))}
+  })) : []}
 />
 
 <style>

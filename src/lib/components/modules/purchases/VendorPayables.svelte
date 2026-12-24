@@ -15,13 +15,13 @@
   const statuses = [{ value: 'all', label: 'All vendors' }, { value: 'due', label: 'With outstanding dues' }, { value: 'settled', label: 'Settled' }];
   let query = $state(''); let status = $state('all'); let reportOpen = $state(false);
   let rows = $derived(vendorPayables({ purchases: demo.purchases, payments: demo.vendorPayments, vendors: demo.vendors }).filter(vendor => `${vendor.name} ${vendor.contact}`.toLowerCase().includes(query.toLowerCase().trim()) && (status === 'all' || (status === 'due' ? vendor.duePaise > 0 : vendor.count > 0 && vendor.duePaise === 0))));
-  let reportRows = $derived(rows.map(v => ({
+  let reportRows = $derived(reportOpen ? rows.map(v => ({
     id: v.id,
     vendor: `${v.name}${v.contact ? `\n${v.contact}` : ''}`,
     entries: `${v.count}${v.unsettled ? ` (${v.unsettled} unsettled)` : ''}`,
     paid: formatPaise(v.paidPaise),
     due: formatPaise(v.duePaise)
-  })));
+  })) : []);
 </script>
 
 <section class="panel" aria-labelledby="vendor-payables-heading">

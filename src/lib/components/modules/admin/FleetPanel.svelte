@@ -27,13 +27,13 @@
   let vehicles = $derived(demo.masters.vehicles);
   let filtered = $derived(vehicles.filter(vehicle => `${vehicle.registration} ${vehicle.name}`.toLowerCase().includes(query.toLowerCase().trim()) && (status === 'all' || vehicle.active === (status === 'active'))));
   let activeCount = $derived(vehicles.filter(vehicle => vehicle.active).length);
-  let reportRows = $derived(filtered.map(v => ({
+  let reportRows = $derived(reportOpen ? filtered.map(v => ({
     id: v.id,
     registration: v.registration,
     name: v.name || '—',
     trips: String(demo.trips.filter(t => t.vehicleId === v.id).length),
     status: v.active ? 'Active' : 'Inactive'
-  })));
+  })) : []);
 
   function startEdit(vehicle = null) {
     editingId = vehicle?.id ?? '';

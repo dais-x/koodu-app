@@ -111,7 +111,7 @@
     { key: 'description', label: 'Description' },
     { key: 'status', label: 'Status' }
   ]}
-  rows={filtered.map(r => ({ id: r.id, name: r.name, description: r.description || '—', status: r.active ? 'Active' : 'Inactive' }))}
+  rows={reportOpen ? filtered.map(r => ({ id: r.id, name: r.name, description: r.description || '—', status: r.active ? 'Active' : 'Inactive' })) : []}
 />
 
 <style>

@@ -37,7 +37,7 @@
   let isDraftEH = $derived(String(tags ?? '').toUpperCase().includes('EH'));
   let isDraftFinance = $derived(String(tags ?? '').toUpperCase().startsWith('F'));
   let tagOptions = $derived(personTagOptions(record?.tags ?? tags));
-  let reportRows = $derived(rows.map(emp => ({
+  let reportRows = $derived(reportOpen ? rows.map(emp => ({
     id: emp.id,
     person: `${personLabel(emp)} (${emp.code})`,
     category: employeeCategoryLabel(emp),
@@ -45,7 +45,7 @@
     details: emp.details || '—',
     aadhar: isEHEmployee(emp) ? (maskAadhar(emp.aadharNumber) || 'Not saved') : '—',
     status: emp.active ? 'Active' : 'Inactive'
-  })));
+  })) : []);
   function edit(employee = null) {
     id = employee?.id ?? '';
     name = employee?.name ?? '';

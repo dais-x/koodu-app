@@ -94,7 +94,7 @@
     { key: 'due', label: 'Due', align: 'right' },
     { key: 'status', label: 'Status' }
   ]}
-  rows={rows.map(s => ({
+  rows={reportOpen ? rows.map(s => ({
     id: s.id,
     date: formatDate(s.date),
     sale: s.code,
@@ -104,7 +104,7 @@
     received: formatPaise(s.receivedPaise),
     due: formatPaise(s.duePaise),
     status: s.status
-  }))}
+  })) : []}
 />
 
 <style>

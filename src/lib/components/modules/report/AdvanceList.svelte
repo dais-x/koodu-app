@@ -24,7 +24,7 @@
     .filter(record => `${record.code} ${record.partyDisplay} ${record.partyName} ${record.purpose} ${record.notes}`.toLowerCase().includes(query.trim().toLowerCase())
       && (status === 'all' || (status === 'in' && record.direction === 'in') || (status === 'review' && record.review) || (status === 'used' && record.direction === 'out' && record.amountPaise === record.fundedPaise) || (status === 'unmatched' && record.direction === 'out' && record.amountPaise > record.fundedPaise)))
     .sort((a, b) => b.date.localeCompare(a.date) || b.code.localeCompare(a.code)));
-  let reportRows = $derived(rows.map(r => ({
+  let reportRows = $derived(reportOpen ? rows.map(r => ({
     id: r.id,
     date: formatDate(r.date),
     advance: `${r.code}\n${r.purpose}`,
@@ -32,7 +32,7 @@
     direction: r.direction === 'out' ? 'Given' : 'Received',
     amount: formatPaise(r.amountPaise),
     balance: r.direction === 'in' ? '—' : formatPaise(r.amountPaise - r.fundedPaise)
-  })));
+  })) : []);
 </script>
 
 <section class="panel" aria-labelledby="advance-history-heading">

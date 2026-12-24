@@ -27,13 +27,13 @@
   let financePeople = $derived(demo.employees.filter(hasFinanceTag));
   let rows = $derived(financePeople.filter(person => `${personLabel(person)} ${person.name} ${person.code} ${person.details ?? ''}`.toLowerCase().includes(query.trim().toLowerCase())));
   let activeCount = $derived(financePeople.filter(person => person.active).length);
-  let reportRows = $derived(rows.map(person => ({
+  let reportRows = $derived(reportOpen ? rows.map(person => ({
     id: person.id,
     name: personLabel(person),
     code: person.code,
     details: person.details || '—',
     status: person.active ? 'Active' : 'Inactive'
-  })));
+  })) : []);
 
   function edit(person = null) {
     id = person?.id ?? '';

@@ -24,7 +24,7 @@
     .filter(employee => `${personLabel(employee)} ${employee.name} ${employee.code} ${employee.tags ?? ''}`.toLowerCase().includes(query.toLowerCase().trim()) && (status === 'all' || Boolean(employee.record) === (status === 'present'))));
   const taskName = id => demo.masters.tasks.find(task => task.id === id)?.name ?? 'Unknown task';
   const itemsOf = record => normalizeWorkItems(record?.workItems, record?.notes);
-  let reportRows = $derived(rows.map(emp => ({
+  let reportRows = $derived(reportOpen ? rows.map(emp => ({
     id: emp.id,
     employee: `${personLabel(emp)} (${emp.code})`,
     type: employeeWageType(emp) === 'monthly' ? 'EH · Monthly' : 'E · Daily',
@@ -32,13 +32,13 @@
     task: emp.record ? `${taskName(emp.record.taskId)}${itemsOf(emp.record).length ? '\n' + itemsOf(emp.record).map(i => `• ${i}`).join('\n') : ''}` : '—',
     wage: emp.record?.wagePaise ? `${formatPaise(emp.record.wagePaise)} (Paid ${formatPaise(emp.record.wagePaidPaise ?? 0)})` : (employeeWageType(emp) === 'monthly' ? 'Monthly' : '—'),
     petrol: emp.record?.schoolDuty && emp.record.petrolExpensePaise ? `${formatPaise(emp.record.petrolExpensePaise)} (Paid ${formatPaise(emp.record.petrolPaidPaise ?? 0)})` : '—'
-  })));
-  let reportSummary = $derived([
+  })) : []);
+  let reportSummary = $derived(reportOpen ? [
     { label: 'Employees shown', value: String(rows.length) },
     { label: 'Checked in', value: String(rows.filter(r => r.record).length) },
     { label: 'Leave / pending', value: String(rows.filter(r => !r.record).length) },
     { label: 'School duty', value: String(rows.filter(r => r.record?.schoolDuty).length) }
-  ]);
+  ] : []);
 </script>
 
 <section class="panel" aria-labelledby="daily-roster-heading">

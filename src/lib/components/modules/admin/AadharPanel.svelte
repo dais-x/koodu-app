@@ -28,12 +28,12 @@
   let ehEmployees = $derived(demo.employees.filter(isEHEmployee));
   let editingEmployee = $derived(ehEmployees.find(emp => emp.id === editingId));
   let savedCount = $derived(ehEmployees.filter(emp => Boolean(emp.aadharNumber)).length);
-  let reportRows = $derived(ehEmployees.map(emp => ({
+  let reportRows = $derived(reportOpen ? ehEmployees.map(emp => ({
     id: emp.id,
     employee: `${personLabel(emp)} (${emp.code})`,
     aadhar: emp.aadharNumber ? maskAadhar(emp.aadharNumber) : 'Not saved',
     status: emp.aadharNumber ? 'Saved' : 'Missing'
-  })));
+  })) : []);
 
   function toggleReveal(id) {
     revealed = { ...revealed, [id]: !revealed[id] };
