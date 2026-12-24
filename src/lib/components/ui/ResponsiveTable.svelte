@@ -95,6 +95,25 @@
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
+  th.actions-col, td.actions-col {
+    white-space: nowrap;
+    width: 1%;
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+  .desktop-table td.actions-col :global(:is(button, a, .button)) {
+    white-space: nowrap;
+    overflow-wrap: normal;
+    word-break: normal;
+    flex-shrink: 0;
+  }
+  @media (max-width: 600px) {
+    .desktop-table td.actions-col :global(.button) {
+      min-height: 36px;
+      padding: 6px 12px;
+      font-size: 12.5px;
+    }
+  }
   tr:last-child td { border-bottom: 0; }
   tbody tr { transition: background 140ms ease; }
   tbody tr:hover { background: var(--table-hover); }

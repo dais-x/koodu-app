@@ -11,6 +11,7 @@
   import EmptyState from '$lib/components/ui/EmptyState.svelte';
   import ResponsiveTable from '$lib/components/ui/ResponsiveTable.svelte';
   import Brand from '$lib/components/layout/Brand.svelte';
+  import EmployeeSalaryModal from './EmployeeSalaryModal.svelte';
   import { getFarmDemo } from '$lib/stores/context.js';
   import { localDateKey, shiftDate } from '$lib/utils/attendance.js';
   import { employeeCategoryLabel, personLabel } from '$lib/utils/people.js';
@@ -37,6 +38,7 @@
   ];
   let employeeId = $state('');
   let reportEl = $state();
+  let salaryModal = $state();
   let period = $state('month');
   let today = $state('');
   let from = $state('');
@@ -61,6 +63,7 @@
           tasks: demo.masters.tasks,
           trips: demo.trips,
           salaryPayments: demo.driverSalaryPayments,
+          manualTransactions: demo.manualTransactions,
           employeeId,
           from: range.from,
           to: range.to,
@@ -102,6 +105,7 @@
     </div>
     <div class="employee-report-heading-actions">
       {#if employee}
+        <Button variant="default" onclick={() => salaryModal.show(employee.id)} disabled={demo.canWrite === false}><Icon name="Wallet" size={16} />Pay salary</Button>
         {#if onopenperson}
           <Button variant="ghost" onclick={() => onopenperson(employee.id)}>Open profile</Button>
         {:else}
@@ -159,7 +163,7 @@
       {/if}
       <div><span>Petrol (school duty)</span><strong>{formatPaise(summary.totalPetrolPaise)}</strong><small>{summary.schoolDutyDays} duty days · Due {formatPaise(summary.totalPetrolDuePaise)}</small></div>
       {#if tripPayEvents.length}
-        <div><span>Trip pay / Salary</span><strong>{formatPaise(summary.tripPayDuePaise)}</strong><small>Earned {formatPaise(summary.tripPayEarnedPaise)} · Paid {formatPaise(summary.salaryPaidPaise)}</small></div>
+        <div><span>Trip pay / Salary paid</span><strong>{formatPaise(summary.salaryPaidPaise + summary.manualSalaryPaidPaise)}</strong><small>Trip earned {formatPaise(summary.tripPayEarnedPaise)} · Trip owed {formatPaise(summary.tripPayDuePaise)}</small></div>
       {/if}
       <div class="payable-card"><span>Total payable</span><strong>{formatPaise(summary.totalPayablePaise)}</strong><small>{includePetrolInWage ? 'Includes petrol & trip due' : 'Excludes petrol due'}</small></div>
     </div>
@@ -245,8 +249,8 @@
     {#if tripPayEvents.length}
       <div class="trip-pay-section">
         <div class="trip-pay-heading">
-          <h3>Trip pay &amp; salary payments</h3>
-          <span>Earned {formatPaise(summary.tripPayEarnedPaise)} · Paid {formatPaise(summary.salaryPaidPaise)} · Balance {formatPaise(summary.tripPayDuePaise)}</span>
+          <h3>Salary &amp; trip pay payments</h3>
+          <span>Trip earned {formatPaise(summary.tripPayEarnedPaise)} · Paid {formatPaise(summary.salaryPaidPaise + summary.manualSalaryPaidPaise)} · Trip owed {formatPaise(summary.tripPayDuePaise)}</span>
         </div>
         <ResponsiveTable
           alwaysTable
@@ -296,6 +300,8 @@
     {#if !demo.employees.length}<a class="add-employee-link" href={resolve('/admin?section=employees')}>Add an employee in Farm setup</a>{/if}
   {/if}
 </section>
+
+<EmployeeSalaryModal bind:this={salaryModal} {onnotify} />
 
 <style>
   .employee-report-panel-heading { flex-wrap: wrap; }

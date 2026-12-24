@@ -16,8 +16,7 @@
 </button>
 
 <style>
-  .button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 16px; border: 1px solid transparent; border-radius: 6px; font-size: var(--phone-body, 13px); font-weight: 500; line-height: 22px; white-space: nowrap; transition: background 140ms ease, border-color 140ms ease, box-shadow 140ms ease, transform 110ms ease; box-shadow: var(--shadow-xs); }
-  .button:active:not(:disabled) { transform: scale(0.98); }
+  .button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex-shrink: 0; padding: 10px 16px; border: 1px solid transparent; border-radius: 6px; font-size: var(--phone-body, 13px); font-weight: 500; line-height: 22px; white-space: nowrap; overflow-wrap: normal; word-break: normal; transition: background 140ms ease, border-color 140ms ease, box-shadow 140ms ease, transform 110ms ease; box-shadow: var(--shadow-xs); }
   .default { background: var(--primary); color: var(--primary-foreground); }
   .default:hover:not(:disabled) { background: var(--primary-hover); }
   .outline { background: var(--surface); border-color: var(--input); color: var(--foreground); }
@@ -33,5 +32,5 @@
     .button:hover:not(:disabled) { transform: translateY(-1px); }
     .button:active:not(:disabled) { transform: scale(0.98); }
   }
-  @media (max-width: 600px) { .button { min-height: 54px; padding: 14px 18px; font-size: 16px; line-height: 1.4; white-space: normal; text-align: center; } }
+  @media (max-width: 600px) { .button { min-height: 46px; padding: 10px 16px; font-size: 14px; line-height: 1.3; white-space: nowrap; overflow-wrap: normal; word-break: normal; text-align: center; } }
 </style>

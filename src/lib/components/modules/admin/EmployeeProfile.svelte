@@ -19,6 +19,7 @@
   import TripEditor from '$lib/components/modules/fleet/TripEditor.svelte';
   import ManualTransactionEditor from '$lib/components/modules/report/ManualTransactionEditor.svelte';
   import AdvanceEditor from '$lib/components/modules/report/AdvanceEditor.svelte';
+  import EmployeeSalaryModal from '$lib/components/modules/attendance/EmployeeSalaryModal.svelte';
   import { getFarmDemo } from '$lib/stores/context.js';
   import { localDateKey } from '$lib/utils/attendance.js';
   import { employeeAttendanceRows, employeeWorkSummary } from '$lib/utils/attendance-report.js';
@@ -47,7 +48,7 @@
   let editActive = $state(true);
   let editErrors = $state({});
   let tripEditor = $state(); let tripDetails = $state();
-  let transactionEditor = $state(); let advanceEditor = $state();
+  let transactionEditor = $state(); let advanceEditor = $state(); let salaryModal = $state();
   let employee = $derived(demo.employees.find(item => item.id === employeeId));
   let isFinance = $derived(false);
   let netLabel = $derived(txSummary.netPaise > 0 ? 'Receivable' : txSummary.netPaise < 0 ? 'Payable (owed)' : 'Settled');
@@ -260,6 +261,7 @@
           <Button variant="outline" onclick={recordAdv} disabled={demo.canWrite === false || !employee.active}><Icon name="Plus" size={15} />Record advance</Button>
           <Button mobileAction="Record transaction" onclick={recordTx} disabled={demo.canWrite === false || !employee.active}><Icon name="Plus" size={15} />Record transaction</Button>
         {:else}
+          <Button variant="default" onclick={() => salaryModal.show(employee.id)} disabled={demo.canWrite === false}><Icon name="Wallet" size={15} />Pay salary</Button>
           <Button mobileAction="Log trip" onclick={logTrip} disabled={demo.canWrite === false || !employee.active}><Icon name="Plus" size={15} />Log trip</Button>
         {/if}
       </div>
@@ -433,6 +435,7 @@
   <TableReportModal bind:open={reportOpen} {...reportConfig} />
   <ManualTransactionEditor bind:this={transactionEditor} {onnotify} />
   <AdvanceEditor bind:this={advanceEditor} {onnotify} />
+  <EmployeeSalaryModal bind:this={salaryModal} {onnotify} />
   <TripEditor bind:this={tripEditor} onnotify={onnotify} onsaved={(id) => tripDetails.show(id)} />
   <TripDetails bind:this={tripDetails} onedit={editTrip} onperson={openPerson} onnotify={onnotify} />
 {/if}

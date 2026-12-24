@@ -2,7 +2,8 @@
 @media screen and (max-width: 600px) {
   :root { --phone-body: 15px; --phone-caption: 14px; --phone-label: 14px; --phone-gutter: 18px; }
   body { font-size: var(--phone-body); line-height: 1.55; }
-  .button, .app-modal > footer > button { min-height: 54px !important; padding: 12px 16px !important; font-size: var(--phone-body) !important; }
+  .button, .app-modal > footer > button { min-height: 46px !important; padding: 10px 14px !important; font-size: var(--phone-body) !important; white-space: nowrap !important; overflow-wrap: normal !important; word-break: normal !important; }
+  .desktop-table td.actions-col .button { min-height: 36px !important; padding: 6px 12px !important; font-size: 13px !important; }
   .icon-button { min-height: 48px; min-width: 48px; }
   .badge { font-size: var(--phone-caption) !important; }
 
@@ -25,15 +26,16 @@
   .app-modal :is([class$='-calculation'] > div, .fleet-total, .funding-summary, .weight-details, li) {
     font-size: var(--phone-body) !important;
   }
-  .segmented button { min-height: 52px; font-size: var(--phone-caption) !important; white-space: normal; }
-  .segmented button span { white-space: normal !important; overflow-wrap: anywhere; }
+  .segmented button { min-height: 44px; font-size: var(--phone-caption) !important; white-space: nowrap; }
+  .segmented button span { white-space: nowrap !important; overflow-wrap: normal; word-break: normal; }
   .navigation-drawer nav a { min-height: 54px; font-size: var(--phone-body); }
   .panel-heading { padding: var(--phone-gutter); align-items: flex-start; flex-wrap: wrap; }
   .panel-heading > div { flex: 1 1 180px; min-width: 0; }
 
-  :is(.attendance-row-actions, .sales-row-actions, .purchase-actions, .fleet-row-actions) { display: flex; flex-wrap: wrap; gap: 10px; width: 100%; }
-  :is(.attendance-row-actions, .sales-row-actions, .purchase-actions, .fleet-row-actions) > .button { flex: 1 1 120px; }
-  .attendance-row-actions > button:last-child:nth-child(3) { flex-basis: 100%; }
+  :is(.attendance-row-actions, .sales-row-actions, .purchase-actions, .fleet-row-actions) { display: flex; flex-wrap: nowrap; gap: 8px; }
+  :is(.attendance-row-actions, .sales-row-actions, .purchase-actions, .fleet-row-actions) > .button { flex: 0 0 auto; white-space: nowrap; }
+  .mobile-records :is(.attendance-row-actions, .sales-row-actions, .purchase-actions, .fleet-row-actions) { flex-wrap: wrap; width: 100%; }
+  .mobile-records :is(.attendance-row-actions, .sales-row-actions, .purchase-actions, .fleet-row-actions) > .button { flex: 1 1 120px; }
 
   .app-modal .content { font-size: var(--phone-body); line-height: 1.55; }
   .app-modal .content dl { display: grid; gap: 14px; width: 100%; }

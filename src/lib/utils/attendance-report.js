@@ -50,6 +50,7 @@ export function employeeReportLedger({
   tasks = [],
   trips = [],
   salaryPayments = [],
+  manualTransactions = [],
   employeeId = '',
   from = '',
   to = '',
@@ -200,11 +201,26 @@ export function employeeReportLedger({
       id: `salary-pay:${payment.id}`,
       date: payment.date,
       kind: 'paid',
-      label: 'Salary payment',
+      label: 'Salary payment (trip pay)',
       ref: 'Paid',
       amountPaise: payment.amountPaise,
       notes: payment.notes || '',
       paymentModeId: payment.paymentModeId
+    });
+  }
+  let manualSalaryPaidPaise = 0;
+  for (const row of manualTransactions) {
+    if (row.partyId !== employeeId || row.direction !== 'out' || row.date < from || row.date > to) continue;
+    manualSalaryPaidPaise += row.amountPaise;
+    tripPayEvents.push({
+      id: `manual-pay:${row.id}`,
+      date: row.date,
+      kind: 'paid',
+      label: row.notes || 'Salary / payment logged',
+      ref: 'Settled',
+      amountPaise: row.amountPaise,
+      notes: '',
+      paymentModeId: row.paymentModeId
     });
   }
   tripPayEvents.sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
@@ -233,6 +249,7 @@ export function employeeReportLedger({
       totalPetrolDuePaise: runningPetrolDuePaise,
       tripPayEarnedPaise,
       salaryPaidPaise,
+      manualSalaryPaidPaise,
       tripPayDuePaise,
       totalPayablePaise,
       includePetrolInWage
